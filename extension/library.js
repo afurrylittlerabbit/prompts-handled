@@ -172,6 +172,15 @@
     path.setAttribute('d', ICONS[name]); svg.append(path);
     return svg;
   }
+  // The icon redrawn on a 23px grid, so its lines land on whole pixels, and the name beside it. In dark the tile turns off-white, or it would vanish into the footer.
+  function logo() {
+    const draw = (tag, props, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) el.setAttribute(k, v); el.append(...kids); return el; };
+    return h('span', { className: 'push logo', role: 'img', 'aria-label': 'Prompts Handled' },
+      draw('svg', { viewBox: '0 0 23 23', width: 23, height: 23, 'aria-hidden': 'true' },
+        draw('rect', { class: 'tile', width: 23, height: 23, rx: 5.2 }), draw('path', { class: 'lines', d: 'M5.5 6.5h12M5.5 11.5h3.4M5.5 16.5h8' }),
+        draw('rect', { x: 11.8, y: 9.2, width: 7.2, height: 4.6, rx: 1.5, fill: '#ff2d3f' })),
+      h('span', {}, h('b', {}, 'Prompts'), ' Handled'));
+  }
   const cap = (t) => h('kbd', {}, t);
   // A key hint that also works as a button. It never steals focus from the box being typed in.
   const hint = (key, label, run) => h('button', { type: 'button', className: 'hint', on: { mousedown: (e) => e.preventDefault(), click: run } }, cap(key), label);
@@ -285,6 +294,7 @@
     .foot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);color:var(--soft);font-size:13px;min-height:58px}
     .foot .push{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.foot .push button{font-size:15px}.foot .push .main{white-space:normal}.foot .push button:not(.main):not(.quiet){color:var(--ink)}
     .foot .hint{border-color:transparent;background:transparent;padding:4px 6px;min-height:30px;font-size:13px}.foot .hint:hover{background:var(--hover);color:var(--ink)}
+    .foot .logo{flex-wrap:nowrap;white-space:nowrap;font-size:15px;line-height:1;letter-spacing:-.03em}.logo svg{flex:none}.logo b{font-weight:700;color:var(--ink)}.logo .tile{fill:var(--main)}.logo .lines{stroke:var(--on);stroke-width:3;stroke-linecap:round}
     .foot .warn{color:var(--bad);font-weight:600;font-size:15px}
     .notice{border:1px solid var(--line);background:var(--tint);border-radius:10px;padding:11px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.notice p{flex:1 1 220px;overflow-wrap:anywhere}.notice.wrong{background:var(--cutbg)}.notice.wrong button{border-color:var(--soft)}.notice small{display:block;color:var(--soft);font-size:13px}.notice .warn{color:var(--bad);flex-basis:100%}
     .right>.notice{margin:0 20px 12px}
@@ -533,7 +543,7 @@
     const make = btn('', () => newDesk(), 'main'); make.append(icon('plus'), 'New prompt');
     return [h('div', { className: 'top' }, h('div', { className: 'find' }, icon('search'), find), chip(), make),
       h('div', { className: 'home area' }, h('nav', { className: 'rail', 'aria-label': 'Folders' }), h('section', { className: 'pane', id: 'pl-list', 'aria-label': 'Prompts' })),
-      h('div', { className: 'foot typing' }, hint('Esc', 'Close', escHome), h('span', {}, cap('Up'), ' ', cap('Down'), ' choose'), hint('Enter', 'Use', () => useSelected()), h('span', { className: 'push' }, 'Prompts Handled'), h('span', { id: 'pl-live', className: 'vh', role: 'status' }), picker)];
+      h('div', { className: 'foot typing' }, hint('Esc', 'Close', escHome), h('span', {}, cap('Up'), ' ', cap('Down'), ' choose'), hint('Enter', 'Use', () => useSelected()), logo(), h('span', { id: 'pl-live', className: 'vh', role: 'status' }), picker)];
   }
   let railTop = 0, railAt = null;      // how far the folders are scrolled, and the folder that was last brought into view
   function escHome() { if (!query) return close(); query = ''; selected = null; render(); }

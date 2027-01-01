@@ -107,7 +107,7 @@ Black and off-white do the work. Every color says something about the text it si
 ### Named Rules
 **The Three Marks Rule.** Amber is the person's answer. A stone highlight with a solid underline is what Claude just changed. A dashed outline is still blank. None of them is used for anything else.
 
-**The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
+**The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. The logo at the bottom right of home contains the icon, so the red is in the code exactly once, in the logo's mark in `library.js`, and nowhere else. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
 
 **The Contrast Rule.** Text at least 4.5:1 on every ground. Focus rings and the edges of controls at least 3:1. A test measures this in both modes.
 
@@ -124,6 +124,8 @@ Flat inside. Only things that float cast a shadow: the panel, menus, questions a
 Controls 8px, rows 10px, the panel 14px, marks 4px.
 
 The icon is a near-black tile with off-white lines. Its one red piece is a filled-in blank.
+
+The logo is the icon redrawn at 23px, then the name in the system face at 15, set tight: Prompts bold in ink, Handled regular in stone. In dark the tile turns off-white and its lines near-black, like the main button. The red stays. It is not a button or a link.
 
 ## Components
 - **Main button:** filled near-black, off-white in dark, named for the next step. On a prompt it is always at the bottom right. Elsewhere it sits with what it acts on.

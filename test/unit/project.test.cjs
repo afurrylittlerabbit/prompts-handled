@@ -50,8 +50,10 @@ test('text, focus outlines and the edges of controls are easy to see, in light a
     assert.ok(c.ink && c.edge && c.lift, `${name}: the colors could not be read`);
   }
 });
-test('the accent red is only in the icon, and Settings links to Digital Beacon', () => {
-  for (const f of fs.readdirSync(ext).filter((f) => /\.(js|css|html)$/.test(f))) assert.doesNotMatch(read(`extension/${f}`), /#ff2d3f/i, f);
+test("the accent red is only in the icon and once in the logo's mark, and Settings links to Digital Beacon", () => {
+  const library = read('extension/library.js'), logo = library.match(/\n  function logo\(\) \{\n[^]*?\n  \}\n/)[0];
+  assert.match(logo, /draw\('rect', \{[^}]*fill: '#ff2d3f' \}\)/); assert.equal(logo.match(/#ff2d3f/gi).length, 1, 'once in the logo');
+  for (const f of fs.readdirSync(ext).filter((f) => /\.(js|css|html)$/.test(f))) assert.doesNotMatch(f === 'library.js' ? library.replace(logo, '') : read(`extension/${f}`), /#ff2d3f/i, f);
   assert.match(read('extension/settings.html'), /<p class="by"><a href="https:\/\/digitalbeacon\.one\/" target="_blank" rel="noopener noreferrer">By Digital Beacon<\/a>/);
 });
 test('nothing tells a person about a button or a word from before 2.0.0', () => {
