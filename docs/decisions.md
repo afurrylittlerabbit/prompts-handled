@@ -6,12 +6,18 @@ Read this before removing something that looks unnecessary. Most of it was learn
 
 - **One screen for each prompt.** In 1.7.1, using, editing, improving and chatting were separate screens, and moving between them lost work. There were six ways to ask Claude for help with a prompt. Don't add a second place to do the same thing.
 - **A profile is one page, not a form.** Until 2.1.0 it was a form about a business. Boxes decide what someone may say, and most of what makes their way different didn't fit in one. The owner decided on a page, for any subject.
-- **Claude never suggests answers in an interview,** never fills a gap with what is usual, and never praises. A suggestion puts Claude's thinking on the page, and then every prompt sounds like everyone else's. A missing line does little harm, and a wrong one goes into everything.
+- **Making a profile is one chat.** 2.1.0 had Quick start, an interview and writing it yourself, each on its own screen. The owner found that filling things in slowed people down. Now they can also hand Claude the work: read my site, get this project, look that up. The page fills in beside the chat.
+- **Claude doesn't suggest answers unless asked,** never fills a gap with what is usual, and never praises. A suggestion puts Claude's thinking on the page, and then every prompt sounds like everyone else's. A missing line does little harm, and a wrong one goes into everything.
 - **The page is kept short.** It goes along with every prompt, so a line that Claude would have followed anyway only costs money and attention.
 - **Examples are checked word for word.** They teach Claude most, so one that Claude reworded is pointed out (`unlike()`).
 - **Trying and judging are two requests.** The first gets exactly the text a chat would get, with no mention of a test. The second only judges. Only words that really are in the result are shown.
 - **Claude gets the whole profile when it works on a prompt.** Until 2.1.0, who signs and the writing samples stayed out. A page has no boxes to leave out. The owner chose this, and people are asked to agree again.
-- **No web search.** It found businesses with the same name. Claude opens only addresses the person gives, on those sites only (`allowed_domains`).
+- **Web search only when asked, and never straight onto the page.** An earlier version searched by itself and found businesses with the same name. The owner then chose: search when the person asks, show each source, and use only what they say is right. So it is held in place by code, not only by what Claude is told:
+  - The chat request never has the search tool. Searching is a request of its own (`research`), and its answer has no field for a page.
+  - It starts by itself only when the person's own words ask for it (`asksToLook()`). Otherwise there is a button. Those words are English, so in other languages people always get the button.
+  - A finding is shown only when its source really was in the search results. What is made up is left out, and the chat says so.
+- **While chatting, Claude opens only sites the person named** (`allowed_domains`). An address that Claude or a search came up with opens nothing.
+- **For a GitHub project, Claude also gets the address of its README as plain text.** The project's own page is mostly buttons. Private projects and whole downloads aren't possible.
 - **Nothing Claude writes is saved by itself.** These words go to real customers.
 - **The profile is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.

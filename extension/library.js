@@ -59,9 +59,9 @@
   const kept = new Map();
   const worth = (d) => unfinished(d) || Object.values(d.values).some((x) => x?.trim());      // answers typed into a saved prompt are kept too
   const wake = (x) => { const d = Object.assign(makeDesk(x.id ? promptOf(x.id) : null, x.folder), x, { values: Object.assign(Object.create(null), x.values) }); d.tab = d.body.trim() ? 'fill' : 'chat'; d.doc = d.id ? 'read' : 'edit'; d.away = true; desks.set(d.at, d); kept.set(d.at, JSON.stringify(x)); };
-  // A profile that isn't saved yet, with the whole interview. Kept the same way, and never used in a prompt.
-  const halfKey = (at) => `half:${at}`, HALF = ['at', 'id', 'step', 'from', 'name', 'page', 'folder', 'key', 'before', 'given', 'questions', 'askedFor', 'talk', 'enough', 'chat', 'input', 'undo', 'need', 'result', 'generic', 'off', 'learned', 'opened', 'left'];
-  const wakeHalf = (x) => { const c = { ...makeVoice(null), ...x, away: true }; edits.set(c.at, c); kept.set(halfKey(c.at), JSON.stringify(x)); };
+  // A profile that isn't saved yet, with the whole chat about it. Kept the same way, and never used in a prompt.
+  const halfKey = (at) => `half:${at}`, HALF = ['at', 'id', 'step', 'from', 'name', 'page', 'folder', 'key', 'before', 'chat', 'input', 'undo', 'need', 'result', 'generic', 'off', 'learned', 'opened', 'left'];
+  const wakeHalf = (x) => { const c = { ...makeVoice(null), ...PLData.oneChat(x), away: true }; edits.set(c.at, c); kept.set(halfKey(c.at), JSON.stringify(x)); };
   function keepDrafts() {
     const put = {}, gone = [];
     for (const d of desks.values()) if (worth(d)) { const x = Object.fromEntries(DRAFT.map((k) => [k, kindOf(d, k)])), s = JSON.stringify(x); if (kept.get(d.at) !== s) { kept.set(d.at, s); put[draftKey(d.at)] = x; } }
@@ -300,8 +300,8 @@
     .notice{border:1px solid var(--line);background:var(--tint);border-radius:10px;padding:11px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.notice p{flex:1 1 220px;overflow-wrap:anywhere}.notice.wrong{background:var(--cutbg)}.notice.wrong button{border-color:var(--soft)}.notice small{display:block;color:var(--soft);font-size:13px}.notice .warn{color:var(--bad);flex-basis:100%}
     .right>.notice{margin:0 20px 12px}
 
-    .make{overflow:auto!important;padding:28px 24px 32px;display:flex;flex-direction:column;gap:18px}.make>*{flex:none;width:100%;max-width:720px;margin-inline:auto}.make textarea{display:block;field-sizing:content;min-height:64px;max-height:300px;resize:none}.make #pl-given{min-height:150px;margin-top:0;margin-bottom:0}
-    .top .gap{margin-right:10px}.ways{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center}.ways p{color:var(--soft)}
+    .log a{color:var(--main);text-underline-offset:3px;overflow-wrap:anywhere}.log .read{overflow-wrap:anywhere;margin-top:-6px}.found{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}.offer .acts{display:flex;flex-wrap:wrap;gap:8px}
+    .top .gap{margin-right:10px}
     .vlist{display:flex;flex-direction:column;gap:2px}.vlist .group{padding:6px 10px 2px}.vlist p{padding:8px 10px;color:var(--soft)}.menu>input{margin:0 0 4px;flex:none}
     .form q{display:block;font-weight:400;margin-bottom:6px;overflow-wrap:anywhere}.form h3{margin-top:6px}
 
@@ -332,7 +332,7 @@
     @media(max-width:760px){
       .home{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.rail{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px;max-width:100%}.rail button{min-width:max-content}.rail{flex-wrap:wrap;max-height:30vh}.rail .tools{flex-direction:row;flex-wrap:wrap;margin:0;padding:0;border:0}
       .rail:has(.folders){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:8px;max-height:none}.rail .tools button{padding-inline:7px}.folders{flex-direction:row;flex-wrap:wrap;max-height:max(80px,16vh);margin-right:-6px}
-      .desk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}.desk.paged{grid-template-rows:minmax(0,2fr) minmax(0,3fr)}.left{border-right:0;border-bottom:1px solid var(--line)}
+      .desk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}.desk.paged{grid-template-rows:minmax(0,2fr) minmax(0,3fr)}.desk.chatty{grid-template-rows:minmax(0,3fr) minmax(0,2fr)}.left{border-right:0;border-bottom:1px solid var(--line)}
       .top{flex-wrap:wrap}.top .name{flex:1 1 calc(100% - 100px)}.top:has(.name)>:is(select,.chip){order:1}.find{flex-basis:100%}.typing{display:none!important}.top select{max-width:130px}.chip{max-width:190px}}
   `);
   root.adoptedStyleSheets = [sheet];
@@ -474,7 +474,7 @@
   }
   // Redraws without losing the cursor.
   function keepPlace(draw) {
-    const was = root.activeElement, id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, typed = was?.isContentEditable && root.getSelection?.(), spot = typed && typed.rangeCount ? [typed.anchorNode, typed.anchorOffset, typed.focusNode, typed.focusOffset] : null, tops = ['.form', '.log', '.doc', '.page', '.make'].map((s) => [s, root.querySelector(s)?.scrollTop]);
+    const was = root.activeElement, id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, typed = was?.isContentEditable && root.getSelection?.(), spot = typed && typed.rangeCount ? [typed.anchorNode, typed.anchorOffset, typed.focusNode, typed.focusOffset] : null, tops = ['.form', '.log', '.doc', '.page'].map((s) => [s, root.querySelector(s)?.scrollTop]);
     draw();
     for (const [s, top] of tops) { const el = root.querySelector(s); if (el && top && s !== '.log') el.scrollTop = top; }
     const now = id && root.getElementById(id);
@@ -968,7 +968,7 @@
   // The page never sees the API key. It opens a connection to the background script, which does the asking.
   const AI_MAX = 60000;
   const tooLong = (text) => `That's ${text.length.toLocaleString()} characters. Claude can take up to ${AI_MAX.toLocaleString()} here.`;
-  const doingText = (x) => { const n = Math.floor((Date.now() - x.since) / 1000); return `${x.reading ? 'Claude is reading a web page' : x.doing ? x.doing : x.text ? 'Claude is writing' : 'Claude is thinking'}${n > 2 ? `, ${n} seconds so far` : ''}`; };
+  const doingText = (x) => { const n = Math.floor((Date.now() - x.since) / 1000); return `${x.reading === 'search' ? 'Claude is searching the web' : x.reading ? 'Claude is reading a web page' : x.doing ? x.doing : x.text ? 'Claude is writing' : 'Claude is thinking'}${n > 2 ? `, ${n} seconds so far` : ''}`; };
   const showDoing = (x) => { const d = root.querySelector('.doing'); if (d) d.textContent = doingText(x); };
   const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add blanks for what changes each time'], ['Make it easier to follow']];
   const STARTS = ['A reply to a bad review', 'A follow-up after a sales call', 'A job post that attracts the right people'];
@@ -1101,7 +1101,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type, paste or answer\n\u2022 The prompt you're working on, and your folder names\n\u2022 The whole profile you picked, including names and examples on it. It stays out when you untick it on a prompt\n\u2022 When you make, change or try a profile, everything on its page and in that conversation. If you give a web address, Claude may open that page\n\u2022 When you organize with Claude, the title, length, names of the blanks and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type, paste or answer\n\u2022 The prompt you're working on, and your folder names\n\u2022 The whole profile you picked, including names and examples on it. It stays out when you untick it on a prompt\n\u2022 When you make, change or try a profile, everything on its page and in that conversation. If you give a web address, Claude may open pages on that site\n\u2022 When you ask Claude there to look something up, it also searches the web and opens pages it finds. Anthropic does that, and charges your API key for each search\n\u2022 When you organize with Claude, the title, length, names of the blanks and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");
@@ -1135,24 +1135,25 @@
 
   // ---------- profiles ----------
   // What is in `c`: the profile (name, page, folder, key) as it stands now, `before` as it was saved, and everything said while making it.
-  // `step` is the screen it is on: start | quick | interview | page | try. `from` is where Back goes.
+  // `step` is the screen it is on: page | try. `chat` has turns from person, claude and note. `sent` is what Claude is told when that is more than `text`.
+  // `from` is where Back goes.
   const shapeOf = (c) => JSON.stringify([c.name, c.page, c.folder, c.key]);
   function makeVoice(v) {
-    const c = { at: v?.id ?? uid(), id: v?.id ?? null, step: v ? 'page' : 'start', from: 'home', name: v?.name ?? '', page: v?.page ?? '', folder: v?.folder ?? null, key: v?.key ?? null,
-      given: '', questions: null, askedFor: '', talk: [], enough: false, chat: [], input: '', undo: [], need: '', result: '', generic: null, off: '', learned: '', opened: [],
-      run: null, writing: false, text: '', doing: '', since: 0, error: null, offer: null, changedFrom: null, el: null, parked: false, left: Date.now() };
+    const c = { at: v?.id ?? uid(), id: v?.id ?? null, step: 'page', from: 'home', name: v?.name ?? '', page: v?.page ?? '', folder: v?.folder ?? null, key: v?.key ?? null,
+      chat: [], input: '', undo: [], need: '', result: '', generic: null, off: '', learned: '', opened: [],
+      run: null, text: '', doing: '', since: 0, error: null, offer: null, changedFrom: null, el: null, parked: false, left: Date.now() };
     c.before = shapeOf(c);
     return c;
   }
   const voiceDirty = (c) => c.before !== shapeOf(c);
-  const halfDone = (c) => !!(c.run || voiceDirty(c) || c.given.trim() || c.input.trim() || c.need.trim());
+  const halfDone = (c) => !!(c.run || voiceDirty(c) || c.input.trim() || c.need.trim() || c.chat.some((t) => t.open || (!c.id && t.from === 'person')));
   const finishedHere = new Set();      // saved or discarded in this tab, so a late message about the draft doesn't bring it back
   // A profile that was carried on, saved or discarded in another tab.
   function meetHalf(at, x) {
     const c = edits.get(at), k = halfKey(at);
     if (!lib || kept.get(k) === JSON.stringify(x) || finishedHere.has(at) || (c && (!kept.has(k) || c.run || (c === voiceEdit && view === 'profile')))) return;
     if (!c && typeof x?.page === 'string') wakeHalf(x);
-    else if (c && x) { Object.assign(c, x, { el: null, changedFrom: null }); kept.set(k, JSON.stringify(x)); }
+    else if (c && x) { Object.assign(c, PLData.oneChat(x), { el: null, changedFrom: null }); kept.set(k, JSON.stringify(x)); }
     else if (c) { edits.delete(at); kept.delete(k); }
     if (root.querySelector('.rename')) return;
     if (view === 'profiles') { drawVoiceRail(); drawVoiceList(); } else if (view === 'home') { drawList(); drawChip(); }
@@ -1178,7 +1179,7 @@
   }
   // The draft is gone from here and from storage.
   function dropHalf(c) { c.run?.stop(); c.run = null; edits.delete(c.at); finishedHere.add(c.at); keepDrafts(); }
-  const nameOf = (c) => c.name.trim() || firstWords(c.given) || 'New profile';
+  const nameOf = (c) => c.name.trim() || firstWords(c.chat.find((t) => t.from === 'person')?.text ?? c.input) || 'New profile';
   async function discardHalf(c) {
     if (halfDone(c) && !await ask({ title: c.id ? `Discard your changes to "${nameOf(c)}"?` : `Discard "${nameOf(c)}"?`, more: c.id ? 'It goes back to how it was last saved.' : 'It was never saved, so it will be gone, with everything you told Claude about it.', yes: 'Discard', no: 'Keep it' })) return;
     dropHalf(c);
@@ -1187,33 +1188,31 @@
     render();
   }
 
-  // ---------- making one: start, questions, interview ----------
+  // ---------- making one ----------
   const backBtn = (run, label) => { const b = btn('', run, 'quiet icon', { 'aria-label': label, title: `${label} (Esc)` }); b.append(icon('back')); return b; };
   function drawVoice() {
     const c = voiceEdit;
-    if (c.run && c.writing) return drawWriting(c);
-    return { start: drawStart, quick: drawQuick, interview: drawInterview, page: drawPage, try: drawTry }[c.step](c);
+    return c.step === 'try' ? drawTry(c) : drawPage(c);
   }
   function voiceFocus() {
-    const c = voiceEdit, at = { start: 'pl-given', quick: 'pl-q-0', interview: 'pl-say', try: 'pl-need', page: c.page.trim() || !c.name ? 'pl-page' : 'pl-voice-name' }[c.step];
+    const c = voiceEdit, at = c.step === 'try' ? 'pl-need' : aiReady?.ready && (c.chat.length || (!c.id && !c.page.trim())) ? 'pl-say' : c.page.trim() || !c.name ? 'pl-page' : 'pl-voice-name';
     const el = root.getElementById(at);
     (el ?? root.querySelector('.area button:not(:disabled), .foot .main'))?.focus({ preventScroll: true });
   }
-  // One step back. Only the first screen and the page itself leave.
+  // One step back. From the page that is out.
   function voiceBack() {
     const c = voiceEdit;
     if (c.step === 'try') { c.step = 'page'; return render(); }
-    if (c.step === 'quick' && !c.run) { c.step = 'start'; c.error = null; return render(); }
     backFromVoice();
   }
   // Every request about a profile goes through here. Leaving the screen doesn't stop it.
-  function askAbout(c, job, doing, { again, done, failed, writing = false }) {
+  function askAbout(c, job, doing, { again, done, failed }) {
     const seen = () => view === 'profile' && voiceEdit === c;
     if (c.run) return;
     if (!agreedFirst(() => { if (seen()) again(); })) return;
-    Object.assign(c, { error: null, text: '', reading: null, since: Date.now(), doing, writing });
-    const over = (message) => { if (seen()) { if (writing) render(); else keepPlace(render); } else if (edits.get(c.at) === c) { if (view === 'profiles') drawVoiceList(); toast(message, { label: 'Show it', run: () => edits.get(c.at) === c && leave(() => openHalf(c)) }, 60000); } };
-    c.stop = () => { if (!c.run?.stop()) return; c.run = null; c.writing = false; failed?.(); if (seen()) render(); toast('Stopped. Nothing you typed was lost.'); };
+    Object.assign(c, { error: null, text: '', reading: null, since: Date.now(), doing });
+    const over = (message) => { if (seen()) keepPlace(render); else if (edits.get(c.at) === c) { if (view === 'profiles') drawVoiceList(); toast(message, { label: 'Show it', run: () => edits.get(c.at) === c && leave(() => openHalf(c)) }, 60000); } };
+    c.stop = () => { if (!c.run?.stop()) return; c.run = null; failed?.(); if (seen()) render(); toast('Stopped. Nothing you typed was lost.'); };
     c.run = askClaude({ learned: c.learned, opened: c.opened, ...job }, {
       tick() { if (seen()) showDoing(c); },
       step(x) { c.reading = x; if (seen()) showDoing(c); },
@@ -1226,117 +1225,18 @@
         else { const box = live.parentElement, low = box.scrollHeight - box.scrollTop - box.clientHeight < 40; live.replaceChildren(...PLPage.draw(t)); if (low) box.scrollTop = box.scrollHeight; }
       },
       again: () => { if (seen()) again(); },
-      failed(error) { c.run = null; c.writing = false; c.error = error; failed?.(); if (error) over("Claude couldn't finish with your profile."); else if (seen()) keepPlace(render); },
+      failed(error) { c.run = null; c.error = error; failed?.(); if (error) over("Claude couldn't finish with your profile."); else if (seen()) keepPlace(render); },
       done(a) {
-        c.run = null; c.writing = false;
+        c.run = null;
         if (a.opened?.length) c.opened = [...new Set([...c.opened, ...a.opened])];
         if (a.learned) c.learned = [c.learned, a.learned].filter(Boolean).join('\n\n');
-        over(done(a) ?? 'Your profile is ready to look at.');
+        const news = done(a);
+        if (news) over(news); else if (seen()) keepPlace(render);
       },
     });
-    if (seen()) render();
+    if (seen()) keepPlace(render);
   }
   const working = (c, more) => c.run && [h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(c)), btn('Stop', () => c.stop(), 'small')), more && h('p', { className: 'sub' }, more)];
-
-  function drawStart(c) {
-    const needKey = aiReady && !aiReady.ready, given = h('textarea', { id: 'pl-given', value: c.given, 'aria-label': 'What do you want Claude to do your way?', placeholder: 'For example: how I answer reviews, my video scripts, the way I write code, our whole business', on: { input: () => { c.given = given.value; c.error = null; root.querySelector('.make .notice.wrong')?.remove(); } } });
-    const way = (name, text, run, off, main) => [btn(name, run, main ? 'main' : '', { disabled: off }), h('p', {}, text)];
-    return [h('div', { className: 'top' }, backBtn(voiceBack, 'Back'), h('h2', { className: 'grow' }, 'New profile')),
-      h('div', { className: 'make area' }, h('div', {}, h('h2', {}, 'What do you want Claude to do your way?'), h('p', { className: 'sub' }, 'Describe it, or paste what you already have: notes, writing, instructions, code. You can also drop a text file here.')),
-        given, c.error && trouble(c.error),
-        h('div', { className: 'ways' }, way('Quick start', 'Claude asks a few simple questions, then writes the page.', () => quick(c), needKey, !needKey), way('Interview me', 'Claude digs deeper, one question at a time. Finish whenever you want.', () => interview(c), needKey), way('Write it yourself', 'Start with the page. No API key needed.', () => byHand(c), false, needKey)),
-        !c.error && trouble(null), h('p', { className: 'sub uses' }, usesText('what you type and answer', 'Write it yourself sends nothing.'))),
-      h('div', { className: 'foot' }, hint('Esc', 'Back', voiceBack))];
-  }
-  function hasGiven(c) {
-    c.error = !c.given.trim() ? { message: 'Describe it or paste something first, so Claude knows what to ask about.' } : c.given.length > AI_MAX ? { message: tooLong(c.given) } : null;
-    if (c.error) { keepPlace(render); root.getElementById('pl-given')?.focus(); }
-    return !c.error;
-  }
-  function byHand(c) { if (!c.page.trim()) { c.page = c.given.trim(); c.el = null; } c.step = 'page'; c.error = null; render(); }
-
-  function quick(c) {
-    if (!hasGiven(c)) return;
-    if (c.questions && c.askedFor === c.given) { c.step = 'quick'; return render(); }      // already asked, with the answers still there
-    askAbout(c, { mode: 'quick', given: c.given }, 'Claude is reading what you gave it', { again: () => quick(c), failed() { if (!c.error) c.step = 'start'; }, done(a) {
-      if (!a.questions) return wrote(c, a);
-      Object.assign(c, { step: 'quick', questions: a.questions.map((question) => ({ question, answer: '' })), askedFor: c.given });
-      return 'Claude has a few questions about your profile.';
-    } });
-    if (c.run) { c.step = 'quick'; c.questions = null; render(); }
-  }
-  function drawQuick(c) {
-    return [h('div', { className: 'top' }, backBtn(voiceBack, 'Back'), h('h2', { className: 'grow' }, 'Quick start')),
-      h('div', { className: 'make area' }, c.run && working(c), c.questions && !c.run && [h('div', {}, h('h2', {}, c.questions.length === 1 ? 'One question' : 'A few questions'), h('p', { className: 'sub' }, "Skip any you can't answer.")),
-        c.questions.map((q, i) => { const box = h('textarea', { id: `pl-q-${i}`, rows: 2, value: q.answer, on: { input: () => { q.answer = box.value; } } }); return h('label', {}, q.question, box); })],
-      c.error && trouble(c.error), !c.run && h('div', {}, c.questions ? btn('Write my page', () => quickPage(c), 'main') : btn('Try again', () => quick(c), 'main'))),
-      h('div', { className: 'foot' }, hint('Esc', 'Back', voiceBack))];
-  }
-  function quickPage(c) {
-    askAbout(c, { mode: 'quick', given: c.given, answers: c.questions }, 'Claude is writing your page', { writing: true, again: () => quickPage(c), done: (a) => wrote(c, a) });
-  }
-
-  function interview(c) {
-    if (!hasGiven(c)) return;
-    c.step = 'interview';
-    if (c.talk.length) return render();
-    nextQuestion(c);
-    if (!c.run) render();
-  }
-  function nextQuestion(c) {
-    askAbout(c, { mode: 'interview', given: c.given, talk: sentTalk(c) }, 'Claude is thinking about what you said', { again: () => nextQuestion(c), done(a) {
-      c.enough = a.enough;
-      c.talk.push({ from: 'claude', text: a.enough ? 'I have what I need.' : a.question });
-      return 'Claude has a question about your profile.';
-    } });
-  }
-  function reply(c, note = null) {
-    if (c.run) return;
-    const text = c.input.trim();
-    if (!note && !text) return;
-    if (text.length > 20000) { c.error = { message: 'That answer is too long. Keep it under 20,000 characters.' }; return keepPlace(render); }
-    c.talk.push(note ?? { from: 'person', text });
-    if (!note) c.input = '';
-    c.enough = false;
-    nextQuestion(c);
-    if (!c.run) render();
-  }
-  // Writes the page from everything said so far, also when Claude was still thinking of a question.
-  function finishInterview(c) {
-    if (c.writing) return;
-    c.run?.stop(); c.run = null;
-    if (c.input.trim()) { c.talk.push({ from: 'person', text: c.input.trim().slice(0, 20000) }); c.input = ''; }
-    askAbout(c, { mode: 'interview', given: c.given, talk: sentTalk(c), finish: true }, 'Claude is writing your page', { writing: true, again: () => finishInterview(c), done: (a) => wrote(c, a) });
-    if (!c.run) render();
-  }
-  function drawInterview(c) {
-    const waiting = c.talk.at(-1)?.from === 'claude', input = h('textarea', { id: 'pl-say', rows: 2, value: c.input, 'aria-label': 'Your answer', placeholder: 'Your answer', on: { input: () => { c.input = input.value; } } });
-    const log = h('div', { className: 'log', tabIndex: -1 },
-      h('div', { className: 'turn person' }, c.given.length > 400 ? `${c.given.slice(0, 400).trimEnd()}\u2026` : c.given), c.talk.map((t) => h('div', { className: `turn ${t.from}` }, t.text)),
-      c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), working(c)], trouble(c.error),
-      !c.run && !waiting && h('div', {}, btn(c.error ? 'Try again' : 'Carry on', () => nextQuestion(c))),
-      h('p', { className: 'sub uses' }, usesText('this conversation', '')));
-    setTimeout(toEnd, 0);
-    return [h('div', { className: 'top' }, backBtn(voiceBack, 'Back'), h('h2', { className: 'grow' }, 'Interview'), !c.enough && btn('Finish now', () => finishInterview(c))),
-      h('div', { className: 'talk area' }, log,
-        c.enough && !c.run ? h('div', { className: 'acts' }, btn('Write my page', () => finishInterview(c), 'main'), btn('Keep going', () => reply(c, { from: 'note', text: 'You wanted to keep going.', sent: 'The person wants to keep going.' })))
-          : h('div', { className: 'say' }, input, btn('Skip this one', () => reply(c, { from: 'note', text: 'You skipped this question.', sent: 'The person skipped this question.' }), 'quiet', { disabled: !!c.run || !waiting }), btn('Send', () => reply(c), 'main', { disabled: !!c.run || !waiting }))),
-      h('div', { className: 'foot' }, hint('Esc', 'Back', voiceBack), h('span', { className: 'push' }, 'Finish now writes the page from everything you said so far. You can also leave and come back.'))];
-  }
-
-  function drawWriting(c) {
-    return [h('div', { className: 'top' }, backBtn(backFromVoice, 'Back'), h('h2', { className: 'grow' }, 'Your page')),
-      h('div', { className: 'make area' }, working(c, "You can carry on with something else. It'll be waiting here."), h('div', { className: 'paper live', hidden: !c.text }, PLPage.draw(c.text))),
-      h('div', { className: 'foot' }, hint('Esc', 'Back', backFromVoice))];
-  }
-  function wrote(c, a) {
-    if (c.page.trim()) c.undo.push({ name: c.name, page: c.page });
-    Object.assign(c, { step: 'page', name: c.name.trim() || a.name, page: a.page, el: null, changedFrom: null });
-    c.chat.push({ from: 'claude', text: `Here's your page. Check it before you save. ${a.reply}`.trim() });
-    // Examples go to work as the person's own words, so one that Claude reworded has to be seen.
-    if (a.unsure?.length) c.chat.push({ from: 'note', text: `Not word for word what you gave, so check: ${a.unsure.slice(0, 4).map((x) => `"${x.length > 90 ? `${x.slice(0, 90)}\u2026` : x}"`).join(', ')}` });
-    return 'Your page is ready.';
-  }
 
   // ---------- the page ----------
   const LONG_PAGE = 5000;      // it goes along with every prompt, so a very long one is worth a word
@@ -1344,14 +1244,19 @@
   // The page is typed in directly. It is made once and then moved from drawing to drawing, so the cursor and the browser's own Undo stay.
   function editorOf(c) {
     if (c.el) return c.el;
-    const plainOf = (x) => x.replace(/^\s*(\d+\.|-) /, ''), old = c.changedFrom == null ? null : new Set(PLPage.blocks(c.changedFrom).map((b) => plainOf(PLPage.write([b]))));
+    const plainOf = (x) => x.replace(/^\s*(\d+\.|-) /, ''), old = !c.changedFrom?.trim() ? null : new Set(PLPage.blocks(c.changedFrom).map((b) => plainOf(PLPage.write([b]))));
     const el = h('div', { id: 'pl-page', className: 'page paper', contentEditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'The page', spellcheck: true, 'data-hint': TOLD, on: {
       focus: () => { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* lines still work */ } },
-      input: () => { c.page = PLPage.read(el); el.classList.toggle('blank', !el.textContent.trim()); if (c.changedFrom != null) { c.changedFrom = null; for (const x of el.querySelectorAll('.fresh')) x.classList.remove('fresh'); root.querySelector('.changed b')?.replaceChildren('Changed with Claude earlier'); root.querySelector('.changed')?.classList.add('calm'); } const long = root.querySelector('.longpage'); if (long) long.hidden = c.page.length <= LONG_PAGE; },
+      input: () => { c.page = PLPage.read(el); el.classList.toggle('blank', !el.textContent.trim()); if (c.changedFrom != null) { c.changedFrom = null; for (const x of el.querySelectorAll('.fresh')) x.classList.remove('fresh'); root.querySelector('.changed b')?.replaceChildren('Changed with Claude earlier'); root.querySelector('.changed')?.classList.add('calm'); } const long = root.querySelector('.longpage'); if (long) long.hidden = c.page.length <= LONG_PAGE; leads(c); },
     } }, PLPage.draw(c.page, old && ((x) => !old.has(plainOf(x)))));
     if (!c.page.trim()) { el.replaceChildren(h('p', {}, h('br'))); el.classList.add('blank'); }
     return (c.el = el);
   }
+  // One button stands out: Send while there is no page yet, the one under a question with buttons, and otherwise Save.
+  const choosing = (c) => !!(c.chat.at(-1)?.open || c.chat.at(-1)?.wants);
+  const leading = (c) => !c.id && !c.page.trim() && !!aiReady?.ready && !choosing(c);
+  const saving = (c) => !leading(c) && !choosing(c);
+  function leads(c) { root.getElementById('pl-send')?.classList.toggle('main', leading(c)); root.getElementById('pl-save')?.classList.toggle('main', saving(c)); }
   // The buttons above the page. They leave the selection alone.
   function format(what) {
     const el = root.getElementById('pl-page');
@@ -1384,20 +1289,25 @@
   function drawPage(c) {
     const needKey = aiReady && !aiReady.ready, name = h('input', { id: 'pl-voice-name', className: 'name', value: c.name, placeholder: 'Name', 'aria-label': 'Name', on: { input: () => { c.name = name.value; } } });
     const place = voiceFolders.length > 0 && h('select', { 'aria-label': 'Folder', title: 'Folder', on: { change: () => { c.folder = place.value || null; } } }, h('option', { value: '', selected: !c.folder }, 'No folder'), voiceFolders.map((f) => h('option', { value: f.id, selected: f.id === c.folder }, f.name)));
-    const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: 'What should change?', on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas'); if (i) i.hidden = !!c.input.trim(); } } });
+    const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: c.id ? 'What should change?' : c.chat.length ? 'Answer, or tell Claude what to do' : 'For example: everything about us is on riveraplumbing.com', on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas'); if (i) i.hidden = !!c.input.trim(); } } });
+    const fill = (label, text) => btn(label, () => { c.input = text; render(); const box = root.getElementById('pl-say'); box?.focus(); box?.setSelectionRange(text.length, text.length); }, 'small'), write = btn('Write it yourself', () => root.getElementById('pl-page')?.focus(), 'small');
+    const last = c.chat.at(-1), say = (label, text) => btn(label, () => sayPage(c, text), 'small');
+    const ideas = c.run || last?.open || last?.wants ? [] : !c.id && !c.chat.length && !c.page.trim() ? (needKey ? [write] : [fill('Read my website', 'Read my website: '), fill('Read a GitHub project', 'Read this GitHub project: '), fill('Look it up on the web', 'Look this up on the web: '), write])
+      : needKey ? [] : [(last?.from === 'person' || last?.sent) && last.from !== 'claude' && btn('Carry on', () => sayPage(c, last), 'small'), last?.from === 'claude' && /[?\uff1f]\s*$/.test(last.text) && say('Skip this question', { from: 'note', text: 'You skipped this question.', sent: 'The person skipped this question.' }), c.page.trim() && say("What's missing?", "What's missing from this page?"), c.page.trim() && say('Make it shorter', 'Make the page shorter.')].filter(Boolean);
     const tool = (label, what, title) => btn(label, () => format(what), 'small', { title, on: { mousedown: (e) => e.preventDefault(), click: () => format(what) } });
     const log = h('div', { className: 'log', tabIndex: -1 },
-      !c.chat.length && h('div', {}, h('h3', {}, 'Change it with Claude'), h('p', { className: 'sub' }, 'Say what to add, cut or correct. You can also click on the page and type.')),
-      c.chat.map((t) => h('div', { className: `turn ${t.from}` }, t.text)),
+      !c.chat.length && (c.id ? h('div', {}, h('h3', {}, 'Change it with Claude'), h('p', { className: 'sub' }, 'Say what to add, cut or correct. Claude can also read a website for it, or look something up when you ask. You can also click on the page and type.'))
+        : h('div', {}, h('h2', {}, 'What do you want Claude to do your way?'), h('p', { className: 'sub' }, 'Your business, your emails, your videos, your code: anything. Say it in your own words, paste what you have, drop in a text file, or tell Claude where to find it. Claude does the reading, fills in the page, and asks about what it couldn\u2019t find.'))),
+      c.chat.map((t) => drawTurn(c, t)),
       c.offer && h('div', { className: 'notice', role: 'alert' }, h('p', {}, h('b', {}, 'You changed the page while Claude was working. '), 'Your page is as you left it.'), btn("Use Claude's page", () => { const { page, name: n } = c.offer; c.offer = null; setPage(c, page, n); keepPlace(render); }), btn('Keep mine', () => { c.offer = null; c.chat.push({ from: 'note', text: "You kept your own page, without Claude's change." }); keepPlace(render); })),
       c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), working(c)], trouble(c.error),
-      !c.run && !needKey && c.page.trim() && h('div', { className: 'ideas', hidden: !!c.input.trim() }, btn("What's missing?", () => sayPage(c, "What's missing from this page?"), 'small'), btn('Make it shorter', () => sayPage(c, 'Make the page shorter.'), 'small')),
-      h('p', { className: 'sub uses' }, usesText('the page and this chat', '')));
-    setTimeout(toEnd, 0);
+      ideas.length > 0 && h('div', { className: 'ideas', hidden: !!c.input.trim() }, ideas),
+      h('p', { className: 'sub uses' }, usesText('the page and this chat', 'It opens pages on sites you name, and searches the web only when you ask.')));
+    setTimeout(() => { const fresh = stay == null, card = last?.open && root.querySelector('.log .offer'); toEnd(); if (fresh && card && card.offsetHeight < card.parentElement.clientHeight) card.scrollIntoView({ block: 'nearest' }); }, 0);
     // The first thing Claude changed is brought into view.
     if (c.look) { c.look = false; setTimeout(() => { const at = c.el?.querySelector('.fresh'); if (at) c.el.scrollTop = at.offsetTop - c.el.clientHeight / 4; }, 0); }
     return [h('div', { className: 'top' }, backBtn(voiceBack, 'Back'), name, place),
-      h('div', { className: 'desk area paged' }, h('section', { className: 'left', 'aria-label': 'Change it with Claude' }, log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayPage(c), '', { disabled: !!c.run }))),
+      h('div', { className: `desk area paged${!c.id || c.chat.length ? ' chatty' : ''}` }, h('section', { className: 'left', 'aria-label': c.id ? 'Change it with Claude' : 'Make it with Claude' }, log, (!needKey || c.input) && h('div', { className: 'say' }, input, btn('Send', () => sayPage(c), leading(c) ? 'main' : '', { id: 'pl-send', disabled: !!c.run || needKey }))),
         h('section', { className: 'right', 'aria-label': 'The page' }, h('div', { className: 'dochead' }, h('h3', {}, 'The page'), tool('Heading', 'head', 'Make this line a heading, or ordinary again'), tool('Bold', 'bold', `Bold (${MOD}+B)`), tool('List', 'list', 'Make these lines a list, or ordinary again')),
           c.problem && h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, c.problem)),
           c.undo.length > 0 && h('div', { className: `changed${c.changedFrom == null ? ' calm' : ''}`, role: 'status' }, h('b', {}, c.changedFrom == null ? 'Changed with Claude earlier' : 'Claude changed the page. Check it, then save.'), btn('Undo', () => undoPage(c), 'small', { disabled: !!c.run })),
@@ -1405,20 +1315,66 @@
           h('p', { className: 'sub longpage', hidden: c.page.length <= LONG_PAGE }, 'This page is long, and all of it goes along with every prompt. ', !needKey && btn('Ask Claude to shorten it', () => sayPage(c, 'Make the page shorter.'), 'link')),
           (voices.length > 1 || c.key) && h('p', { className: 'sub keyline' }, 'Switch to this profile with ', listenBtn('voice', c.key ? comboLabel(c.key) : 'a shortcut you choose', 'Shortcut for this profile', 'small', (combo) => { c.key = combo; keepPlace(render); }), c.key && [' ', btn('Remove', () => { c.key = null; keepPlace(render); }, 'link')]))),
       h('div', { className: 'foot' }, hint('Esc', 'Back', voiceBack),
-        h('span', { className: 'push' }, c.id ? btn('Delete', () => deleteVoice(c), 'quiet bad') : btn('Discard', () => discardHalf(c), 'quiet'), btn('Try it', () => toTry(c)), btn('Save', () => saveVoice(c), 'main', { title: `${MOD}+S` })))];
+        h('span', { className: 'push' }, c.id ? btn('Delete', () => deleteVoice(c), 'quiet bad') : btn('Discard', () => discardHalf(c), 'quiet'), btn('Try it', () => toTry(c)), btn('Save', () => saveVoice(c), saving(c) ? 'main' : '', { id: 'pl-save', title: `${MOD}+S` })))];
   }
-  // `ready` is a message from a button. What is being typed stays in the box then.
-  function sayPage(c, ready = null) {
-    const text = (ready ?? c.input).trim(), wrong = (message) => { c.error = { message }; keepPlace(render); };
-    if (!text || c.run) return;
-    if (text.length > 20000) return wrong('That message is too long. Keep it under 20,000 characters.');
+  // One turn of the chat, with the pages Claude read for it and what it found on the web.
+  const LONG_TURN = 700;
+  const link = (url, label) => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: url }, label);
+  const shortUrl = (url) => { const x = url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''); return x.length > 60 ? `${x.slice(0, 60)}\u2026` : x; };
+  function drawTurn(c, t) {
+    const last = t === c.chat.at(-1), long = t.from === 'person' && t.text.length > LONG_TURN && !t.all;
+    return [t.text && h('div', { className: `turn ${t.from}` }, long ? [`${t.text.slice(0, LONG_TURN).trimEnd()}\u2026 `, btn('Show all', () => { t.all = true; stay = root.querySelector('.log').scrollTop; keepPlace(render); }, 'link')] : t.text),
+      t.unsure && h('div', { className: 'turn note' }, t.unsure),
+      t.read?.length > 0 && h('p', { className: 'sub read' }, 'Claude read ', t.read.map((url, i) => [i > 0 && ', ', link(url, shortUrl(url))])),
+      t.found?.length > 0 && drawFound(c, t, last),
+      t.wants && !c.run && h('div', { className: 'offer' }, h('p', {}, h('b', {}, 'Search the web for this? '), t.wants), h('div', { className: 'acts' }, btn('Search the web', () => lookUp(c, t), last ? 'main' : ''), btn("Don't search", () => { delete t.wants; c.chat.push({ from: 'note', text: 'Nothing was looked up.' }); keepPlace(render); })))];
+  }
+  // What a search gave, each with the page it came from. It goes on the page only after the person says it is right.
+  function drawFound(c, t, last) {
+    const from = (x) => h('span', { className: 'sub' }, 'From ', link(x.url, x.title || shortUrl(x.url)), x.title && ` (${shortUrl(x.url).split('/')[0]})`);
+    if (!t.open) return h('ul', { className: 'found' }, t.found.map((x) => h('li', {}, x.fact, ' ', from(x))));
+    const n = t.on.filter(Boolean).length, use = btn(n === 1 ? 'Use the one I ticked' : `Use the ${n} I ticked`, () => useFound(c, t), last ? 'main' : '', { disabled: !n || !!c.run });
+    return h('div', { className: 'offer', role: 'group', 'aria-label': 'Found on the web' }, h('b', {}, 'Is this right, and is it about you? Nothing here is on your page yet.'),
+      t.found.map((x, i) => h('div', {}, h('label', {}, h('input', { type: 'checkbox', id: `pl-f-${c.chat.indexOf(t)}-${i}`, checked: t.on[i], on: { change: (e) => { t.on[i] = e.target.checked; stay = root.querySelector('.log').scrollTop; keepPlace(render); } } }), h('span', {}, x.fact)), h('p', { className: 'why' }, from(x)))),
+      h('div', { className: 'acts' }, use, btn('Use none', () => { t.open = false; c.chat.push({ from: 'note', text: 'You used none of it.', sent: 'The person checked what was found on the web and wants none of it on the page.' }); keepPlace(render); }, '', { disabled: !!c.run })));
+  }
+  function useFound(c, t) {
+    const list = (yes) => t.found.filter((_, i) => t.on[i] === yes).map((x) => `- ${x.fact} (${x.url})`).join('\n'), n = t.on.filter(Boolean).length, no = list(false);
+    sayPage(c, { from: 'note', text: n === t.found.length ? `You said ${n === 1 ? 'it is' : `all ${n} are`} right.` : `You said ${n} of ${t.found.length} ${n === 1 ? 'is' : 'are'} right.`, sent: `The person checked what was found on the web. They say this is right, so it may go on the page:\n${list(true)}${no ? `\n\nThey didn't confirm this, so never use it:\n${no}` : ''}` }, t);
+  }
+  // `ready` is a message from a button: words, a note with what Claude is told, or a turn that never got an answer because the tab was closed. What is being typed stays in the box then. `card` is the search result it is about.
+  function sayPage(c, ready = null, card = null) {
+    const text = (ready?.sent ?? ready?.text ?? ready ?? c.input).trim(), wrong = (message) => { c.error = { message }; keepPlace(render); };
+    if (!text || c.run || (aiReady && !aiReady.ready)) return;
+    if (text.length > AI_MAX) return wrong(tooLong(text));
     if (c.page.length > AI_MAX) return wrong(tooLong(c.page));
-    const sent = c.page, mine = { from: 'person', text };
-    askAbout(c, { mode: 'page', name: c.name, page: sent, talk: [...sentTalk({ talk: c.chat }), { from: 'person', text }] }, 'Claude is thinking', { again: () => sayPage(c, ready),
+    const sent = c.page, name = c.name, mine = ready?.from ? ready : { from: 'person', text }, before = c.chat.filter((t) => t !== mine);
+    askAbout(c, { mode: 'talk', name, page: sent, talk: sentTalk({ talk: [...before, mine] }) }, 'Claude is thinking', { again: () => sayPage(c, ready, card),
       // A message that got no answer goes back in the box.
-      failed() { const at = c.chat.indexOf(mine); if (at >= 0) c.chat.splice(at, 1); if (ready == null) c.input = c.input.trim() ? `${text}\n${c.input}` : text; },
-      done(a) { c.chat.push({ from: 'claude', text: a.reply || 'Done.' }); if (a.page) takePage(c, a.page, a.name, sent); else if (a.name) c.name = a.name; return 'Claude answered about your profile.'; } });
-    if (c.run) { c.chat.push(mine); if (ready == null) c.input = ''; keepPlace(render); }
+      failed() { const at = c.chat.indexOf(mine); if (at >= 0) c.chat.splice(at, 1); if (card) card.open = true; if (ready == null || ready.from === 'person') c.input = c.input.trim() ? `${text}\n${c.input}` : text; },
+      done(a) {
+        const note = (text) => c.chat.push({ from: 'note', text }), turn = { from: 'claude', text: a.reply || (a.look ? '' : 'Done.'), read: a.opened, ...(a.look && { wants: a.look }) };
+        if (a.missed.length) note(`Claude couldn't open ${a.missed.map(shortUrl).join(', ')}. If it's private or needs a sign-in, paste the text here instead.`);
+        if (a.off) note('Opening web pages is switched off for your Claude organization, so nothing was read. Paste the text here instead.');
+        c.chat.push(turn);
+        const called = c.name === name ? a.name : '';      // a name typed in the meantime stays
+        if (a.page) takePage(c, a.page, called, sent); else if (called) c.name = called;
+        // Examples go to work as the person's own words, so one that Claude reworded has to be seen.
+        if (a.unsure.length) turn.unsure = `Not word for word what you gave, so check: ${a.unsure.slice(0, 4).map((x) => `"${x.length > 90 ? `${x.slice(0, 90)}\u2026` : x}"`).join(', ')}`;
+        if (a.look && a.lookNow) { setTimeout(() => lookUp(c, turn)); return null; }
+        return 'Claude answered about your profile.';
+      } });
+    if (c.run) { c.chat = [...before, mine]; if (card) card.open = false; if (ready == null) c.input = ''; keepPlace(render); }
+  }
+  // Searches the web for what the person asked. Until it worked, the turn keeps its Search button, so it can be tried again.
+  function lookUp(c, turn) {
+    if (!turn.wants || c.run) return;
+    askAbout(c, { mode: 'research', look: turn.wants, name: c.name, page: c.page, talk: sentTalk({ talk: c.chat }) }, 'Claude is looking it up', { again: () => lookUp(c, turn), done(a) {
+      delete turn.wants;
+      const some = a.found.length > 0, text = [a.reply, a.dropped > 0 && `${a.dropped === 1 ? 'One thing was' : `${a.dropped} things were`} left out, because the page it came from couldn't be confirmed.`].filter(Boolean).join('\n\n') || (some ? 'This is what Claude found.' : 'Claude found nothing.');
+      c.chat.push({ from: 'claude', text, ...(some && { found: a.found, on: a.found.map(() => true), open: true, sent: `${text}\n\nFound on the web. The person hasn't said yet whether it is right:\n${a.found.map((x) => `- ${x.fact} (${x.url})`).join('\n')}` }) });
+      return some ? 'Claude found something for your profile. Check it first.' : 'Claude looked it up for your profile.';
+    } });
   }
   async function saveVoice(c) {
     c.name = c.name.trim();
@@ -1561,7 +1517,7 @@
     const shown = PLData.findVoices(voices, voiceFolders, q, voiceUsed).filter((v) => !busy.has(v.id) && (!folder || v.folder === folder.id)), keys = [...halves.map((c) => c.at), ...shown.map((v) => v.id)];
     if (!keys.includes(selected)) selected = keys[0] ?? null;
     const row = (key, title, sub, run, tag, act) => { const use = btn('', run, 'use'); use.append(h('span', { className: 'grow' }, h('span', { className: 'title' }, title), sub && h('span', { className: 'sub' }, sub)), tag ?? ''); const r = h('div', { className: `row${key === selected ? ' sel' : ''}`, on: { mousemove: () => { if (selected !== key) select(key); } } }, use, act); r.dataset.key = key; return r; };
-    const waits = halves.map((c) => row(c.at, nameOf(c), c.run ? 'Claude is working on it' : c.step === 'interview' ? 'An interview you can carry on with' : c.step === 'quick' ? 'Claude asked you something' : c.id ? "You changed it and haven't saved it" : "You haven't saved it yet", () => openHalf(c), h('span', { className: 'tag' }, 'Continue'), btn('Discard', () => discardHalf(c), 'quiet small act', { 'aria-label': `Discard ${nameOf(c)}` })));
+    const waits = halves.map((c) => row(c.at, nameOf(c), c.run ? 'Claude is working on it' : c.chat.at(-1)?.open ? 'Claude found something for you to check' : !c.id && c.chat.at(-1)?.from === 'claude' && /\?\s*$/.test(c.chat.at(-1).text) ? 'Claude asked you something' : c.id ? "You changed it and haven't saved it" : "You haven't saved it yet", () => openHalf(c), h('span', { className: 'tag' }, 'Continue'), btn('Discard', () => discardHalf(c), 'quiet small act', { 'aria-label': `Discard ${nameOf(c)}` })));
     const rows = shown.map((v) => {
       const r = row(v.id, v.name, [!folder && voiceFolders.find((f) => f.id === v.folder)?.name, firstLine(v)].filter(Boolean).join('. '), () => useVoice(v.id), v.id === voiceId ? h('span', { className: 'sub' }, 'In use') : v.key ? cap(comboLabel(v.key)) : null, btn('Edit', () => editVoice(v), 'quiet small act', { 'aria-label': `Edit ${v.name}` }));
       r.draggable = true; dragSource(r, 'profile', v.id);
@@ -1609,10 +1565,10 @@
   function voiceKey(e, stop, mainMod, active) {
     const c = voiceEdit;
     if (e.key === 'Escape') { stop(); if (!e.repeat) voiceBack(); return; }
-    if (mainMod && e.code === 'KeyS') { stop(); if (!e.repeat && ['page', 'try'].includes(c.step) && !c.writing) saveVoice(c); return; }
+    if (mainMod && e.code === 'KeyS') { stop(); if (!e.repeat ) saveVoice(c); return; }
     if (e.key !== 'Enter') return;
-    if (mainMod) { stop(); if (e.repeat) return; if (active?.id === 'pl-say' && c.input.trim()) return c.step === 'interview' ? reply(c) : sayPage(c); return root.querySelector('.area .main:not(:disabled), .foot .main:not(:disabled)')?.click(); }
-    if (active?.id === 'pl-say' && !e.shiftKey) { stop(); if (e.repeat) return; if (c.step === 'interview') { if (c.talk.at(-1)?.from === 'claude') reply(c); } else sayPage(c); return; }
+    if (mainMod) { stop(); if (e.repeat) return; if (active?.id === 'pl-say' && c.input.trim()) return sayPage(c); return root.querySelector('.area .main:not(:disabled), .foot .main:not(:disabled)')?.click(); }
+    if (active?.id === 'pl-say' && !e.shiftKey) { stop(); if (!e.repeat) sayPage(c); return; }
     if (active?.id === 'pl-voice-name') { stop(); root.getElementById('pl-page')?.focus(); }
   }
 
@@ -1887,11 +1843,19 @@
     const f = !dragging && e.dataTransfer?.files[0];
     if (!f) return;
     e.preventDefault();
-    const starting = view === 'profile' && voiceEdit.step === 'start' && !voiceEdit.run;
+    const starting = view === 'profile' && voiceEdit.step === 'page';
     if (view !== 'home' && view !== 'desk' && !starting) return;
     if (!starting && /\.json$/i.test(f.name)) return restore(f);
     if (f.size > 500000 || !/^text\/|^$|^application\/(json|javascript|x-)/.test(f.type) || /\.(docx?|pdf|pages|odt)$/i.test(f.name)) return toast('Only plain text files can be dropped here. Open the file and copy the text instead.');
-    if (starting) { const c = voiceEdit, text = (await f.text()).replace(/\r\n?/g, '\n').trim(); c.given = [c.given.trim(), text].filter(Boolean).join('\n\n'); c.error = null; return voiceEdit === c && view === 'profile' ? render() : undefined; }
+    // On a profile the text goes in the chat box, to be sent or not. Without a key there is no chat, so it goes on the page.
+    if (starting) {
+      const c = voiceEdit, text = (await f.text()).replace(/\r\n?/g, '\n').trim();
+      if (!text) return toast('That file is empty.');
+      if (aiReady && !aiReady.ready) setPage(c, [c.page.trim(), text].filter(Boolean).join('\n\n')); else c.input = [c.input.trim(), `From ${f.name}:\n${text}`].filter(Boolean).join('\n\n');
+      c.error = null;
+      if (voiceEdit === c && view === 'profile') render();
+      return;
+    }
     const d = newDesk((await f.text()).replace(/\r\n?/g, '\n').trim());
     d.title = f.name.replace(/\.\w+$/, ''); render();
   });

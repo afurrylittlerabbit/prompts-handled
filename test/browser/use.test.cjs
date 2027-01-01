@@ -6,7 +6,7 @@ test('first use: agree, write a profile yourself without a key, use a starter pr
   const { p } = r;
   await r.open();
   await r.button('New profile').last().click(); await r.wait();
-  assert.equal(await r.button('Quick start').isDisabled(), true, 'needs a key');
+  assert.equal(await p.locator('#pl-say').count(), 0, 'the chat needs a key');
   await r.button('Write it yourself').click(); await r.wait();
   await p.locator('#pl-page').click(); await p.keyboard.type('Who signs: Ana Rivera, owner'); await p.keyboard.press('Enter'); await p.keyboard.type('We finish in one day');
   await p.locator('#pl-voice-name').fill('Rivera Plumbing');

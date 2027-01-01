@@ -55,19 +55,24 @@ const Claude = (() => {
     }
   }
 
-  // Reading a web page happens at Anthropic, so nothing else is contacted from here. Only pages on the sites the person gave can be opened. "direct" keeps what was read in the answer.
-  const reader = (sites) => [{ type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, max_content_tokens: 15000, allowed_domains: sites, allowed_callers: ['direct'] }];
-  const ROUNDS = 5;               // a long read comes back in parts. This many at most
+  // Searching and reading web pages happen at Anthropic, so nothing else is contacted from here. "direct" keeps what was read in the answer.
+  // While talking, only pages on `sites`, the ones the person gave, can be opened. `search` is for when they asked to have something looked up.
+  const DIRECT = { allowed_callers: ['direct'] };
+  const webTools = ({ sites, search }) => [search && { type: 'web_search_20260318', name: 'web_search', max_uses: 5, ...DIRECT }, { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 6, max_content_tokens: 12000, ...(!search && { allowed_domains: sites }), ...DIRECT }].filter(Boolean);
+  const ROUNDS = 6;               // a long read comes back in parts. This many at most
   const NO_WEB = /web (search|fetch)[^.]* not enabled/i;
+  const NO_SEARCH = 'Web search is switched off for your Claude organization. Its admin can switch it on in the Claude Console. You can also give Claude a web address, or paste the text.';
 
-  // Asks for an answer in a fixed shape and passes it on while it arrives. `web` names the sites Claude may read.
-  // Gives back { ok: true, text } once the answer is complete, or { ok: false, code, message, ref }.
+  // Asks for an answer in a fixed shape and passes it on while it arrives. `web` says what Claude may open: { sites } or { search: true }.
+  // Gives back { ok: true, text, web: { read, missed, seen, off } } once the answer is complete, or { ok: false, code, message, ref }.
   const QUIET = 100000, LONGEST = 600000;      // give up after this long without a sign of life, or in total
   async function run({ key, model, system, input, schema, effort, maxTokens, web = null, signal, onText, onStep }) {
     const own = new AbortController(), stop = () => own.abort();
     signal?.addEventListener('abort', stop);
     if (signal?.aborted) stop();
-    let quiet, started = false, ref = null, tools = web?.length ? reader(web) : null;
+    let quiet, started = false, ref = null, tools = web ? webTools(web) : null;
+    const asked = {}, used = { read: [], missed: [], seen: [], off: false };      // what really was opened, what wouldn't open, what the searches gave, and whether opening pages is switched off
+    let searchBroke = false;
     const alive = () => { clearTimeout(quiet); quiet = setTimeout(stop, QUIET); };
     const longest = setTimeout(stop, LONGEST), messages = [{ role: 'user', content: input }];
     try {
@@ -77,7 +82,9 @@ const Claude = (() => {
         ref = res.headers.get('request-id');
         if (!res.ok) {
           // An organization can switch reading web pages off. Claude then helps without it.
-          if (tools && res.status === 400 && NO_WEB.test((await res.clone().json().catch(() => null))?.error?.message)) { tools = null; continue; }
+          const off = tools && res.status === 400 && NO_WEB.exec((await res.clone().json().catch(() => null))?.error?.message ?? '')?.[1].toLowerCase();
+          if (off === 'search') return fail('no-search', NO_SEARCH);
+          if (off) { used.off = true; tools = tools.filter((t) => t.name !== 'web_fetch'); if (!tools.length) tools = null; continue; }
           return await refused(res, model);
         }
         let rest = '', reason = null;
@@ -96,8 +103,10 @@ const Claude = (() => {
             if (e.type === 'message_start') { started = true; onText?.(''); }
             if (e.type === 'content_block_start') {
               const b = blocks[at] = e.content_block;
-              if (b.type === 'server_tool_use') onStep?.('read');
+              if (b.type === 'server_tool_use') { asked[b.id] = b; onStep?.(b.name === 'web_search' ? 'search' : 'read'); }
               if (/_tool_result$/.test(b.type)) onStep?.(null);
+              if (b.type === 'web_search_tool_result') { if (Array.isArray(b.content)) used.seen.push(...b.content.filter((x) => x?.url).map((x) => ({ url: x.url, title: x.title ?? '' }))); else searchBroke = true; }
+              if (b.type === 'web_fetch_tool_result') { const url = b.content?.url ?? asked[b.tool_use_id]?.input?.url; if (b.content?.type === 'web_fetch_result') used.read.push(url); else if (url && b.content?.error_code !== 'max_uses_exceeded') used.missed.push(url); }
             }
             if (e.type === 'content_block_delta') {
               const b = blocks[at] ??= { type: 'text', text: '' };
@@ -114,7 +123,10 @@ const Claude = (() => {
         // Halfway through a long read: give back exactly what came in, and Claude carries on.
         if (reason === 'pause_turn') { messages.push({ role: 'assistant', content: blocks.filter(Boolean) }); continue; }
         // Around a page it reads, Claude may write other text. The answer is always the last piece.
-        if (reason === 'end_turn') return { ok: true, text: blocks.findLast((b) => b?.type === 'text')?.text ?? '' };
+        if (reason === 'end_turn') {
+          if (searchBroke && !used.seen.length) return fail('busy', "The web search didn't work just now. Wait a minute and try again.", ref);
+          return { ok: true, text: blocks.findLast((b) => b?.type === 'text')?.text ?? '', web: used };
+        }
         if (reason === 'refusal') return fail('declined', 'Claude declined to write this. Change the wording and try again.', ref);
         if (reason === 'max_tokens' || reason === 'model_context_window_exceeded') return fail('too-long', 'The answer got too long to finish. Try a shorter prompt, or ask for less at once.', ref);
         if (reason) return fail('other', "Claude's answer couldn't be used. Try again.", ref);

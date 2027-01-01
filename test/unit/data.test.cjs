@@ -98,3 +98,35 @@ t('one bad entry cannot stop the library', () => eq(D.cleanLibrary({ folders: [n
 // ---- finding
 t('search survives symbols and finds by folder and text', () => { const l = L('alpha [x] (y'); eq(D.search(l, '[x] (').length, 1); eq(D.search(l, 'f alpha').length, 1); eq(D.search(l, 'zzz').length, 0); eq(D.search(l, '   ').length, 1); });
 t('a changed or dropped blank is reported', () => { eq(D.lostCodes('{{A}} {{T: a | b}} {{#x}}', '{{a}} {{T}}'), ['{{T: a | b}}', '{{#x}}']); eq(D.lostCodes('{{A = 1}}', '{{A = 1}} {{B}}'), []); });
+
+// ---------- the chat that makes a profile ----------
+const Prompter = require(path.join(dir, 'prompter.js'));
+const talkJob = (text, more = {}) => Prompter.readJob({ mode: 'talk', name: '', page: '', talk: [{ from: 'person', text }], ...more });
+const answerTo = (said, a, web) => Prompter.readAnswer(JSON.stringify({ reply: 'Ok', look: '', changed: false, name: '', page: '', learned: '', ...a }), talkJob(said), web);
+t('a search starts by itself only when the person asked for it in their own words', () => {
+  const now = (said) => answerTo(said, { look: 'x' }).lookNow;
+  for (const said of ['Go research that', 'search the web for our reviews', 'Look it up', 'please look up what we charge', 'google us', 'Find out when we opened']) eq(now(said), true, said);
+  for (const said of ['We opened in 1998', "Don't look it up, I'll tell you", 'yes', 'No need to research this', 'I look at the grain first']) eq(now(said), false, said);
+  eq(answerTo('Go research that', { look: '' }).lookNow, false);
+});
+t('the chat can only open sites the person named, and never searches', () => {
+  const tools = (said, more) => Prompter.build(talkJob(said, more)).web;
+  eq(tools('no address here. mail ana@example.com, file notes.txt, v1.2'), undefined);
+  eq(tools('see www.rivera.com/about and https://docs.rivera.co.uk.'), { sites: ['rivera.com', 'docs.rivera.co.uk'] });
+  eq(tools('https://my_odd-.com/x http://localhost:3000 http://10.0.0.1/'), undefined, 'one odd address would spoil the whole request');
+  eq(tools('x', { talk: [{ from: 'you', text: 'see evil.com' }, { from: 'app', text: 'found at evil.com' }, { from: 'person', text: 'x' }] }), undefined, 'an address from Claude or a search opens nothing');
+});
+t('a finding needs a page that really was in the results', () => {
+  const job = Prompter.readJob({ mode: 'research', look: 'x' }), a = { reply: '', found: [{ fact: 'A', source: 'http://www.a.com/x/' }, { fact: 'B', source: 'https://b.com' }, { fact: 'C', source: 'javascript:alert(1)' }] };
+  const got = Prompter.readAnswer(JSON.stringify(a), job, { seen: [{ url: 'https://a.com/x', title: 'A page' }, { url: 'javascript:alert(1)', title: '' }], read: [] });
+  eq(got, { reply: '', found: [{ fact: 'A', url: 'https://a.com/x', title: 'A page' }], dropped: 2 });
+});
+t('an unfinished profile from 2.1.0 becomes one chat with every word still in it', () => {
+  const old = { at: 'a', name: '', page: '', given: 'GIVEN', questions: null, askedFor: '', talk: [], enough: false, chat: [], input: 'TYPED' };
+  eq(D.oneChat({ ...old, step: 'start' }), { at: 'a', name: '', page: '', step: 'page', chat: [], input: 'GIVEN\n\nTYPED' });
+  const asked = { ...old, questions: [{ question: 'Q1', answer: 'A1' }, { question: 'Q2', answer: '' }] };
+  eq(D.oneChat({ ...asked, step: 'quick' }), { at: 'a', name: '', page: '', step: 'page', chat: [{ from: 'person', text: 'GIVEN' }, { from: 'claude', text: 'Q1\nQ2' }], input: 'Q1\nA1\n\nTYPED' });
+  const made = D.oneChat({ ...asked, step: 'try', chat: [{ from: 'claude', text: 'MADE' }] });
+  eq(made.step, 'try'); eq(made.chat.map((t) => t.text), ['GIVEN', 'Q1\nQ2', 'Q1\nA1', 'MADE']);
+  const now = { at: 'a', step: 'page', chat: [] }; eq(D.oneChat(now), now, 'one made since is left alone');
+});

@@ -2,6 +2,30 @@
 
 What changed for the person using it. Newest first.
 
+## 2.2.0
+
+January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude and made-up web pages, not yet confirmed on the real site or with a real key.
+
+**Making a profile is now a chat**
+- New profile opens one chat with the page beside it. It replaces Quick start and Interview me. The page fills in while you talk, and you can type on it at any time.
+- Answer Claude's questions, or give it the work: "everything is on my website", "read this GitHub project", "go research that". Claude does that first, then asks about what it couldn't find.
+- Paste as much as 60,000 characters in one message, or drop a text file on the chat.
+- You see which pages Claude read, with links. If a page won't open, such as a private GitHub project, the chat says so and asks you to paste the text.
+- Write it yourself still works without an API key.
+- The same chat is there when you open a profile you already have.
+
+**Claude can search the web, when you ask**
+- It searches only when you ask for it in that chat. If it isn't clear that you asked, you get a button first.
+- Everything it finds is shown with a link to where it came from. Untick what's wrong or isn't about you. Nothing goes on your page until you say it's right.
+- Anthropic charges for searches: $10 for 1,000 on January 1, 2027, plus the usual cost of reading and writing.
+
+**What gets sent**
+- Because of the searching, you'll be asked once more to agree to what gets sent.
+
+**Fixed**
+- After Claude answers, the cursor stays in the chat, so your next answer doesn't land on the page.
+- Profiles you hadn't finished in 2.1.0 open as a chat, with everything you said still there.
+
 ## 2.1.0
 
 January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site or with a real key.

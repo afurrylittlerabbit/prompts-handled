@@ -38,7 +38,8 @@ const KeyStore = (() => {
   // What the person agreed to may be sent. If that list ever grows, raise TERMS and everyone is asked again.
   // 2: what the person saved about their business, and searching the web for it.
   // 3: the whole profile, including who signs and the examples on it, and everything said while making one. Searching is gone, and only addresses the person gives are opened.
-  const TERMS = 3;
+  // 4: searching the web again, but only when the person asks for it while making or changing a profile.
+  const TERMS = 4;
   const agreed = async () => (await run('readonly', (s) => s.get('agreed')))?.terms === TERMS;
   const agree = () => run('readwrite', (s) => s.put({ terms: TERMS, at: Date.now() }, 'agreed'));
   const model = () => run('readonly', (s) => s.get('model'));

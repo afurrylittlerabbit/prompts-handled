@@ -130,7 +130,7 @@ chrome.runtime.onConnect.addListener((port) => {
         onStep: (step) => tell({ type: 'step', step }),
       });
       if (!got.ok) return end({ type: 'failed', code: got.code, message: got.message, ref: got.ref });
-      const answer = Prompter.readAnswer(got.text, job);
+      const answer = Prompter.readAnswer(got.text, job, got.web);
       end(answer ? { type: 'done', answer } : { type: 'failed', code: 'other', message: "Claude's answer couldn't be used. Try again." });
     } catch { end({ type: 'failed', code: 'other', message: 'Something went wrong in the extension. Try again.' }); }
   });

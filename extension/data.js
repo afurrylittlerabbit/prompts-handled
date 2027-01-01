@@ -348,6 +348,15 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, cleanLibrary, modernVoices, toPage, voiceText, LEAD, aboutProfile, lineOf, findVoices, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+  // In 2.1.0 a profile was made in separate steps. An unfinished one becomes one chat, with every word that was given, asked and answered.
+  function oneChat(x) {
+    const { given = '', questions = null, askedFor: _a, talk = [], enough: _b, ...rest } = x, told = given.trim(), done = Array.isArray(x.chat) ? x.chat : [];
+    if (!('given' in x)) return x;
+    if (x.step === 'start' || (x.step === 'quick' && !questions)) return { ...rest, step: 'page', chat: done, input: [told, x.input?.trim()].filter(Boolean).join('\n\n') };      // never sent, so it waits in the box
+    const answers = (questions ?? []).filter((q) => q.answer?.trim()).map((q) => `${q.question}\n${q.answer.trim()}`).join('\n\n'), asked = (questions ?? []).map((q) => q.question).join('\n');
+    const said = [told && { from: 'person', text: told }, asked && { from: 'claude', text: asked }, answers && x.step !== 'quick' && { from: 'person', text: answers }, ...talk].filter(Boolean);
+    return { ...rest, step: x.step === 'try' ? 'try' : 'page', chat: [...said, ...done], input: [x.step === 'quick' && answers, x.input?.trim()].filter(Boolean).join('\n\n') };
+  }
+  return { oneChat, VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, cleanLibrary, modernVoices, toPage, voiceText, LEAD, aboutProfile, lineOf, findVoices, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

@@ -12,7 +12,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | `variables.js` | same | Reads blanks: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Puts text in Claude's message box. It has to be in the page to reach Claude's editor |
 | `background.js` | background | Toolbar button, settings requests, and every request to Claude |
-| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and opening a web page the person gave, which Anthropic does |
+| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and reading and searching the web, which Anthropic does |
 | `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers |
 | `keystore.js` | background | The API key, encrypted in its own database, the chosen model, and the person's OK (`TERMS`) |
 | `settings.*` | the extension's own page | Adding, testing and removing the key |
@@ -37,14 +37,14 @@ A **desk** is one open prompt: its text, what was typed in its blanks (`values`)
 | `meetSaved(d)`, `meetNewer(d)` | The saved prompt changed or was deleted elsewhere. What now? |
 | `putIn()` | The checks before a prompt goes into the chat |
 
-`voiceEdit` is the open profile, and `edits` holds every one that isn't finished, the way `desks` does for prompts. Its `step` is the screen: `start`, `quick`, `interview`, `page` or `try`. Every request about a profile goes through `askAbout()`, and carries on when the person leaves the screen.
+`voiceEdit` is the open profile, and `edits` holds every one that isn't finished, the way `desks` does for prompts. Its `step` is the screen: `page` (the chat with the page beside it) or `try`. Every request about a profile goes through `askAbout()`, and carries on when the person leaves the screen.
 
 | Step | What Claude is asked (mode in `prompter.js`) |
 |---|---|
-| `quick` | `quick`: up to three questions, then the page |
-| `interview` | `interview`: one question at a time. With `finish`, the page |
-| `page` | `page`: change the page from a chat message |
+| `page` | `talk`: do what the newest message asks, change the page, and ask the next question. When something should be looked up, `research` follows: a separate request, and the only one that can search |
 | `try` | `try`: the exact text a chat would get. Then `check`, a separate request that looks for what could have come from anyone. Then `fix` |
+
+A turn in `chat` has `from` and `text`, and sometimes: `sent` (what Claude is told, when that is more than what is shown), `read` (pages it opened), `wants` (something to look up, with a Search button), and `found`, `on` and `open` (what a search gave, what is ticked, and whether it still waits for an answer). `sayPage()` sends a message, `lookUp()` searches, and `useFound()` tells Claude what was confirmed.
 
 The page is a `contenteditable` element (`editorOf()`), made once and moved from drawing to drawing so the cursor stays. `PLPage.read()` turns it into Markdown after every key. Pasting goes through the paste listener at the bottom, because keys and pasting never reach elements while the library is open.
 
@@ -61,7 +61,7 @@ In `chrome.storage.local`, on this computer only:
 | `voiceFolders` | Folders of profiles: `{ id, name }` |
 | `voiceId` | The profile picked last. Each tab then keeps its own |
 | `voiceUsed` | When each profile was last used |
-| `half:<id>` | An unfinished profile, with its interview. Never used in a prompt, never in a backup |
+| `half:<id>` | An unfinished profile, with its chat. Never used in a prompt, never in a backup |
 | `versions:<id>` | Up to 50 earlier versions of a prompt, newest first |
 | `draft:<id>` | An unfinished prompt or its answers. Shared between tabs, never in a backup |
 | `used` | When each prompt was last used |
@@ -70,7 +70,7 @@ In `chrome.storage.local`, on this computer only:
 
 The key, the model and the OK are **not** here, because a script on claude.ai could read this storage.
 
-`library.version` is 2. `PLData.modernize()` converts version 1 once, and the result is saved at once. Businesses from before 2.1.0 had a box for each thing (`VOICE_FIELDS`). `PLData.modernVoices()` turns them into pages, also once. Backup files have their own number, now 4, and older ones still open.
+`library.version` is 2. `PLData.modernize()` converts version 1 once, and the result is saved at once. Businesses from before 2.1.0 had a box for each thing (`VOICE_FIELDS`). `PLData.modernVoices()` turns them into pages, also once. Unfinished profiles from 2.1.0 had separate steps, and `PLData.oneChat()` turns those into one chat. Backup files have their own number, now 4, and older ones still open.
 
 ## The finished text
 

@@ -29,7 +29,7 @@ test('Anthropic is the only place anything is sent', () => {
 test('every answer format sent to Claude is strict: all fields required, no others allowed', () => {
   const Prompter = require(path.join(ext, 'prompter.js'));
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
-  for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, { mode: 'quick', given: 'x' }, { mode: 'quick', given: 'x', answers: [] }, { mode: 'interview', given: 'x' }, { mode: 'interview', given: 'x', finish: true }, { mode: 'page', name: 'n', page: 'x', talk: [{ from: 'person', text: 'y' }] },
+  for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, { mode: 'talk', name: 'n', page: 'x', talk: [{ from: 'person', text: 'see a.com' }] }, { mode: 'research', look: 'x' },
     { mode: 'try', page: 'x', need: 'y', text: 'x y' }, { mode: 'check', page: 'x', need: 'y', result: 'z' }, { mode: 'fix', name: 'n', page: 'x', need: 'y', result: 'z', answers: [], off: 'w' }]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
 test('Settings offers exactly the models the extension can use, and marks the standard one', () => {

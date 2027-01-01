@@ -29,8 +29,8 @@ Name: Prompts Handled. By Digital Beacon. Colors come from digitalbeacon.one: ne
 
 ## Product Principles
 1. One prompt, one place: fill it in, change it and use it without leaving the screen.
-2. The picked profile is in every prompt unless it is switched off. It is one page people can read and change, made with Quick start, in an interview or by hand.
-3. Claude uses only what the person gave it. A gap stays a gap.
+2. The picked profile is in every prompt unless it is switched off. It is one page people can read and change, made in a chat with Claude or by hand. In the chat, people answer, paste, or send Claude to get it: a website, a GitHub project or a web search.
+3. Claude uses only what the person gave it, pointed it to or said is right. A gap stays a gap.
 4. Nothing typed is ever lost by moving around.
 5. Show what goes into the chat, in plain words, before it goes.
 6. Every screen ends in using the prompt.
