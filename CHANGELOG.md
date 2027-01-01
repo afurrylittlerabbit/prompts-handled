@@ -11,8 +11,17 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - Undo and Redo for everything Claude changes.
 - Unfinished prompts, and answers you typed, survive a refresh.
 
+**Profiles: a business, a persona, a brand voice, or a mix**
+- What was your business is now a profile. Everything you saved is still there.
+- Build one by chatting, in the way you pick. **Just chat**: say what you want. **Quick interview**: about six easy questions, one at a time. **Grill me**: a deep dive that doesn't settle for vague answers. You can switch halfway.
+- Claude can change everything in a profile, and adds sections of its own when something fits no box. Undo takes back each step.
+- In the interviews, Claude often suggests an answer. Use it, change it first, or skip the question.
+- Each profile is turned into Markdown. Press See the Markdown to read it.
+- Press Attach a profile on any prompt to add a persona, a brand voice or another business to it. It stays with that prompt.
+- You'll be asked to agree to what gets sent once more, because the attached profiles are sent too when Claude works on that prompt.
+
 **Your business is in every prompt**
-- "Voice" is now "business", with room for who signs, why people pick it, and facts to get right.
+- What was called a "voice" has more room: who signs, why people pick the business, and facts to get right.
 - It goes in front of every prompt, unless you untick it for that prompt.
 - Fill in your business yourself, chat with Claude to do it, or mix the two. The form and the chat are side by side.
 - Ask Claude to look your business up. It searches the web, fills in the boxes and shows which pages it used. You check it, and nothing is saved until you press Save. This needs your API key, and each search costs 1 cent on top of normal use.

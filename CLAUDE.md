@@ -1,6 +1,6 @@
 # Prompts Handled
 
-A Chrome extension for claude.ai by Digital Beacon. People save their own prompts, each one carries their business (voice, facts, why customers pick them), and Alt+Q puts the finished prompt in Claude's message box. Plain JavaScript, no build step: `extension/` is exactly what ships.
+A Chrome extension for claude.ai by Digital Beacon. People save their own prompts, each one carries their profiles (a business, a persona, a brand voice, or a mix), and Alt+Q puts the finished prompt in Claude's message box. Plain JavaScript, no build step: `extension/` is exactly what ships.
 
 ## Commands
 
@@ -30,7 +30,7 @@ In a Claude Code cloud session, run `npm ci` instead of `npm run setup`. The bro
 
 1. **Never send a message for the person.** The extension fills the message box. Pressing send is theirs. A held or doubled Enter must not reach Claude's page.
 2. **Never lose what someone typed or saved.** Libraries, businesses, versions and backups from every 1.x version must keep working. Storage changes need a one-time conversion and a test.
-3. **Never send more to Anthropic than the consent screen lists.** When Claude works on a prompt, who signs and the writing samples stay out, and a business that is unticked isn't sent at all. Organize never sends the business. If the list has to grow: change the consent text, raise `TERMS` in `keystore.js`, and update the privacy policy.
+3. **Never send more to Anthropic than the consent screen lists.** When Claude works on a prompt, who signs and the writing samples stay out, and a profile that is unticked or not attached isn't sent at all. Organize never sends a profile. If the list has to grow: change the consent text, raise `TERMS` in `keystore.js`, and update the privacy policy.
 4. **Never let the API key reach claude.ai's page or `chrome.storage`.** It lives in `keystore.js`, and only the settings page may save it.
 5. **Never add a permission, a remote script, analytics or another server.** The store listing and privacy policy promise this.
 6. **Never move, rename or delete `index.html` or `.nojekyll`.** They are the live privacy page (see `docs/release.md`).
@@ -47,7 +47,7 @@ In a Claude Code cloud session, run `npm ci` instead of `npm run setup`. The bro
 ## Words people see
 
 - Write for a business owner who isn't technical. Short, plain and specific.
-- Say: blank, business, prompt, put in chat, fill in. Don't say: variable, voice, token, insert, modal. (In the code, a business is still called a `voice`.)
+- Say: blank, profile, prompt, put in chat, fill in. Don't say: variable, token, insert, modal. Say "brand voice", never "voice" alone. (In the code, a profile is still called a `voice`, and its screen `business`.)
 - Never show `{{ }}` outside the text editor.
 - An error says what happened and what to do next. Nothing typed is lost.
 - No em dashes. Use commas, colons, periods or parentheses.

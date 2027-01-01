@@ -43,7 +43,7 @@ test('Claude knows the business while it works on a prompt, but not who signs or
   await ask(r, '<business>\nBusiness name: Rivera Plumbing\nWhat the business does: Water heaters, drains and leaks\n</business>\n\nmake it like this', change('Email {{First name}} now.'));
   const sent = (await r.calls()).map((c) => JSON.parse(c.messages[0].content));
   assert.equal(sent.length, 3);
-  for (const x of sent) { assert.equal(x.business.does, BUSINESS.does); assert.equal(x.business.facts, BUSINESS.facts); assert.ok(!('signer' in x.business) && !('samples' in x.business)); }
+  for (const x of sent) { const [b] = x.profiles; assert.equal(b.does, BUSINESS.does); assert.equal(b.facts, BUSINESS.facts); assert.ok(!('signer' in b) && !('samples' in b)); }
   const all = JSON.stringify(await r.calls());
   for (const x of [BUSINESS.signer, 'Ana here']) assert.ok(!all.includes(x), x);
   assert.ok(!JSON.stringify(sent.at(-1).talk).includes(BUSINESS.does), 'a pasted business is still taken out of the message');
@@ -54,7 +54,7 @@ test('a business that is left out of a prompt is not sent, and the screen says s
   await written(r);
   assert.match(await r.p.locator('.uses').innerText(), /what you told it about Rivera Plumbing/);
   await r.p.locator('#pl-include').uncheck();
-  assert.match(await r.p.locator('.uses').innerText(), /your business isn't sent/);
+  assert.match(await r.p.locator('.uses').innerText(), /No profile is sent/);
   const before = (await r.calls()).length;
   await ask(r, 'shorter', change('Email {{First name}}.'));
   const now = JSON.stringify((await r.calls()).slice(before));

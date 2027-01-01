@@ -40,7 +40,8 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 - "Chat with your library" is now "Organize with Claude". The names it sends are called "names of the blanks", not "variable names". It is the same information. "Fill in a voice from writing samples" is now part of a chat beside the business form.
 - **New:** when Claude writes or changes a prompt, what the person saved about the picked business is sent to Anthropic too. Who signs and the writing samples are left out, and the whole business is left out when it is unticked for that prompt. Organize never sends it.
 - **New:** when a person fills in a business with Claude, the whole form and the chat are sent to Anthropic. Claude may search the web and read pages it finds. Anthropic runs the searches, and they can contain things like the business's name, town, website and kind of work. The extension itself still contacts only Anthropic.
-- Everyone is asked to agree again, because the list grew (`TERMS` 2).
+- **New:** businesses are now profiles. A profile can also describe a persona (a kind of person) or a brand voice, and hold sections the person names. Several can be attached to one prompt. When Claude works on that prompt, all of the ones that go with it are sent, without who signs and the writing samples. The chat that builds a profile can be a long interview, and all of it is sent with each message.
+- Everyone is asked to agree again, because the list grew (`TERMS` 3).
 - The message box is read in two cases: to check that a prompt arrived, and when the person presses "Use what's in Claude's message box".
 - A finished prompt is also copied when the person presses the copy icon next to Put in chat, not only when the message box doesn't take it.
 - The clipboard is no longer read by a button. The extension only sees what the person pastes.
@@ -50,13 +51,13 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 **Single purpose**
 
 ```
-Save reusable prompts, fill in what changes each time, and put the finished prompt in the message box on claude.ai. The optional AI features write, change and organize those same saved prompts, and help fill in the business details that go with them.
+Save reusable prompts, fill in what changes each time, and put the finished prompt in the message box on claude.ai. The optional AI features write, change and organize those same saved prompts, and help build the profiles that go with them.
 ```
 
 **storage**
 
 ```
-Saves the user's prompts, folders, shortcuts, earlier versions, unfinished prompts, and the details they add about their business, so they are there the next time. This is kept in the browser.
+Saves the user's prompts, folders, shortcuts, earlier versions, unfinished prompts, and the profiles they write about their business, customers or brand voice, so they are there the next time. This is kept in the browser.
 ```
 
 **unlimitedStorage**

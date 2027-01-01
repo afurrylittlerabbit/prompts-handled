@@ -129,12 +129,13 @@ The icon is a near-black tile with off-white lines. Its one red piece is a fille
 - **Main button:** filled near-black, off-white in dark, named for the next step. On a prompt it is always at the bottom right. Elsewhere it sits with what it acts on.
 - **Rows:** title, then what the prompt asks for. The selected row is tinted, with a thin edge, and Enter uses it.
 - **Document:** the finished prompt as it goes into the chat. Codes are never shown outside the text editor.
-- **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or business offers Undo. Discarding unsaved work and removing the key ask first instead.
+- **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words.
+- **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts
 ### Do:
 - **Do** keep filling in, changing and using a prompt on one screen.
-- **Do** say what happens in plain words: blank, business, put in chat.
+- **Do** say what happens in plain words: blank, profile, put in chat.
 ### Don't:
 - **Don't** show {{codes}} to someone who isn't editing the text.
 - **Don't** let a single letter key run or insert a prompt.
