@@ -59,4 +59,11 @@ In a Claude Code cloud session, run `npm ci` instead of `npm run setup`. The bro
 
 ## Reporting back
 
+The owner asked for these four rules. They come before everything else in this section:
+
+1. **Answer first.** The first sentence answers what was asked. A yes or no question gets a yes or a no.
+2. **Do the one thing asked, then stop.** No extra projects, and no lists of chores.
+3. **Ask before assuming something that matters,** such as what is on the owner's computer or what they have agreed to. Say what wasn't checked.
+4. **Show the result in plain words.** When the owner has to do something, give one step and wait.
+
 Digital Beacon decides what the product does. Explain results in plain words, without code talk. Lead with what works and what doesn't, and give steps that can be followed one at a time. To try a build by hand, copy the new files over the installed folder (see "Updating" in `README.md`).
