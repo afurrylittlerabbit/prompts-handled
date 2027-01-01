@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Prompts Handled settings</title>
 <link rel="icon" href="icon48.png">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="settings.css">
 </head>
 <body>
@@ -102,6 +103,16 @@
       <li>What's in Claude's message box is read only to check that your prompt arrived, and when you press the button that copies it into a new prompt.</li>
     </ul>
   </details>
+  <section id="theme" aria-labelledby="theme-title">
+    <h2 id="theme-title">Light or dark</h2>
+    <div class="models looks" role="radiogroup" aria-labelledby="theme-title" aria-describedby="theme-more">
+      <label><input type="radio" name="theme" value=""><span>Same as Claude</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    </div>
+    <p id="theme-result" class="bad" role="status"></p>
+    <p id="theme-more" class="soft small">Same as Claude is the standard choice. It matches the Claude page you open your prompts on, and here in Settings it matches your computer. Your choice is saved right away.</p>
+  </section>
   <p class="soft small end"><a href="https://digitalbeacon.one/prompts-handled/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a>. Prompts Handled is made by Digital Beacon. It isn't made or endorsed by Anthropic.</p>
 </main>
 <dialog id="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-more">

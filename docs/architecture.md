@@ -14,7 +14,8 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for a profile |
 | `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers |
 | `keystore.js` | background | The API key, encrypted in its own database, the chosen model, and the person's OK (`TERMS`) |
-| `settings.*` | the extension's own page | Adding, testing and removing the key |
+| `settings.*` | the extension's own page | Adding, testing and removing the key, and picking the model |
+| `theme.js` | same | Light or dark on the settings page, set before the page is drawn |
 
 ## How the parts talk
 
@@ -38,7 +39,7 @@ A **desk** is one open prompt: its text, what was typed in its blanks (`values`)
 
 `voiceEdit` is the open profile: its boxes (`data`), the chat beside it (`talk`, `input`), how it is being built (`how`: `chat`, `interview` or `grill`) and its Undo steps. `sayBusiness()` asks Claude, and `fillBoxes()` decides what may go into the profile. What makes the three ways different is only `HOW` in `prompter.js`, which is added to the same instructions.
 
-Everything is drawn inside a shadow root, so claude.ai's styles and ours never touch. Styles are at the top of `library.js`.
+Everything is drawn inside a shadow root, so claude.ai's styles and ours never touch. Styles are at the top of `library.js`. `look()` is the one place that decides light or dark, for the panel, its questions and its messages together.
 
 ## What is stored
 
@@ -53,6 +54,7 @@ In `chrome.storage.local`, on this computer only:
 | `draft:<id>` | An unfinished prompt or its answers. Shared between tabs, never in a backup |
 | `used` | When each prompt was last used |
 | `savedBy` | Which tab saved last, so a tab ignores its own saves |
+| `theme` | `light` or `dark`, once the person has picked. Anything else means automatic. Never in a backup. The settings page keeps a copy in its own `localStorage`, so it opens in the right colors |
 | `welcome`, `news` | Notices not seen yet |
 
 The key, the model and the OK are **not** here, because a script on claude.ai could read this storage.
