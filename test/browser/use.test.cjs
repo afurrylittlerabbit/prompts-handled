@@ -5,7 +5,7 @@ const own = { seed: { voices: [BUSINESS], voiceId: 'v1' } };
 test('first use: agree, add the business, use a starter prompt', withLibrary({}, async (r) => {
   const { p } = r;
   await r.open();
-  await r.button('Add your business').last().click();
+  await r.button('Add a profile').last().click();
   for (const [k, v] of Object.entries({ name: 'Rivera Plumbing', signer: 'Ana Rivera, owner', why: 'We finish in one day' })) await p.locator(`#pl-voice-${k}`).fill(v);
   await p.keyboard.press('Control+s'); await r.wait(400);
   await p.keyboard.press('Enter'); await r.wait();
@@ -14,7 +14,7 @@ test('first use: agree, add the business, use a starter prompt', withLibrary({},
   assert.equal(await r.box(), '', 'nothing goes in while a blank is empty');
   await p.keyboard.type('a new water heater'); await p.keyboard.press('Control+Enter'); await r.wait(700);
   const box = await r.box();
-  for (const x of ['Business name: Rivera Plumbing', 'We finish in one day', 'email to Dana', 'quote for a new water heater', 'Sign it from Ana Rivera, owner']) assert.ok(box.includes(x), x);
+  for (const x of ['Business and brand voice: Rivera Plumbing', 'We finish in one day', 'email to Dana', 'quote for a new water heater', 'Sign it from Ana Rivera, owner']) assert.ok(box.includes(x), x);
   assert.equal(await r.sent(), 0);
 }));
 
@@ -136,7 +136,7 @@ test('the copy icon copies exactly what Put in chat sends, and changes nothing e
   assert.deepEqual((await r.blanks()).slice(0, 2), ['Dana', 'a new water heater'], 'the answers stay');
   assert.equal(await r.box(), ''); assert.deepEqual(await p.evaluate(() => window.handed), []);
   const copy = await pasted(r);
-  for (const x of ['<business>', 'Business name: Rivera Plumbing', 'Dana', 'a new water heater']) assert.ok(copy.includes(x), x);
+  for (const x of ['<profile>', 'Business and brand voice: Rivera Plumbing', 'Dana', 'a new water heater']) assert.ok(copy.includes(x), x);
   await r.button('Put in chat').click(); await r.wait(900);
   assert.deepEqual(await p.evaluate(() => window.handed), [copy]);
   assert.match(await r.box(), /Dana/); assert.equal(await r.sent(), 0);

@@ -1,8 +1,8 @@
 // Voices, earlier versions and backup files. No screens and no storage here, so it is easy to test.
 //
 // What is stored in this browser (chrome.storage.local):
-//   library         { version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business }] }] }   business: false when the business is left out of this prompt (new in 2.0.0)
-//   voices          [{ id, name, site, signer, does, sells, why, facts, tone, use, avoid, samples, key }]   called a business on screen
+//   library         { version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business, attach }] }] }   business: false when the picked profile is left out of this prompt. attach: ids of other profiles that always go with it
+//   voices          [{ id, kinds, name, (the boxes in VOICE_FIELDS), more: [{ id, title, text }], key }]   called a profile on screen. `more` holds the sections that are only in this one
 //   voiceId         the voice picked last
 //   versions:<id>   [{ at, title, body }] earlier versions of one prompt, newest first
 //   savedBy         which tab saved last, so a tab can ignore its own saves coming back
@@ -10,10 +10,22 @@
 const PLData = (() => {
   const vars = typeof PLVars === 'undefined' ? require('./variables.js') : PLVars;
   const KEEP = 50;                // earlier versions kept per prompt
+  // A profile can be one of these or several at once. One saved before there were kinds is a business with its brand voice.
+  const KIND_NAMES = { business: 'Business', persona: 'Persona', voice: 'Brand voice' };
+  const OLD_KINDS = ['business', 'voice'];
+  // The boxes every profile knows, and the kind each belongs to. Everything else goes in a section of its own.
   const VOICE_FIELDS = [
-    ['name', 'Business name'], ['site', 'Website'], ['signer', 'Who signs'], ['does', 'What the business does'], ['sells', 'Who it sells to'],
-    ['why', 'Why people pick it'], ['facts', 'Facts to get right'], ['tone', 'How it sounds'], ['use', 'Words to use'], ['avoid', 'Words to avoid'], ['samples', 'Writing samples'],
+    ['name', 'Name'], ['site', 'Website', 'business'], ['signer', 'Who signs', 'business'], ['does', 'What the business does', 'business'], ['sells', 'Who it sells to', 'business'],
+    ['why', 'Why people pick it', 'business'], ['facts', 'Facts to get right', 'business'],
+    ['who', 'Who they are', 'persona'], ['wants', 'What they want', 'persona'], ['worries', 'What worries them', 'persona'], ['talks', 'How they talk', 'persona'], ['role', 'How to use this persona', 'persona'],
+    ['tone', 'How it sounds', 'voice'], ['use', 'Words to use', 'voice'], ['avoid', 'Words to avoid', 'voice'], ['samples', 'Writing samples', 'voice'],
   ];
+  const kindsOf = (v) => { const some = Object.keys(KIND_NAMES).filter((k) => Array.isArray(v?.kinds) && v.kinds.includes(k)); return some.length ? some : [...OLD_KINDS]; };
+  const kindName = (v) => { const all = kindsOf(v).map((k, i) => (i ? KIND_NAMES[k].toLowerCase() : KIND_NAMES[k])); return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]; };
+  // The sections a profile has of its own. Anything that isn't one is dropped, so one bad entry can't stop a profile from opening.
+  const cleanMore = (list, uid) => (Array.isArray(list) ? list : []).filter((x) => x && (typeof x.title === 'string' || typeof x.text === 'string')).map((x) => ({ id: typeof x.id === 'string' && x.id ? x.id : uid(), title: text(x.title), text: text(x.text) }));
+  // A profile as the form holds it: every box there, also in one saved by an older version.
+  const formOf = (v, uid) => ({ ...Object.fromEntries(VOICE_FIELDS.map(([k]) => [k, v?.[k] ?? ''])), key: v?.key ?? null, kinds: kindsOf(v), more: cleanMore(v?.more, uid) });
 
   // The double-brace codes in `before` that are missing from `after`, both variables and other tools' codes.
   // A variable that lost its list or starting value counts too, and so does one that stopped or started filling in from the voice.
@@ -196,36 +208,46 @@ const PLData = (() => {
     return sites === 'other' ? 'other' : names;
   }
 
-  // What {{Voice}} turns into. Boxes left empty are left out.
-  function voiceText(voice) {
-    const lines = VOICE_FIELDS.filter(([k]) => k !== 'samples' && voice[k]?.trim())
-      .map(([k, label]) => { const v = voice[k].trim(); return `${label}:${v.includes('\n') ? '\n' : ' '}${v}`; });
-    if (voice.samples?.trim()) lines.push(`<writing_samples>\n${voice.samples.trim()}\n</writing_samples>`);
-    return `<business>\n${lines.join('\n')}\n</business>`;
+  // The profile as Markdown, a heading for each box. Boxes left empty are left out.
+  function markdown(voice) {
+    const parts = VOICE_FIELDS.filter(([k]) => !['name', 'samples'].includes(k) && voice[k]?.trim()).map(([k, label]) => [label, voice[k].trim()]);
+    for (const x of voice.more ?? []) if (x.text?.trim()) parts.push([x.title?.trim() || 'Notes', x.text.trim()]);
+    if (voice.samples?.trim()) parts.push(['Writing samples', `<writing_samples>\n${voice.samples.trim()}\n</writing_samples>`]);
+    return [`# ${kindName(voice)}: ${voice.name?.trim() || 'No name yet'}`, ...parts.map(([label, words]) => `## ${label}\n${words}`)].join('\n\n');
   }
+  // What goes into the chat, and what {{Voice}} turns into.
+  const voiceText = (voice) => `<profile>\n${markdown(voice)}\n</profile>`;
 
-  // What Claude gets to know about the business when it writes or changes a prompt. Who signs and the writing samples stay here: a prompt can be written without them.
+  // What Claude gets to know about a profile when it writes or changes a prompt. Who signs and the writing samples stay here: a prompt can be written without them.
   function aboutBusiness(voice) {
-    const known = VOICE_FIELDS.filter(([k]) => !['signer', 'samples'].includes(k) && voice?.[k]?.trim()).map(([k]) => [k, voice[k].trim()]);
-    return known.length ? Object.fromEntries(known) : null;
+    if (!voice) return null;
+    const known = VOICE_FIELDS.filter(([k]) => !['signer', 'samples'].includes(k) && voice[k]?.trim()).map(([k]) => [k, voice[k].trim()]), more = (voice.more ?? []).filter((x) => x.text?.trim()).map((x) => ({ title: x.title?.trim() || 'Notes', text: x.text.trim() }));
+    return { kinds: kindsOf(voice), ...Object.fromEntries(known), ...(more.length && { more }) };
   }
 
-  // Variables that fill in from the selected business.
+  // Variables that fill in from the picked profile.
   // {{Voice: a | b}} is an ordinary pick list.
   const FROM_VOICE = { voice: voiceText, 'business name': (v) => v.name, website: (v) => v.site, 'your name': (v) => v.signer, 'my name': (v) => v.signer };
   const fromVoice = (v) => !v.options && Object.hasOwn(FROM_VOICE, v.key);
   const valueFrom = (v, voice) => (voice && fromVoice(v) ? FROM_VOICE[v.key](voice) || null : null);
   const needsVoice = (body) => vars.list(body).some((v) => v.key === 'voice' && !v.options);
   const usesVoice = (body) => vars.list(body).some(fromVoice);
-  // The business goes in front of every prompt, unless the prompt already says where it goes, or it was switched off for this prompt.
+  // The picked profile goes in front of every prompt, unless the prompt already says where it goes, or it was switched off for this prompt. The ones attached to the prompt follow it.
   const LEAD = 'Do this for the business described above. Use its facts, and when you write for it, sound like it.';
-  // A finished prompt taken back out of the message box: without the business that was put in front of it.
-  const withoutBusiness = (t) => t.replace(/<business>\s*Business name:[\s\S]*?<\/business>\s*/g, '').replace(LEAD, '').trim();
+  const LEAD_MORE = 'Use the profiles above for this. Keep to their facts, write in the brand voice if there is one, and use a persona the way its profile says.';
+  // A finished prompt taken back out of the message box: without the profiles that were put in front of it. The first shape is from before they were Markdown.
+  const withoutBusiness = (t) => t.replace(/<business>\s*Business name:[\s\S]*?<\/business>\s*/g, '').replace(/<profile>\s*# (?:Business|Persona|Brand voice)[^\n]*: [\s\S]*?<\/profile>\s*/g, '').replace(LEAD, '').replace(LEAD_MORE, '').trim();
   const addsBusiness = (prompt) => prompt.business !== false && !needsVoice(prompt.body);
+  // The profiles that go in front, each once.
+  function inFront(prompt, voice, also = []) {
+    const here = voice && (addsBusiness(prompt) || needsVoice(prompt.body)) ? voice.id : null;
+    return [...(voice && addsBusiness(prompt) ? [voice] : []), ...also.filter((v, i) => v.id !== here && also.findIndex((x) => x.id === v.id) === i)];
+  }
   // The finished prompt in pieces, so the screen can show exactly what is inserted. An empty blank stays visible as [Name].
-  function assemble(prompt, values, voice) {
-    const out = vars.pieces(prompt.body).map((p) => (p.text != null ? { text: p.text } : p.key === 'voice' && !voice && !values[p.key] ? { key: p.key, name: 'your business', text: '', blank: true, drop: true } : p.key === 'voice' && voice && values[p.key] === voiceText(voice) ? { business: values[p.key] } : { key: p.key, name: p.name, text: values[p.key] || '', blank: !values[p.key] }));
-    return voice && addsBusiness(prompt) ? [{ business: voiceText(voice) }, { text: `\n\n${LEAD}\n\n`, lead: true }, ...out] : out;
+  function assemble(prompt, values, voice, also = []) {
+    const out = vars.pieces(prompt.body).map((p) => (p.text != null ? { text: p.text } : p.key === 'voice' && !voice && !values[p.key] ? { key: p.key, name: 'your profile', text: '', blank: true, drop: true } : p.key === 'voice' && voice && values[p.key] === voiceText(voice) ? { business: values[p.key], who: voice.name } : { key: p.key, name: p.name, text: values[p.key] || '', blank: !values[p.key] }));
+    const front = inFront(prompt, voice, also), kinds = front.length === 1 ? kindsOf(front[0]) : [], lead = kinds.includes('business') && !kinds.includes('persona') ? LEAD : LEAD_MORE;
+    return front.length ? [...front.flatMap((v, i) => [...(i ? [{ text: '\n\n', lead: true }] : []), { business: voiceText(v), who: v.name }]), { text: `\n\n${lead}\n\n`, lead: true }, ...out] : out;
   }
   const finished = (pieces) => pieces.map((p) => p.business ?? (p.drop ? '' : p.blank ? `[${p.name}]` : p.text)).join('');
 
@@ -308,16 +330,20 @@ const PLData = (() => {
         const id = newId(p.id);
         const past = id === p.id ? cleanVersions(data.versions?.[id]) : [];
         if (past.length) versions[id] = old ? past.map((v) => ({ ...v, body: modernBody(v.body, had) })) : past;
-        return { id, title: text(p.title) || 'Prompt', body: p.body, key: newKey(p.key), ...(p.business === false && { business: false }) };
+        return { id, title: text(p.title) || 'Prompt', body: p.body, key: newKey(p.key), ...(p.business === false && { business: false }), ...(Array.isArray(p.attach) && p.attach.length && { attach: p.attach.filter((x) => typeof x === 'string') }) };
       }),
     }));
-    const voices = Array.isArray(data.voices) ? data.voices.map((v) => {
+    const moved = new Map(), voices = Array.isArray(data.voices) ? data.voices.map((v) => {
       const out = { id: newId(v.id) };
+      if (typeof v.id === 'string' && !moved.has(v.id)) moved.set(v.id, out.id);
       for (const [k] of VOICE_FIELDS) out[k] = text(v[k]);
-      out.name = out.name.trim() || 'Business';
+      out.name = out.name.trim() || 'Profile';
       out.key = newKey(v.key);
+      if (Array.isArray(v.kinds)) out.kinds = kindsOf(v);
+      if (Array.isArray(v.more)) out.more = cleanMore(v.more, uid);
       return out;
     }) : null;
+    for (const p of folders.flatMap((f) => f.prompts)) if (p.attach) p.attach = p.attach.map((id) => moved.get(id) ?? id);
     return { openKey, folders: modernize({ version: old ? 1 : 2, folders }, had).folders, voices, versions };
   }
 
@@ -335,6 +361,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+  return { VOICE_FIELDS, KIND_NAMES, kindsOf, kindName, formOf, markdown, inFront, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

@@ -25,12 +25,12 @@ t('50,000 blanks in under 2 seconds', () => { const at = Date.now(); V.list('{{A
 t('many opening braces in under 2 seconds', () => { const at = Date.now(); V.pieces('{{'.repeat(50000) + 'a'.repeat(50000)); yes(Date.now() - at < 2000); });
 
 // ---- the finished text
-t('the business goes in front', () => { const s = done(P('Do it.'), {}, B); yes(s.startsWith('<business>\nBusiness name: Ridgeline')); yes(s.endsWith('\n\nDo it.')); });
-t('new boxes are in the inserted text, empty ones are not', () => { const s = D.voiceText({ ...B, sells: ' ' }); for (const x of ['Who signs: Ana', 'Why people pick it: We answer', 'Facts to get right: Open Saturdays']) yes(s.includes(x), x); yes(!s.includes('sells')); });
-t('a voice from 1.7.1, without the new boxes, works', () => eq(D.voiceText({ id: 'x', name: 'A', site: '', does: '', sells: '', tone: 'Dry', use: '', avoid: '', samples: 'S' }), '<business>\nBusiness name: A\nHow it sounds: Dry\n<writing_samples>\nS\n</writing_samples>\n</business>'));
+t('the business goes in front', () => { const s = done(P('Do it.'), {}, B); yes(s.startsWith('<profile>\n# Business and brand voice: Ridgeline')); yes(s.endsWith('\n\nDo it.')); });
+t('new boxes are in the inserted text, empty ones are not', () => { const s = D.voiceText({ ...B, sells: ' ' }); for (const x of ['## Who signs\nAna', '## Why people pick it\nWe answer', '## Facts to get right\nOpen Saturdays']) yes(s.includes(x), x); yes(!s.includes('sells')); });
+t('a voice from 1.7.1, without the new boxes, works', () => eq(D.voiceText({ id: 'x', name: 'A', site: '', does: '', sells: '', tone: 'Dry', use: '', avoid: '', samples: 'S' }), '<profile>\n# Business and brand voice: A\n\n## How it sounds\nDry\n\n## Writing samples\n<writing_samples>\nS\n</writing_samples>\n</profile>'));
 t('switched off: nothing of the business', () => eq(done(P('Hi', { business: false }), {}, B), 'Hi'));
-t('{{Voice}} goes where it is put, once', () => { const s = done(P('A {{Voice}} B'), {}, B); eq(s.split('<business>').length, 2); yes(s.startsWith('A ')); });
-t('[P2] {{Voice = calm}} puts the business in once', () => eq(done(P('A {{Voice = calm}} B'), {}, B).split('<business>').length, 2));
+t('{{Voice}} goes where it is put, once', () => { const s = done(P('A {{Voice}} B'), {}, B); eq(s.split('<profile>').length, 2); yes(s.startsWith('A ')); });
+t('[P2] {{Voice = calm}} puts the business in once', () => eq(done(P('A {{Voice = calm}} B'), {}, B).split('<profile>').length, 2));
 t('[P1] a pick list called Voice keeps its choice without a business', () => eq(done(P('In a {{Voice: calm | loud}} voice.'), { voice: 'loud' }, null), 'In a loud voice.'));
 t('a pick list called Voice keeps its choice with a business', () => yes(done(P('In a {{Voice: calm | loud}} voice.'), { voice: 'loud' }, B).endsWith('In a loud voice.')));
 t('name, website and signer come from the business', () => yes(done(P('{{Your name}}, {{My name}}, {{Business name}}, {{Website}}'), {}, B).endsWith('Ana, Ana, Ridgeline, ridge.com')));
@@ -75,3 +75,23 @@ t('one bad entry cannot stop the library', () => eq(D.cleanLibrary({ folders: [n
 // ---- finding
 t('search survives symbols and finds by folder and text', () => { const l = L('alpha [x] (y'); eq(D.search(l, '[x] (').length, 1); eq(D.search(l, 'f alpha').length, 1); eq(D.search(l, 'zzz').length, 0); eq(D.search(l, '   ').length, 1); });
 t('a changed or dropped blank is reported', () => { eq(D.lostCodes('{{A}} {{T: a | b}} {{#x}}', '{{a}} {{T}}'), ['{{T: a | b}}', '{{#x}}']); eq(D.lostCodes('{{A = 1}}', '{{A = 1}} {{B}}'), []); });
+
+// ---------- profiles ----------
+const BETH = { id: 'w', kinds: ['persona'], name: 'Busy Beth', who: 'A homeowner', role: 'Write to her', more: [{ id: 'm', title: 'Budget', text: 'Tight' }, { id: 'n', title: 'Empty', text: ' ' }] };
+t('a persona becomes Markdown, with its own sections and without empty ones', () => eq(D.markdown(BETH), '# Persona: Busy Beth\n\n## Who they are\nA homeowner\n\n## How to use this persona\nWrite to her\n\n## Budget\nTight'));
+t('attached profiles go in front, each once, after the picked one', () => { const s = D.finished(D.assemble(P('Do it.'), {}, B, [BETH, B, BETH])); eq(s.split('<profile>').length, 3); yes(s.indexOf('Ridgeline') < s.indexOf('Busy Beth')); yes(s.endsWith('\n\nDo it.')); });
+t('an attached profile goes along when the picked one is switched off', () => { const s = D.finished(D.assemble(P('Do it.', { business: false }), {}, B, [BETH])); yes(s.includes('Busy Beth') && !s.includes('Ridgeline')); });
+t('with {{Voice}} in the text, the picked profile is there once and an attached one in front', () => { const p = P('A {{Voice}} B'), s = D.finished(D.assemble(p, values(p.body, {}, B), B, [B, BETH])); eq(s.split('<profile>').length, 3); yes(s.indexOf('Busy Beth') < s.indexOf('Ridgeline')); });
+t('[P1] a finished prompt taken back loses its profiles and nothing else', () => { for (const also of [[], [BETH]]) eq(D.withoutBusiness(D.finished(D.assemble(P('Do it.'), {}, B, also))), 'Do it.'); eq(D.withoutBusiness('<business>\nBusiness name: A\n</business>\n\nDo it.'), 'Do it.'); const mine = '<profile>\n# My own notes\nkeep\n</profile>\nDo it.'; eq(D.withoutBusiness(mine), mine); });
+t('[P0] kinds, own sections and what is attached come back from a backup', () => { const g = D.readBackup(JSON.parse(JSON.stringify(D.makeBackup({ version: 2, openKey: null, folders: [{ id: 'f', name: 'F', prompts: [P('x', { attach: ['w'] })] }] }, [B, BETH], {}))), uid); eq(g.folders[0].prompts[0].attach, ['w']); eq(g.voices[1].kinds, ['persona']); eq(g.voices[1].more, BETH.more); eq(g.voices[0].kinds, undefined); });
+t('[P0] a profile from before there were kinds opens with everything in it', () => { const f = D.formOf(B, uid); eq(f.kinds, ['business', 'voice']); eq(f.more, []); for (const k of Object.keys(B)) if (k !== 'id') eq(f[k], B[k]); });
+t('who signs and the writing samples are not in what Claude hears about a profile', () => { const a = D.aboutBusiness({ ...B, samples: 'Hi there', more: BETH.more }); yes(!('signer' in a) && !('samples' in a)); eq(a.more, [{ title: 'Budget', text: 'Tight' }]); });
+
+// ---------- what Claude is told, and what may come back ----------
+const Prompter = require(path.join(dir, 'prompter.js')), person = (text) => ({ from: 'person', text });
+t('the boxes Claude can fill in are the boxes a profile has', () => eq([...Prompter.BOXES].sort(), D.VOICE_FIELDS.map(([k]) => k).sort()));
+t('each way of building a profile has its own instructions, and an unknown one is a plain chat', () => { const of = (how) => Prompter.build(Prompter.readJob({ mode: 'business', how, form: {}, talk: [person('hi')] })).system; eq(new Set(['chat', 'interview', 'grill'].map(of)).size, 3); eq(of('toString'), of('chat')); });
+t('a long interview is sent whole, and the newest part when it is too long', () => { const job = (talk) => Prompter.readJob({ mode: 'business', form: {}, talk }); eq(job(Array.from({ length: 90 }, (_, i) => person(`a${i}`))).talk.length, 90); const long = job(Array.from({ length: 10 }, (_, i) => person(`${i}`.repeat(20000)))).talk; yes(long.length < 10 && long.at(-1).text[0] === '9'); });
+const reads = (boxes, said = 'x', form = {}) => Prompter.readAnswer(JSON.stringify({ reply: 'ok', boxes, kinds: ['persona', 'alien'], suggest: 'Yes', finished: true }), Prompter.readJob({ mode: 'business', form, talk: [person(said)] }));
+t('own sections, kinds, the suggestion and the end of an interview are read', () => { const a = reads([{ box: 'other', title: '## Prices ', text: 'From $95', replace: false, from: '' }, { box: 'other', title: '', text: 'lost', replace: false, from: '' }]); eq(a.boxes.map((b) => [b.box, b.title, b.text]), [['other', 'Prices', 'From $95']]); eq([a.kinds, a.suggest, a.finished], [['persona'], 'Yes', true]); });
+t('[P1] writing samples may be replaced or emptied, never invented', () => { const s = (text, replace = true) => reads([{ box: 'samples', title: '', text, replace, from: '' }], 'Use this: Hello Dana.', { samples: 'Old words.' }).boxes.map((b) => b.text); eq(s('Hello Dana.'), ['Hello Dana.']); eq(s('Old words.\n\nHello Dana.'), ['Old words.\n\nHello Dana.']); eq(s(''), ['']); eq(s('Made up.'), []); });

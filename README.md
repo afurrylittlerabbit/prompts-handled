@@ -1,8 +1,8 @@
 # Prompts Handled
 
-Your own prompts, with your business in them, one shortcut away in Claude.
+Your own prompts, with your profiles in them (your business, a persona, a brand voice), one shortcut away in Claude.
 
-Press **Alt+Q** on claude.ai, pick a prompt, fill in what's different today, and it goes into the message box with your business already in it. You check it and press send.
+Press **Alt+Q** on claude.ai, pick a prompt, fill in what's different today, and it goes into the message box with your profiles already in it. You check it and press send.
 
 A Chrome extension by [Digital Beacon](https://digitalbeacon.one/prompts-handled/). It works with Claude, and isn't made or endorsed by Anthropic.
 
@@ -43,5 +43,5 @@ Everything that ships is in `extension/`. There is no build step.
 Open this folder in Claude Code and say what you want in plain words, for example:
 
 ```
-Read docs/next.md, then help me test 2.0.0 on the real claude.ai.
+Read docs/next.md, then help me test 2.3.0 on the real claude.ai.
 ```

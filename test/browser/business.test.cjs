@@ -1,18 +1,18 @@
 // Filling in a business both ways: typing in the form, and chatting with a fake Claude beside it.
 const { test } = require('node:test'), assert = require('assert/strict'), { withLibrary, BUSINESS } = require('./helpers.cjs');
 const SITE = 'https://riveraplumbing.com/about';
-const box = (name, text, more = {}) => ({ box: name, text, replace: false, from: '', ...more });
-const found = (boxes, more = {}) => ({ business_name: 'Rivera Plumbing', business_site: 'riveraplumbing.com', boxes, best: [], reply: 'Found you.', ...more });
+const box = (name, text, more = {}) => ({ box: name, title: '', text, replace: false, from: '', ...more });
+const found = (boxes, more = {}) => ({ business_name: 'Rivera Plumbing', business_site: 'riveraplumbing.com', kinds: ['business', 'voice'], boxes, best: [], reply: 'Found you.', suggest: '', finished: false, ...more });
 const field = (r, k) => r.p.locator(`#pl-voice-${k}`);
 async function form(r, answer, more) {
   await r.open(); await r.claude(answer); await r.answer(answer, more);
-  await r.button('Add your business').first().click(); await r.wait();
+  await r.button('Add a profile').first().click(); await r.wait();
 }
 async function tell(r, text, first = false) { await r.p.locator('#pl-say').fill(text); await r.p.keyboard.press('Enter'); if (first) await r.button('I agree, send it').click(); await r.wait(600); }
 const last = async (r) => (await r.calls()).at(-1);
 
 test('the form works alone, without a key', withLibrary({}, async (r) => {
-  await r.open(); await r.button('Add your business').first().click(); await r.wait();
+  await r.open(); await r.button('Add a profile').first().click(); await r.wait();
   await field(r, 'name').fill('Rivera Plumbing'); await field(r, 'does').fill('Leaks'); await r.button('Save').click(); await r.wait();
   assert.equal((await r.store()).voices[0].does, 'Leaks');
 }));

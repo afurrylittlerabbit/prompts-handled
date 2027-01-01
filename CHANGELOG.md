@@ -2,9 +2,22 @@
 
 What changed for the person using it. Newest first.
 
-## 2.0.0
+## 2.3.0
 
 January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
+
+**Profiles: a business, a persona, a brand voice, or a mix**
+- What was your business is now a profile. Everything you saved is still there.
+- Build one by chatting, in the way you pick. **Just chat**: say what you want. **Quick interview**: about six easy questions, one at a time. **Grill me**: a deep dive that doesn't settle for vague answers. You can switch halfway.
+- Claude can change everything in a profile, and adds sections of its own when something fits no box. Undo takes back each step.
+- In the interviews, Claude often suggests an answer. Use it, change it first, or skip the question.
+- Each profile is turned into Markdown. Press See the Markdown to read it.
+- Press Attach a profile on any prompt to add a persona, a brand voice or another business to it. It stays with that prompt.
+- You'll be asked to agree to what gets sent once more, because the attached profiles are sent too when Claude works on that prompt.
+
+## 2.0.0
+
+January 1, 2027. Never in the Chrome Web Store. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
 
 **One screen for each prompt**
 - Fill it in, change it by chatting with Claude, edit it and use it in the same place. What you typed stays while you go back and forth.

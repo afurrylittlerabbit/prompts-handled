@@ -5,11 +5,15 @@ Read this before removing something that looks unnecessary. Most of it was learn
 ## The product
 
 - **One screen for each prompt.** In 1.7.1, using, editing, improving and chatting were separate screens, and moving between them lost work. There were six ways to ask Claude for help with a prompt. Don't add a second place to do the same thing.
-- **A business can be filled in both ways, on one screen.** The form works alone, without a key. The chat beside it fills in the same boxes. People can mix them, so an answer never touches a box that was typed in while Claude worked, and changes a full box only when the person asked. The owner asked for both. Don't replace one with the other.
+- **A profile can be built both ways, on one screen.** Typing works alone, without a key. The chat beside it changes the same boxes. People can mix them, so an answer never touches a box that was typed in while Claude worked, and changes a full box only when the person's message did. The owner asked for both. Don't replace one with the other.
+- **Three ways to chat, and no more.** Just chat, Quick interview and Grill me are what the owner asked for. Grill me follows the owner's own grill-me skill, adapted to profiles: one question at a time, a recommended answer with each, and look it up instead of asking.
+- **A suggested answer never holds a fact only the person knows,** such as a price. One press accepts it, so a guess there would end up in front of customers.
+- **A profile is boxes on screen and Markdown in the chat.** The boxes keep who signs and the writing samples apart, so those can stay out of what is sent when Claude works on a prompt. Anything that fits no box gets a section of its own.
+- **A new persona or brand voice doesn't become the picked profile** when there is one already. It would quietly replace the business in every prompt.
 - **Nothing Claude finds is saved by itself.** Many businesses share a name, and these words go to real customers.
-- **The business is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
+- **The picked profile is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.
-- **Leaving never asks.** Unfinished prompts wait on the first screen. Only a half-filled business asks, because it isn't kept.
+- **Leaving never asks.** Unfinished prompts wait on the first screen. Only a half-filled profile asks, because it isn't kept.
 - **Empty blanks stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
 - **Selected words become today's answer, not the default.** If "Dana" became the starting value, the next customer's email could go out with her name in it. Answers are cleared after use for the same reason, with "Use your last answers" to bring them back.
 - **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.

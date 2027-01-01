@@ -8,7 +8,8 @@
 | `test/unit/project.test.cjs` | Versions match, no new permissions, nothing sent anywhere but Anthropic, answer formats, contrast in light and dark |
 | `test/browser/use.test.cjs` | Using and making prompts |
 | `test/browser/claude.test.cjs` | Going back and forth with Claude, with a fake one answering |
-| `test/browser/business.test.cjs` | Filling in a business by hand, by chat, and both at once. The web searches are fake too |
+| `test/browser/business.test.cjs` | Filling in a profile by hand, by chat, and both at once. The web searches are fake too |
+| `test/browser/profile.test.cjs` | The three ways to build a profile, its own sections, and attaching profiles to a prompt |
 | `test/browser/insert.test.cjs` | The message box, on the same kind of editor claude.ai uses |
 
 **Writing one:** `withLibrary({ seed, page, dark, size }, async (r) => { ... })` in `test/browser/helpers.cjs` opens the real extension. `r.p` is the page, `r.open()` opens the library, `r.box()` reads Claude's message box, `r.sent()` counts sends, `r.claude(answer)` adds a key and the fake Claude, and `r.calls()` shows exactly what would have been sent. Any error on the page fails the test.

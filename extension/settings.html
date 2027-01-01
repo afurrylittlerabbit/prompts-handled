@@ -20,7 +20,7 @@
 
   <section aria-labelledby="key-title">
     <h2 id="key-title">Your Claude API key</h2>
-    <p class="soft">You only need this if you want Claude to write, change or organize your prompts, or to look up your business and fill in its form. Saving and using your own prompts, and filling in the form yourself, works without it. An API key is like a password, and Anthropic bills you for what you use.</p>
+    <p class="soft">You only need this if you want Claude to write, change or organize your prompts, or to build a profile by chatting. Saving and using your own prompts, and typing in a profile yourself, works without it. An API key is like a password, and Anthropic bills you for what you use.</p>
     <form id="add" hidden>
       <label for="key">API key</label>
       <div class="line">
@@ -94,9 +94,9 @@
   <details id="privacy">
     <summary><h2>Your privacy</h2></summary>
     <ul>
-      <li>Your prompts, their earlier versions and what you save about your business are kept in this browser. We never see them.</li>
-      <li>When you ask Claude for something, what you type or paste goes to Anthropic, along with the prompt you're working on, your folder names, and what you saved about the business you picked. Who signs and your writing samples are left out, and so is the whole business when you untick it on that prompt.</li>
-      <li>When you fill in a business with Claude, everything on that form is sent. Claude may search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027).</li>
+      <li>Your prompts, their earlier versions and your profiles are kept in this browser. We never see them.</li>
+      <li>When you ask Claude for something, what you type or paste goes to Anthropic, along with the prompt you're working on, your folder names, and the profiles that go with that prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out.</li>
+      <li>When you build a profile with Claude, everything in that profile and the chat about it is sent. Claude may search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027).</li>
       <li>Organize with Claude also sends the title, length, names of the blanks and first 400 characters of each prompt.</li>
       <li>None of that is sent until you've seen the list and agreed. Removing your key takes back your OK.</li>
       <li>What's in Claude's message box is read only to check that your prompt arrived, and when you press the button that copies it into a new prompt.</li>
@@ -106,7 +106,7 @@
 </main>
 <dialog id="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-more">
   <h2 id="ask-title">Remove your key?</h2>
-  <p id="ask-more">Prompts Handled will stop using it. Your prompts and businesses stay. To be sure nobody can ever use this key, delete it in the Claude Console too.</p>
+  <p id="ask-more">Prompts Handled will stop using it. Your prompts and profiles stay. To be sure nobody can ever use this key, delete it in the Claude Console too.</p>
   <div class="line end"><button id="keep" type="button" autofocus>Cancel</button><button id="really" type="button" class="danger">Remove my key</button></div>
 </dialog>
 <script src="settings.js"></script>

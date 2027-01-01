@@ -29,7 +29,7 @@ test('Anthropic is the only place anything is sent', () => {
 test('every answer format sent to Claude is strict: all fields required, no others allowed', () => {
   const Prompter = require(path.join(ext, 'prompter.js'));
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
-  for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, { mode: 'business', form: {}, talk: [{ from: 'person', text: 'y' }] }]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
+  for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
 test('Settings offers exactly the models the extension can use, and marks the standard one', () => {
   const Claude = require(path.join(ext, 'claude.js')), shown = [...read('extension/settings.html').matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b>( <i>Standard choice<\/i>)?/g)];
