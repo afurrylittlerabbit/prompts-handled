@@ -133,6 +133,7 @@ The logo is the icon redrawn at 23px, then the name in the system face at 15, se
 - **Document:** the finished prompt as it goes into the chat. Codes are never shown outside the text editor.
 - **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words.
 - **Switch:** Dark mode, among the options below the folders. Off is an outlined track with an edge-colored thumb, on is filled near-black, off-white in dark. It shows the look on screen, also when nobody picked it. The way back to following Claude is in Settings.
+- **Model button:** small and quiet, under the message box, so the box and Send stay as they are. On a new prompt it sits beside Write it for me. Its menu opens upward with three short rows: the name, its price mark and a check on the picked one.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts

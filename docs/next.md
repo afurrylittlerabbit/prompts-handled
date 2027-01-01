@@ -2,13 +2,15 @@
 
 Work from the top. Take an item out when it is done, and say so in `CHANGELOG.md` if people will notice.
 
-## 1. Confirm 2.3.0 on the real claude.ai
+## 1. Confirm 2.4.0 on the real claude.ai
 
 The tests use a stand-in page and a fake Claude, so these need a person in Chrome with a real key:
 
 - [ ] Back up, update, and check that every old prompt is still there and reads right.
 - [ ] Put a prompt in an empty box, then below something already typed. Nothing sends by itself, also when Enter is pressed twice.
 - [ ] In Settings, test the key with Haiku 5.5, the standard choice. Then have Claude write a prompt with blanks, change it by chat twice, fill it in, change it again, and use it.
+- [ ] Switch to Sonnet 5.6 and Opus 5.6 under the message box and send something with each. Check that it stays on the last one after a refresh.
+- [ ] Turn Dark mode on and off, refresh, then pick Same as Claude in Settings.
 - [ ] Make it better, including answering Claude's questions.
 - [ ] Add a profile by typing only, and save it.
 - [ ] Build a business profile with Just chat: ask Claude to look it up. Check that what it filled in is true, that the "Found on" links open the right pages, and what the searches cost in the Claude Console. Try a name that several businesses share.
@@ -22,7 +24,7 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 
 Turn anything that fails into a test before fixing it.
 
-## 2. Get 2.3.0 ready for the store
+## 2. Get 2.4.0 ready for the store
 
 See `docs/release.md`: privacy policy in both places, listing, privacy answers, screenshots.
 

@@ -36,6 +36,7 @@ button:disabled{opacity:.6;cursor:default}
 .models input{appearance:none;flex:none;width:18px;height:18px;margin:3px 0 0;border:1px solid var(--edge);border-radius:50%;background:var(--bg)}.models input:checked{border:6px solid var(--main)}
 .models small{display:block;font-size:14px;color:var(--soft)}
 .looks{grid-template-columns:1.3fr 1fr 1fr}@media(max-width:560px){.looks{grid-template-columns:1fr}}
+.models .price{color:var(--soft);margin-left:2px}
 .models i{font-style:normal;font-size:13px;color:var(--soft);margin-left:4px}
 ol,ul{margin:0 0 12px;padding-left:22px}li{margin:0 0 7px}
 table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:15px}

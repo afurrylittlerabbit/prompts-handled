@@ -2,6 +2,15 @@
 
 What changed for the person using it. Newest first.
 
+## 2.4.0
+
+January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
+
+- **Switch models where you chat.** Pick Haiku 5.5, Sonnet 5.6 or Opus 5.6 by the message box, in every chat with Claude: prompts, profiles and Organize. $, $$ and $$$ show which one costs more.
+- It stays on the last one you picked, also after a refresh. Settings shows the same choice. Haiku 5.5 is still the standard one.
+- **Dark mode switch** at the bottom left of the first screen. Your other Claude tabs and the Settings page change with it. Until you use it, the library matches Claude, as before. In Settings, pick Same as Claude to go back to that.
+- **A logo** at the bottom right of the first screen, instead of plain text.
+
 ## 2.3.0
 
 January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
