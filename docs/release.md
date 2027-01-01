@@ -37,7 +37,7 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 - "Customer voices" become businesses. They also hold who signs, why people pick the business, and facts to get right.
 - Also kept in the browser: unfinished prompts and the answers typed into them, and when each prompt was last used.
 - "Chat with a prompt" also sends the folder names when Claude is asked to make a prompt better.
-- "Chat with your library" is now "Organize with Claude". "Fill in a voice from writing samples" is now "Fill in the empty boxes with Claude".
+- "Chat with your library" is now "Organize with Claude". The names it sends are called "names of the blanks", not "variable names". It is the same information. "Fill in a voice from writing samples" is now "Fill in the empty boxes with Claude".
 - The message box is read in two cases: to check that a prompt arrived, and when the person presses "Use what's in Claude's message box".
 - The clipboard is no longer read by a button. The extension only sees what the person pastes.
 

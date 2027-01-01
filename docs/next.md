@@ -13,6 +13,7 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 - [ ] Add a business, and let Claude fill in its boxes from a writing sample.
 - [ ] Organize with Claude: agree to a few steps, then Undo.
 - [ ] Refresh halfway through a prompt and carry on.
+- [ ] With more folders than fit, scroll them with the wheel. New folder, Settings and the other options stay in place.
 
 Turn anything that fails into a test before fixing it.
 

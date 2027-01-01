@@ -89,3 +89,33 @@ test('a library from 1.7.1 keeps every prompt, and its old codes are changed onc
   assert.equal(library.version, 2);
   assert.deepEqual(library.folders[0].prompts.map((x) => [x.id, x.title, x.key, x.body]), [['a', 'Old', 'Alt+Digit1', 'For {{Business name}}: {{Topic}}'], ['b', 'Voice', null, '{{Voice}}\n\n{{Topic}}']]);
 }));
+
+// Twenty-five folders, each with one prompt.
+const many = { seed: { voices: [BUSINESS], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, name: `Folder ${i + 1}`, prompts: [{ id: `p${i}`, title: `Prompt ${i + 1}`, body: 'Say hello.', key: null }] })) } } };
+// The part of something a person can really see: nothing cut off by a scrolling area or by the panel.
+const inView = (el) => el.evaluate((e) => { const a = e.getBoundingClientRect(), hit = (y) => { const x = e.getRootNode().elementFromPoint(a.left + 12, y); return x === e || e.contains(x); }; return hit(a.top + 3) && hit(a.bottom - 3); });
+const always = ['All prompts 25', 'New folder', 'Organize with Claude', 'Back up', 'Restore', /^Opens with/, 'Settings'];
+
+for (const [name, size] of [['a normal window', [1440, 900]], ['a small laptop', [1280, 600]], ['a narrow window', [620, 860]]]) test(`many folders never push the options away, in ${name}`, withLibrary({ ...many, size }, async (r) => {
+  const { p } = r, rail = p.getByRole('navigation', { name: 'Folders' }), find = (n) => rail.getByRole('button', { name: n, exact: typeof n === 'string' });
+  const places = async () => { const all = []; for (const n of always) { assert.ok(await inView(find(n)), `${n} can be seen`); all.push((await find(n).boundingBox()).y); } return all; };
+  await r.open();
+  const before = await places();
+  await find('Folder 2 1').hover(); await p.mouse.wheel(0, 3000); await r.wait();
+  assert.ok(await inView(find('Folder 25 1')), 'the wheel reaches the last folder');
+  assert.deepEqual(await places(), before, 'nothing else moves');
+  assert.ok(await rail.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight), 'only the folders scroll');
+}));
+
+test('the folder list stays where it was scrolled to', withLibrary(many, async (r) => {
+  const { p } = r, rail = p.getByRole('navigation', { name: 'Folders' }), find = (n) => rail.getByRole('button', { name: n, exact: true });
+  await r.open();
+  await find('Folder 2 1').hover(); await p.mouse.wheel(0, 3000); await r.wait();
+  const y = (await find('Folder 23 1').boundingBox()).y;
+  await find('Folder 23 1').click(); await r.wait();
+  assert.equal((await find('Folder 23 1').boundingBox()).y, y, 'after picking a folder');
+  await p.keyboard.press('Enter'); await r.wait(900); await r.open();
+  assert.equal((await find('Folder 23 1').boundingBox()).y, y, 'after using a prompt and coming back');
+  await find('New folder').click(); await p.keyboard.type('Spring offers'); await p.keyboard.press('Enter'); await r.wait();
+  assert.ok(await inView(find('Spring offers 0')), 'a new folder can be seen at once');
+}));

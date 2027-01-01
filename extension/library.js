@@ -231,7 +231,11 @@
     .rail button{justify-content:flex-start;border-color:transparent;background:transparent;text-align:left;padding:6px 10px;flex:none}.rail button:hover{background:var(--hover)}
     .rail .name{flex:1;overflow:hidden;text-overflow:ellipsis}.rail .count{font-size:13px;color:var(--soft)}
     .rail [aria-current]{background:var(--tint);font-weight:650}.rail [aria-current]:hover{background:var(--tint)}
-    .rail .tools{margin-top:auto;padding-top:14px;display:flex;flex-direction:column}.rail .tools button{color:var(--soft);font-size:13px;min-height:30px}
+    .folders{flex:0 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:-3px -9px -3px -3px;padding:3px;scrollbar-gutter:stable;scrollbar-color:auto}
+    /* Drawn here because a Mac hides its own, and then nothing shows that there are more folders. */
+    .folders::-webkit-scrollbar{width:6px}.folders::-webkit-scrollbar-thumb{border-radius:3px;background:var(--edge)}
+    .rail .tools{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;flex:none}.rail .tools button{color:var(--soft);font-size:13px;min-height:30px}
+    @media(max-height:560px){.folders{min-height:78px}}
     .drop{box-shadow:inset 0 0 0 2px var(--main)}
     .pane{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:6px 14px 18px;scrollbar-gutter:stable}
     .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 6px 6px 10px}.bar h2{flex:1 1 140px}
@@ -302,7 +306,8 @@
     .toast:popover-open{display:flex;gap:14px;align-items:center}
     .toast button{color:inherit;background:transparent;border-color:currentColor;min-height:30px;padding:2px 10px}.toast button:hover{background:transparent;text-decoration:underline}
     @media(max-width:760px){
-      .home{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.rail{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px;max-width:100%}.rail button{min-width:max-content}.rail{flex-wrap:wrap;max-height:30vh}.rail .tools{flex:1 0 100%;flex-direction:row;flex-wrap:wrap;margin:0;padding:0}
+      .home{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.rail{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px;max-width:100%}.rail button{min-width:max-content}.rail{flex-wrap:wrap;max-height:30vh}.rail .tools{flex-direction:row;flex-wrap:wrap;margin:0;padding:0;border:0}
+      .rail:has(.folders){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:8px;max-height:none}.rail .tools button{padding-inline:7px}.folders{flex-direction:row;flex-wrap:wrap;max-height:max(80px,16vh);margin-right:-6px}
       .desk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}.left{border-right:0;border-bottom:1px solid var(--line)}
       .top{flex-wrap:wrap}.top .name{flex:1 1 calc(100% - 100px)}.top:has(.name)>:is(select,.chip){order:1}.find{flex-basis:100%}.two,.three{grid-template-columns:minmax(0,1fr)}.typing{display:none!important}.top select{max-width:130px}.chip{max-width:190px}}
   `);
@@ -424,7 +429,7 @@
     try {
       await navigator.clipboard.writeText(text);
       toast(result === 'no-box' ? `There's no message box on this page, so your prompt was copied. Open a chat and press ${paste}.` : `Claude's message box didn't take the prompt, so it was copied. Clear the box and press ${paste}.`, { label: 'OK', run() {} }, 60000);
-    } catch { toast('The prompt could not be inserted or copied. Refresh this page and try again.'); }
+    } catch { toast("The prompt couldn't be put in the message box or copied. Refresh this page and try again."); }
     return false;
   }
 
@@ -517,6 +522,7 @@
       h('div', { className: 'home area' }, h('nav', { className: 'rail', 'aria-label': 'Folders' }), h('section', { className: 'pane', id: 'pl-list', 'aria-label': 'Prompts' })),
       h('div', { className: 'foot typing' }, hint('Esc', 'Close', escHome), h('span', {}, cap('Up'), ' ', cap('Down'), ' choose'), hint('Enter', 'Use', () => useSelected()), h('span', { className: 'push' }, 'Prompts Handled'), h('span', { id: 'pl-live', className: 'vh', role: 'status' }), picker)];
   }
+  let railTop = 0, railAt = null;      // how far the folders are scrolled, and the folder that was last brought into view
   function escHome() { if (!query) return close(); query = ''; selected = null; render(); }
   function drawRail() {
     const rail = root.querySelector('.home .rail');
@@ -524,14 +530,18 @@
     const pick = (id) => { folderId = id; query = ''; selected = null; render(); };
     const b = (id, name, n) => { const on = !query && folderId === id, x = btn('', () => pick(id), '', { title: name, 'aria-current': on ? 'true' : null }); x.append(h('span', { className: 'name' }, name), h('span', { className: 'count' }, String(n))); return x; };
     const opens = `Opens with ${comboLabel(lib.openKey)}`, plus = btn('', addFolder, 'quiet newfolder'); plus.append(icon('plus'), 'New folder');
-    rail.replaceChildren(b(null, 'All prompts', allPrompts().length), ...lib.folders.map((f) => {
+    // Only the folders scroll. Everything else in this column stays where it is, however many there are.
+    const list = h('div', { className: 'folders', on: { scroll: () => { if (list.clientHeight) railTop = list.scrollTop; } } }, lib.folders.map((f) => {
       const x = b(f.id, f.name, f.prompts.length);
       x.draggable = true;
       dragSource(x, 'folder', f.id);
       dropTarget(x, (kind) => (kind === 'prompt' ? 'drop' : null), (kind, id, after) => (kind === 'prompt' ? movePrompt(id, f.id, null) : moveFolder(id, f.id, after)));
       return x;
-    }), plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn('Back up', backup), btn('Restore', () => root.getElementById('pl-file').click()),
+    }));
+    rail.replaceChildren(b(null, 'All prompts', allPrompts().length), list, plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn('Back up', backup), btn('Restore', () => root.getElementById('pl-file').click()),
       listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), btn('Settings', openSettings)));
+    list.scrollTop = railTop;
+    if (!query && folderId !== railAt) { railAt = folderId; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }
   }
   const ASK = 'ask-claude';
   let allOpen = false;
@@ -1042,7 +1052,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste, including writing samples\n\u2022 The prompt you're working on, and your folder names\n\u2022 In the library chat, the title, length, variable names and first 400 characters of each prompt\n\nClaude uses it to answer you. Nobody else gets it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked only once. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste, including writing samples\n\u2022 The prompt you're working on, and your folder names\n\u2022 When you organize with Claude, the title, length, names of the blanks and first 400 characters of each prompt\n\nClaude uses it to answer you. Nobody else gets it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked only once. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");
@@ -1333,7 +1343,7 @@
       c.talk.map((t) => [h('div', { className: `turn ${t.from}` }, t.text), t.found?.length > 0 && h('div', {}, t.found.map(foundRow))]),
       c.offer && drawOffer(c),
       c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(c)), btn('Stop', stopOrganize, 'small'))],
-      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, variable names and first 400 characters of each prompt')));
+      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt')));
     setTimeout(toEnd, 0);
     return [h('div', { className: 'top' }, back, h('h2', { className: 'grow' }, 'Organize with Claude')),
       h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }))),
