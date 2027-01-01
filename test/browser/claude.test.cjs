@@ -1,7 +1,7 @@
 // Going back and forth with Claude. A fake Claude answers, so nothing is sent or paid for.
-const { test } = require('node:test'), assert = require('assert/strict'), { withLibrary, BUSINESS } = require('./helpers.cjs');
-const own = { seed: { voices: [BUSINESS], voiceId: 'v1' } };
-const FIRST = { kind: 'writing', title: 'Quiet quote', folder: 'Sales', business: true, prompt: 'Email {{First name}} about {{Job}}.\n\nHow firm: {{Firmness: gentle | firm}}', note: 'Kept it short.' };
+const { test } = require('node:test'), assert = require('assert/strict'), { withLibrary, PROFILE } = require('./helpers.cjs');
+const own = { seed: { voices: [PROFILE], voiceId: 'v1' } };
+const FIRST = { kind: 'writing', title: 'Quiet quote', folder: 'Sales', profile: true, prompt: 'Email {{First name}} about {{Job}}.\n\nHow firm: {{Firmness: gentle | firm}}', note: 'Kept it short.' };
 const change = (prompt, reply = 'Done.') => ({ reply, changed: true, title: '', prompt });
 // From the first screen to a prompt Claude just wrote.
 async function written(r) {
@@ -37,35 +37,34 @@ test('Undo goes all the way back, and Redo comes forward again', withLibrary(own
   assert.ok((await r.p.locator('.doc').innerText()).includes('Line 1.'));
 }));
 
-test('Claude knows the business while it works on a prompt, but not who signs or the writing samples', withLibrary({ seed: { voices: [{ ...BUSINESS, samples: 'Hi there, Ana here.' }], voiceId: 'v1' } }, async (r) => {
+const PRIVATE = ['Ana Rivera', '$95', 'heating element', 'Saturdays'];
+test('Claude gets the whole profile while it works on a prompt, and nothing of it from the message box twice', withLibrary(own, async (r) => {
   await written(r);
   await ask(r, 'shorter', change('Email {{First name}}.'));
-  await ask(r, '<business>\nBusiness name: Rivera Plumbing\nWhat the business does: Water heaters, drains and leaks\n</business>\n\nmake it like this', change('Email {{First name}} now.'));
+  await ask(r, `<profile>\n# Rivera Plumbing\n\n${PROFILE.page}\n</profile>\n\nmake it like this`, change('Email {{First name}} now.'));
   const sent = (await r.calls()).map((c) => JSON.parse(c.messages[0].content));
   assert.equal(sent.length, 3);
-  for (const x of sent) { assert.equal(x.business.does, BUSINESS.does); assert.equal(x.business.facts, BUSINESS.facts); assert.ok(!('signer' in x.business) && !('samples' in x.business)); }
-  const all = JSON.stringify(await r.calls());
-  for (const x of [BUSINESS.signer, 'Ana here']) assert.ok(!all.includes(x), x);
-  assert.ok(!JSON.stringify(sent.at(-1).talk).includes(BUSINESS.does), 'a pasted business is still taken out of the message');
-  assert.ok((await r.calls()).every((c) => !c.tools), 'no searching while working on a prompt');
+  for (const x of sent) assert.deepEqual(x.profile, { name: PROFILE.name, page: PROFILE.page });
+  assert.ok(!JSON.stringify(sent.at(-1).talk).includes('$95'), 'a pasted profile is taken out of the message');
+  assert.ok((await r.calls()).every((c) => !c.tools), 'no web pages while working on a prompt');
 }));
 
-test('a business that is left out of a prompt is not sent, and the screen says so', withLibrary(own, async (r) => {
+test('a profile that is left out of a prompt is not sent, and the screen says so', withLibrary(own, async (r) => {
   await written(r);
-  assert.match(await r.p.locator('.uses').innerText(), /what you told it about Rivera Plumbing/);
+  assert.match(await r.p.locator('.uses').innerText(), /your profile Rivera Plumbing/);
   await r.p.locator('#pl-include').uncheck();
-  assert.match(await r.p.locator('.uses').innerText(), /your business isn't sent/);
+  assert.match(await r.p.locator('.uses').innerText(), /Your profile isn't sent/);
   const before = (await r.calls()).length;
   await ask(r, 'shorter', change('Email {{First name}}.'));
   const now = JSON.stringify((await r.calls()).slice(before));
-  for (const x of [BUSINESS.name, BUSINESS.does, BUSINESS.why]) assert.ok(!now.includes(x), x);
+  for (const x of [PROFILE.name, ...PRIVATE]) assert.ok(!now.includes(x), x);
 }));
 
-test('organizing never sends the business', withLibrary(own, async (r) => {
+test('organizing never sends the profile', withLibrary(own, async (r) => {
   await r.open(); await r.claude({ reply: 'All tidy.', found: [], actions: [] });
   await r.button('Organize with Claude').click(); await r.p.locator('#pl-say').fill('tidy up'); await r.p.keyboard.press('Enter'); await r.button('I agree, send it').click(); await r.wait(600);
   const all = JSON.stringify(await r.calls());
-  for (const x of [BUSINESS.name, BUSINESS.does, BUSINESS.why]) assert.ok(!all.includes(x), x);
+  for (const x of [PROFILE.name, ...PRIVATE]) assert.ok(!all.includes(x), x);
 }));
 
 test('a failed request explains itself and gives the message back', withLibrary(own, async (r) => {

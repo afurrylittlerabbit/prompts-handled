@@ -1,15 +1,18 @@
-// Voices, earlier versions and backup files. No screens and no storage here, so it is easy to test.
+// Profiles, earlier versions and backup files. No screens and no storage here, so it is easy to test.
 //
 // What is stored in this browser (chrome.storage.local):
-//   library         { version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business }] }] }   business: false when the business is left out of this prompt (new in 2.0.0)
-//   voices          [{ id, name, site, signer, does, sells, why, facts, tone, use, avoid, samples, key }]   called a business on screen
-//   voiceId         the voice picked last
+//   library         { version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business }] }] }   business: false when the profile is left out of this prompt (new in 2.0.0)
+//   voices          [{ id, name, page, folder, key }]   called a profile on screen. `page` is its Markdown. Until 2.1.0 it was a form with a box for each of VOICE_FIELDS
+//   voiceFolders    [{ id, name }] folders of profiles. A profile without a folder has `folder: null`
+//   voiceId         the profile picked last
+//   voiceUsed       { id: when } for the ones used lately
 //   versions:<id>   [{ at, title, body }] earlier versions of one prompt, newest first
 //   savedBy         which tab saved last, so a tab can ignore its own saves coming back
 // The API key and the chosen model are NOT here, because the script on claude.ai can read this storage. See keystore.js.
 const PLData = (() => {
   const vars = typeof PLVars === 'undefined' ? require('./variables.js') : PLVars;
   const KEEP = 50;                // earlier versions kept per prompt
+  // The boxes a business had before 2.1.0, when it became a page. Only used to convert them.
   const VOICE_FIELDS = [
     ['name', 'Business name'], ['site', 'Website'], ['signer', 'Who signs'], ['does', 'What the business does'], ['sells', 'Who it sells to'],
     ['why', 'Why people pick it'], ['facts', 'Facts to get right'], ['tone', 'How it sounds'], ['use', 'Words to use'], ['avoid', 'Words to avoid'], ['samples', 'Writing samples'],
@@ -186,56 +189,57 @@ const PLData = (() => {
     return { lib: next, steps, gone, renamed };
   }
 
-  // ---------- whose writing is it ----------
-  // 'same', 'maybe' (worth a look) or 'other'. Used to keep one customer's samples out of another's voice.
-  const SHARED = /^(facebook|instagram|linkedin|twitter|x|youtube|tiktok|threads|google|yelp|etsy|wix|wixsite|wordpress|squarespace|weebly|blogspot|myshopify|github|medium|substack|godaddysites|linktr)$/;
-  function compareBusiness(name1, site1, name2, site2) {
-    // The part of an address that belongs to the business: acme for blog.acme.co.uk, and the whole page for facebook.com/acme.
-    const owner = (v) => {
-      const [host, path = ''] = v.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[?#]/)[0].split(/\/(.*)/), parts = host.split(':')[0].split('.');
-      if (parts.length < 2) return '';
-      parts.pop();
-      if (parts.length > 1 && /^(co|com|org|net|gov|ac|edu)$/.test(parts.at(-1))) parts.pop();
-      return SHARED.test(parts.at(-1)) ? `${host}/${path.split('/')[0]}` : parts.at(-1);
-    };
-    const words = (v) => new Set(v.toLowerCase().replace(/&/g, ' ').replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(the|and|of|ltd|limited|llc|inc|co|corp|company|plc|gmbh)$/.test(w)));
-    const a = words(name1), b = words(name2), x = owner(site1), y = owner(site2), sites = x && y ? (x === y ? 'same' : 'other') : null;
-    if (!a.size || !b.size) return sites ?? 'same';
-    const shared = [...a].filter((w) => b.has(w)).length, names = [...a].join('') === [...b].join('') || (shared === a.size && shared === b.size) ? 'same' : shared === a.size || shared === b.size ? 'maybe' : 'other';
-    if (names === 'same') return sites === 'other' ? 'maybe' : 'same';
-    if (sites === 'same') return 'maybe';
-    return sites === 'other' ? 'other' : names;
+  // ---------- profiles ----------
+  // A business from before 2.1.0 as a page: every box that was filled in, word for word. The first three stay lines, because blanks fill in from them.
+  const ONE_LINE = ['name', 'site', 'signer'];
+  function toPage(old) {
+    const told = ([k]) => typeof old[k] === 'string' && old[k].trim(), top = VOICE_FIELDS.filter((f) => ONE_LINE.includes(f[0]) && told(f)).map(([k, label]) => `${label}: ${old[k].trim().replace(/\s*\n\s*/g, ' ')}`);
+    return [top.join('\n'), ...VOICE_FIELDS.filter((f) => !ONE_LINE.includes(f[0]) && told(f)).map(([k, label]) => `## ${label}\n\n${k === 'samples' ? old[k].trim().replace(/\r\n?/g, '\n').split('\n').map((x) => `> ${x}`.trimEnd()).join('\n') : old[k].trim()}`)].filter(Boolean).join('\n\n');
+  }
+  // Leaves one that already is a page exactly as it is, so this can run any number of times.
+  const modernVoice = (v) => (typeof v.page === 'string' ? v : { id: v.id, name: text(v.name).trim() || 'Profile', page: toPage(v), folder: null, key: v.key ?? null });
+  const modernVoices = (list) => (Array.isArray(list) ? list.filter((v) => v && typeof v === 'object').map(modernVoice) : []);
+
+  // What a prompt carries of a profile.
+  const voiceText = (voice) => `<profile>\n# ${voice.name.trim()}\n\n${voice.page.trim()}\n</profile>`;
+  // What Claude gets to know about the profile when it writes or changes a prompt: all of it.
+  const aboutProfile = (voice) => (voice?.page?.trim() ? { name: voice.name.trim(), page: voice.page.trim() } : null);
+  // "Website: ana.com" on a line of its own gives ana.com. Bold or a dash around the label doesn't matter.
+  function lineOf(page, label) {
+    const m = page.match(new RegExp(`^[ \\t]*(?:[-*] +)?\\**${label}(?:\\**:|:\\**)[ \\t]*(\\S.*)$`, 'im'));
+    return m ? m[1].replace(/^\*+|\*+$/g, '').trim() : '';
+  }
+  // Finds profiles the way prompts are found: the name counts most, then the folder, then the page. Without words, the ones used last come first.
+  const asPrompt = new WeakMap();
+  function findVoices(voices, folders, query, used = {}) {
+    const like = (v) => { let p = asPrompt.get(v); if (!p) asPrompt.set(v, p = { id: v.id, title: v.name, body: v.page }); return p; }, byId = new Map(voices.map((v) => [v.id, v]));
+    const rest = voices.filter((v) => !folders.some((f) => f.id === v.folder));
+    return search({ folders: [...folders.map((f) => ({ name: f.name, prompts: voices.filter((v) => v.folder === f.id).map(like) })), { name: '', prompts: rest.map(like) }] }, query, used).map(({ prompt }) => byId.get(prompt.id));
   }
 
-  // What {{Voice}} turns into. Boxes left empty are left out.
-  function voiceText(voice) {
-    const lines = VOICE_FIELDS.filter(([k]) => k !== 'samples' && voice[k]?.trim())
-      .map(([k, label]) => { const v = voice[k].trim(); return `${label}:${v.includes('\n') ? '\n' : ' '}${v}`; });
-    if (voice.samples?.trim()) lines.push(`<writing_samples>\n${voice.samples.trim()}\n</writing_samples>`);
-    return `<business>\n${lines.join('\n')}\n</business>`;
-  }
-
-  // What Claude gets to know about the business when it writes or changes a prompt. Who signs and the writing samples stay here: a prompt can be written without them.
-  function aboutBusiness(voice) {
-    const known = VOICE_FIELDS.filter(([k]) => !['signer', 'samples'].includes(k) && voice?.[k]?.trim()).map(([k]) => [k, voice[k].trim()]);
-    return known.length ? Object.fromEntries(known) : null;
-  }
-
-  // Variables that fill in from the selected business.
+  // Variables that fill in from the selected profile.
   // {{Voice: a | b}} is an ordinary pick list.
-  const FROM_VOICE = { voice: voiceText, 'business name': (v) => v.name, website: (v) => v.site, 'your name': (v) => v.signer, 'my name': (v) => v.signer };
+  const signer = (v) => lineOf(v.page, 'Who signs'), FROM_VOICE = { voice: voiceText, 'business name': (v) => lineOf(v.page, 'Business name'), website: (v) => lineOf(v.page, 'Website'), 'your name': signer, 'my name': signer };
   const fromVoice = (v) => !v.options && Object.hasOwn(FROM_VOICE, v.key);
   const valueFrom = (v, voice) => (voice && fromVoice(v) ? FROM_VOICE[v.key](voice) || null : null);
   const needsVoice = (body) => vars.list(body).some((v) => v.key === 'voice' && !v.options);
   const usesVoice = (body) => vars.list(body).some(fromVoice);
-  // The business goes in front of every prompt, unless the prompt already says where it goes, or it was switched off for this prompt.
-  const LEAD = 'Do this for the business described above. Use its facts, and when you write for it, sound like it.';
-  // A finished prompt taken back out of the message box: without the business that was put in front of it.
-  const withoutBusiness = (t) => t.replace(/<business>\s*Business name:[\s\S]*?<\/business>\s*/g, '').replace(LEAD, '').trim();
+  // The profile goes in front of every prompt, unless the prompt already says where it goes, or it was switched off for this prompt.
+  const LEAD = "Do this the way the profile above describes, including its reasons and exceptions. Learn from its examples without copying them. If the profile and this request disagree, follow this request. If a fact you need isn't given, say what's missing instead of making one up.";
+  const OLD_LEAD = 'Do this for the business described above. Use its facts, and when you write for it, sound like it.';
+  // A finished prompt taken back out of the message box: without the profile that was put in front of it. Only what this tool put there goes: a profile with our line below it, or one that is saved here word for word. Somebody's own <profile> in a prompt stays.
+  function withoutBusiness(t, voices = []) {
+    for (let at = t.indexOf(LEAD); at >= 0; at = t.indexOf(LEAD)) {
+      const from = t.slice(0, at).trimEnd().endsWith('</profile>') ? t.lastIndexOf('<profile>\n# ', at) : -1;
+      t = t.slice(0, from < 0 ? at : from) + t.slice(at + LEAD.length).trimStart();
+    }
+    for (const v of voices) t = t.replaceAll(voiceText(v), '');
+    return t.replace(/<business>\s*Business name:[\s\S]*?<\/business>\s*/g, '').replace(OLD_LEAD, '').trim();
+  }
   const addsBusiness = (prompt) => prompt.business !== false && !needsVoice(prompt.body);
   // The finished prompt in pieces, so the screen can show exactly what is inserted. An empty blank stays visible as [Name].
   function assemble(prompt, values, voice) {
-    const out = vars.pieces(prompt.body).map((p) => (p.text != null ? { text: p.text } : p.key === 'voice' && !voice && !values[p.key] ? { key: p.key, name: 'your business', text: '', blank: true, drop: true } : p.key === 'voice' && voice && values[p.key] === voiceText(voice) ? { business: values[p.key] } : { key: p.key, name: p.name, text: values[p.key] || '', blank: !values[p.key] }));
+    const out = vars.pieces(prompt.body).map((p) => (p.text != null ? { text: p.text } : p.key === 'voice' && !voice && !values[p.key] ? { key: p.key, name: 'your profile', text: '', blank: true, drop: true } : p.key === 'voice' && voice && values[p.key] === voiceText(voice) ? { business: values[p.key] } : { key: p.key, name: p.name, text: values[p.key] || '', blank: !values[p.key] }));
     return voice && addsBusiness(prompt) ? [{ business: voiceText(voice) }, { text: `\n\n${LEAD}\n\n`, lead: true }, ...out] : out;
   }
   const finished = (pieces) => pieces.map((p) => p.business ?? (p.drop ? '' : p.blank ? `[${p.name}]` : p.text)).join('');
@@ -272,7 +276,7 @@ const PLData = (() => {
     { title: 'Answer a review', body: 'Write a public reply to this review.\n\n<review>\n{{The review}}\n</review>\n\nWhat really happened: {{What happened = nothing to add}}\n\nThank them by name if they gave one. If they were unhappy, say what we will do about it without making excuses or arguing. Keep it to three or four sentences. Use only facts given here.' },
     { title: 'Post about a job we finished', body: 'Write a short post about a job we just finished: {{The job}}\n\nWhere it will be posted: {{Where: Facebook | Instagram | LinkedIn | Google Business Profile}}\n\nSay what the problem was, what we did, and what is better for the customer now. Show one reason people pick us through what happened on the job instead of claiming it. If a detail would help and is missing, leave it out and tell me afterwards.' },
   ];
-  // `had`: whether any business was saved. Without one, {{Customer name}} was always typed in, so it stays an ordinary blank.
+  // `had`: whether any business (now a profile) was saved. Without one, {{Customer name}} was always typed in, so it stays an ordinary blank.
   // {{Business name}} was always typed in too, and now fills itself in, so it gets another name. A backslash in front means ordinary text.
   const modernBody = (body, had) => body.replace(/(\\?)\{\{(\s*)(customer|client|business)\s+name(\s*(?:=[^{}]*)?)\}\}/gi, (all, slash, pad, who, rest) => (slash ? all : /^business$/i.test(who) ? `{{Name of business${rest}}}` : had ? `{{Business name${rest}}}` : all));
   function modernize(lib, had) {
@@ -299,8 +303,8 @@ const PLData = (() => {
       .map((v) => ({ at: v.at, title: text(v.title, 'Prompt'), body: v.body })).sort((a, b) => b.at - a.at).slice(0, KEEP);
   }
 
-  function makeBackup(lib, voices, versions) {
-    return { app: 'Prompts Handled', version: 3, openKey: lib.openKey, folders: lib.folders, voices, versions };
+  function makeBackup(lib, voices, versions, voiceFolders = []) {
+    return { app: 'Prompts Handled', version: 4, openKey: lib.openKey, folders: lib.folders, voices, voiceFolders, versions };
   }
 
   // Reads a backup from any version. Throws when the file isn't one. `voices` is null when the file is from before voices.
@@ -322,14 +326,12 @@ const PLData = (() => {
         return { id, title: text(p.title) || 'Prompt', body: p.body, key: newKey(p.key), ...(p.business === false && { business: false }) };
       }),
     }));
+    const placed = {}, voiceFolders = (Array.isArray(data.voiceFolders) ? data.voiceFolders : []).filter((f) => f && typeof f === 'object').map((f) => { const id = newId(f.id); placed[f.id] ??= id; return { id, name: text(f.name) || 'Folder' }; });
     const voices = Array.isArray(data.voices) ? data.voices.map((v) => {
-      const out = { id: newId(v.id) };
-      for (const [k] of VOICE_FIELDS) out[k] = text(v[k]);
-      out.name = out.name.trim() || 'Business';
-      out.key = newKey(v.key);
-      return out;
+      const id = newId(v.id), now = modernVoice(v);
+      return { id, name: text(now.name).trim() || 'Profile', page: now.page, folder: placed[now.folder] ?? null, key: newKey(v.key) };
     }) : null;
-    return { openKey, folders: modernize({ version: old ? 1 : 2, folders }, had).folders, voices, versions };
+    return { openKey, folders: modernize({ version: old ? 1 : 2, folders }, had).folders, voices, voiceFolders, versions };
   }
 
   // Earlier versions after a restore: the file's and this browser's together, plus any prompt text the file is about to replace.
@@ -346,6 +348,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, cleanLibrary, modernVoices, toPage, voiceText, LEAD, aboutProfile, lineOf, findVoices, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

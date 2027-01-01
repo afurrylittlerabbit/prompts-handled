@@ -1,12 +1,15 @@
 // Using and making prompts, the way a busy owner does. No Claude features here.
-const { test } = require('node:test'), assert = require('assert/strict'), { withLibrary, BUSINESS } = require('./helpers.cjs');
-const own = { seed: { voices: [BUSINESS], voiceId: 'v1' } };
+const { test } = require('node:test'), assert = require('assert/strict'), { withLibrary, PROFILE, OLD_BUSINESS } = require('./helpers.cjs');
+const own = { seed: { voices: [PROFILE], voiceId: 'v1' } };
 
-test('first use: agree, add the business, use a starter prompt', withLibrary({}, async (r) => {
+test('first use: agree, write a profile yourself without a key, use a starter prompt', withLibrary({}, async (r) => {
   const { p } = r;
   await r.open();
-  await r.button('Add your business').last().click();
-  for (const [k, v] of Object.entries({ name: 'Rivera Plumbing', signer: 'Ana Rivera, owner', why: 'We finish in one day' })) await p.locator(`#pl-voice-${k}`).fill(v);
+  await r.button('New profile').last().click(); await r.wait();
+  assert.equal(await r.button('Quick start').isDisabled(), true, 'needs a key');
+  await r.button('Write it yourself').click(); await r.wait();
+  await p.locator('#pl-page').click(); await p.keyboard.type('Who signs: Ana Rivera, owner'); await p.keyboard.press('Enter'); await p.keyboard.type('We finish in one day');
+  await p.locator('#pl-voice-name').fill('Rivera Plumbing');
   await p.keyboard.press('Control+s'); await r.wait(400);
   await p.keyboard.press('Enter'); await r.wait();
   await p.keyboard.type('Dana'); await p.keyboard.press('Control+Enter'); await r.wait(700);
@@ -14,7 +17,7 @@ test('first use: agree, add the business, use a starter prompt', withLibrary({},
   assert.equal(await r.box(), '', 'nothing goes in while a blank is empty');
   await p.keyboard.type('a new water heater'); await p.keyboard.press('Control+Enter'); await r.wait(700);
   const box = await r.box();
-  for (const x of ['Business name: Rivera Plumbing', 'We finish in one day', 'email to Dana', 'quote for a new water heater', 'Sign it from Ana Rivera, owner']) assert.ok(box.includes(x), x);
+  for (const x of ['# Rivera Plumbing', 'We finish in one day', 'email to Dana', 'quote for a new water heater', 'Sign it from Ana Rivera, owner']) assert.ok(box.includes(x), x);
   assert.equal(await r.sent(), 0);
 }));
 
@@ -26,7 +29,7 @@ test('typing looks for a prompt and never runs one', withLibrary(own, async (r) 
   assert.equal(await r.p.locator('.row.sel .title').innerText(), 'Answer a review');
 }));
 
-test('Enter twice never sends the message', withLibrary({ seed: { voices: [BUSINESS], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'F', prompts: [{ id: 'a', title: 'No blanks', body: 'Say hello.', key: null }] }] } } }, async (r) => {
+test('Enter twice never sends the message', withLibrary({ seed: { voices: [PROFILE], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'F', prompts: [{ id: 'a', title: 'No blanks', body: 'Say hello.', key: null }] }] } } }, async (r) => {
   await r.open();
   await r.p.keyboard.press('Enter'); await r.wait(140); await r.p.keyboard.press('Enter'); await r.wait(700);
   assert.match(await r.box(), /Say hello\.$/);
@@ -35,8 +38,8 @@ test('Enter twice never sends the message', withLibrary({ seed: { voices: [BUSIN
 
 test('a second prompt replaces the first, but never words the person typed', withLibrary(own, async (r) => {
   const { p } = r, put = async (name) => { await r.open(); await p.locator('#pl-find').fill('follow up'); await p.keyboard.press('Enter'); await r.wait(); await p.keyboard.type(name); await p.keyboard.press('Enter'); await p.keyboard.type('roof'); await p.keyboard.press('Control+Enter'); await r.wait(800); };
-  await put('Dana'); await put('Bo');
-  assert.ok(!(await r.box()).includes('Dana') && (await r.box()).includes('Bo'));
+  await put('Zoe'); await put('Bo');
+  assert.ok(!(await r.box()).includes('Zoe') && (await r.box()).includes('Bo'));
   await p.keyboard.type(' My own words.'); await put('Cy');
   for (const x of ['Bo', 'My own words.', 'Cy']) assert.ok((await r.box()).includes(x), x);
 }));
@@ -55,14 +58,14 @@ test('words become a blank by selecting them, and the next customer starts empty
   assert.deepEqual(await r.blanks(), [''], "Dana must not go to the next customer");
 }));
 
-test('a prompt with its business switched off goes in without it', withLibrary(own, async (r) => {
+test('a prompt with its profile switched off goes in without it', withLibrary(own, async (r) => {
   await r.open(); await r.p.keyboard.press('Enter'); await r.wait();
   await r.p.locator('#pl-include').uncheck();
   await r.p.keyboard.press('Control+s'); await r.wait(500);
   assert.equal((await r.prompts())[0].business, false);
 }));
 
-test('the wrong business is noticed', withLibrary({ seed: { voices: [BUSINESS, { ...BUSINESS, id: 'v2', name: 'Kestrel Law' }], voiceId: 'v1' } }, async (r) => {
+test('the wrong profile is noticed', withLibrary({ seed: { voices: [PROFILE, { id: 'v2', name: 'Kestrel Law', page: 'Business name: Kestrel Law', folder: null, key: null }], voiceId: 'v1' } }, async (r) => {
   await r.open(); await r.p.keyboard.press('Enter'); await r.wait();
   await r.p.keyboard.type('Kestrel Law'); await r.p.keyboard.press('Enter'); await r.p.keyboard.type('roof'); await r.p.keyboard.press('Control+Enter'); await r.wait();
   assert.match(await r.p.locator('.warn').innerText(), /This is for Rivera Plumbing, but you typed "Kestrel Law"/);
@@ -83,15 +86,18 @@ test('a deleted prompt comes back with Undo', withLibrary(own, async (r) => {
   assert.equal((await r.prompts()).length, 3);
 }));
 
-test('a library from 1.7.1 keeps every prompt, and its old codes are changed once', withLibrary({ seed: { voices: [BUSINESS], voiceId: 'v1', library: { version: 1, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'Mine', prompts: [{ id: 'a', title: 'Old', body: 'For {{Customer name}}: {{Topic}}', key: 'Alt+Digit1' }, { id: 'b', title: 'Voice', body: '{{Voice}}\n\n{{Topic}}', key: null }] }] } } }, async (r) => {
+test('a library from 1.7.1 keeps every prompt, its old codes are changed once, and its business becomes a profile', withLibrary({ seed: { voices: [OLD_BUSINESS], voiceId: 'v1', library: { version: 1, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'Mine', prompts: [{ id: 'a', title: 'Old', body: 'For {{Customer name}}: {{Topic}}', key: 'Alt+Digit1' }, { id: 'b', title: 'Voice', body: '{{Voice}}\n\n{{Topic}}', key: null }] }] } } }, async (r) => {
   await r.open();
-  const { library } = await r.store();
+  const { library, voices } = await r.store();
+  for (const [k, v] of Object.entries(OLD_BUSINESS)) if (v && k !== 'id') assert.ok(voices[0].page.includes(v), k);
+  assert.deepEqual([voices.length, voices[0].id, 'does' in voices[0]], [1, 'v1', false]);
+  assert.match(await r.p.locator('.toast').innerText(), /your business is a profile now/);
   assert.equal(library.version, 2);
   assert.deepEqual(library.folders[0].prompts.map((x) => [x.id, x.title, x.key, x.body]), [['a', 'Old', 'Alt+Digit1', 'For {{Business name}}: {{Topic}}'], ['b', 'Voice', null, '{{Voice}}\n\n{{Topic}}']]);
 }));
 
 // Twenty-five folders, each with one prompt.
-const many = { seed: { voices: [BUSINESS], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, name: `Folder ${i + 1}`, prompts: [{ id: `p${i}`, title: `Prompt ${i + 1}`, body: 'Say hello.', key: null }] })) } } };
+const many = { seed: { voices: [PROFILE], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, name: `Folder ${i + 1}`, prompts: [{ id: `p${i}`, title: `Prompt ${i + 1}`, body: 'Say hello.', key: null }] })) } } };
 // The part of something a person can really see: nothing cut off by a scrolling area or by the panel.
 const inView = (el) => el.evaluate((e) => { const a = e.getBoundingClientRect(), hit = (y) => { const x = e.getRootNode().elementFromPoint(a.left + 12, y); return x === e || e.contains(x); }; return hit(a.top + 3) && hit(a.bottom - 3); });
 const always = ['All prompts 25', 'New folder', 'Organize with Claude', 'Back up', 'Restore', /^Opens with/, 'Settings'];
@@ -136,7 +142,7 @@ test('the copy icon copies exactly what Put in chat sends, and changes nothing e
   assert.deepEqual((await r.blanks()).slice(0, 2), ['Dana', 'a new water heater'], 'the answers stay');
   assert.equal(await r.box(), ''); assert.deepEqual(await p.evaluate(() => window.handed), []);
   const copy = await pasted(r);
-  for (const x of ['<business>', 'Business name: Rivera Plumbing', 'Dana', 'a new water heater']) assert.ok(copy.includes(x), x);
+  for (const x of ['<profile>', 'Business name: Rivera Plumbing', '**Saturdays, 8 to noon**', 'Dana', 'a new water heater']) assert.ok(copy.includes(x), x);
   await r.button('Put in chat').click(); await r.wait(900);
   assert.deepEqual(await p.evaluate(() => window.handed), [copy]);
   assert.match(await r.box(), /Dana/); assert.equal(await r.sent(), 0);

@@ -91,7 +91,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   return true;
 });
 
-// Everything that asks Claude something: Create, Improve, and the chats about a prompt, the library and a business. The library opens a connection for each request. Closing it stops the request.
+// Everything that asks Claude something: Create, Improve, the chats about a prompt and the library, and everything that makes or tries a profile. The library opens a connection for each request. Closing it stops the request.
 // It can only send the fields that Prompter.readJob() lets through: the instructions, the model and the limits are decided here.
 const busyTabs = new Map();       // how many requests each tab has running. Three at most, so nothing can run up a bill
 const MOST = 3;
@@ -130,7 +130,7 @@ chrome.runtime.onConnect.addListener((port) => {
         onStep: (step) => tell({ type: 'step', step }),
       });
       if (!got.ok) return end({ type: 'failed', code: got.code, message: got.message, ref: got.ref });
-      const answer = Prompter.readAnswer(got.text, job, got.pages);
+      const answer = Prompter.readAnswer(got.text, job);
       end(answer ? { type: 'done', answer } : { type: 'failed', code: 'other', message: "Claude's answer couldn't be used. Try again." });
     } catch { end({ type: 'failed', code: 'other', message: 'Something went wrong in the extension. Try again.' }); }
   });

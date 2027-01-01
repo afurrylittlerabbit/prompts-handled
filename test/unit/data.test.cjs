@@ -7,7 +7,8 @@ const keys = (b) => V.list(b).map((v) => v.key);
 const P = (body, more = {}) => ({ id: 'p', title: 'T', body, key: null, ...more });
 const L = (...bodies) => ({ version: 1, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'F', prompts: bodies.map((b, i) => P(b, { id: `p${i}` })) }] });
 const mod = (body, had = true) => D.modernize(L(body), had).folders[0].prompts[0];
-const B = { id: 'v', name: 'Ridgeline', site: 'ridge.com', signer: 'Ana', why: 'We answer', facts: 'Open Saturdays', tone: 'Plain' };
+const OLD = { id: 'v', name: 'Ridgeline', site: 'ridge.com', signer: 'Ana', why: 'We answer', facts: 'Open Saturdays', tone: 'Plain', key: 'F8' };      // a business the way it was saved before 2.1.0
+const [B] = D.modernVoices([OLD]), with_ = (page) => ({ ...B, page });
 const values = (body, typed, v) => Object.fromEntries(V.list(body).map((x) => [x.key, D.fromVoice(x) ? D.valueFrom(x, v) ?? typed[x.key] ?? x.start : typed[x.key] ?? x.start]));     // the same rule as valuesOf() in library.js
 const done = (p, typed, v) => D.finished(D.assemble(p, values(p.body, typed, v), v));
 
@@ -25,18 +26,18 @@ t('50,000 blanks in under 2 seconds', () => { const at = Date.now(); V.list('{{A
 t('many opening braces in under 2 seconds', () => { const at = Date.now(); V.pieces('{{'.repeat(50000) + 'a'.repeat(50000)); yes(Date.now() - at < 2000); });
 
 // ---- the finished text
-t('the business goes in front', () => { const s = done(P('Do it.'), {}, B); yes(s.startsWith('<business>\nBusiness name: Ridgeline')); yes(s.endsWith('\n\nDo it.')); });
-t('new boxes are in the inserted text, empty ones are not', () => { const s = D.voiceText({ ...B, sells: ' ' }); for (const x of ['Who signs: Ana', 'Why people pick it: We answer', 'Facts to get right: Open Saturdays']) yes(s.includes(x), x); yes(!s.includes('sells')); });
-t('a voice from 1.7.1, without the new boxes, works', () => eq(D.voiceText({ id: 'x', name: 'A', site: '', does: '', sells: '', tone: 'Dry', use: '', avoid: '', samples: 'S' }), '<business>\nBusiness name: A\nHow it sounds: Dry\n<writing_samples>\nS\n</writing_samples>\n</business>'));
-t('switched off: nothing of the business', () => eq(done(P('Hi', { business: false }), {}, B), 'Hi'));
-t('{{Voice}} goes where it is put, once', () => { const s = done(P('A {{Voice}} B'), {}, B); eq(s.split('<business>').length, 2); yes(s.startsWith('A ')); });
-t('[P2] {{Voice = calm}} puts the business in once', () => eq(done(P('A {{Voice = calm}} B'), {}, B).split('<business>').length, 2));
-t('[P1] a pick list called Voice keeps its choice without a business', () => eq(done(P('In a {{Voice: calm | loud}} voice.'), { voice: 'loud' }, null), 'In a loud voice.'));
-t('a pick list called Voice keeps its choice with a business', () => yes(done(P('In a {{Voice: calm | loud}} voice.'), { voice: 'loud' }, B).endsWith('In a loud voice.')));
-t('name, website and signer come from the business', () => yes(done(P('{{Your name}}, {{My name}}, {{Business name}}, {{Website}}'), {}, B).endsWith('Ana, Ana, Ridgeline, ridge.com')));
-t('details the business lacks use what was typed, then show as [Name]', () => { const v = { ...B, site: '', signer: '' }, p = P('{{Your name}} {{Website}}', { business: false }); eq(done(p, { 'your name': 'Bo' }, v), 'Bo [Website]'); });
+t('the profile goes in front', () => { const s = done(P('Do it.'), {}, B); yes(s.startsWith('<profile>\n# Ridgeline\n\nBusiness name: Ridgeline')); yes(s.includes(D.LEAD)); yes(s.endsWith('\n\nDo it.')); });
+t('a finished prompt is taken back without its profile, old or new', () => { const mine = '<profile>\n# Me\n\nMy own words.\n</profile>\n\nDo it.'; eq(D.withoutBusiness(mine, [B]), mine); eq(D.withoutBusiness(`Typed before.\n\n${done(P('Do it.'), {}, B)}`), 'Typed before.\n\nDo it.'); eq(D.withoutBusiness(`A ${D.voiceText(B)} B`, [B]), 'A  B'); eq(D.withoutBusiness(done(P('Do it.'), {}, B)), 'Do it.'); eq(D.withoutBusiness('<business>\nBusiness name: A\n</business>\n\nDo this for the business described above. Use its facts, and when you write for it, sound like it.\n\nDo it.'), 'Do it.'); });
+t('switched off: nothing of the profile', () => eq(done(P('Hi', { business: false }), {}, B), 'Hi'));
+t('{{Voice}} goes where it is put, once', () => { const s = done(P('A {{Voice}} B'), {}, B); eq(s.split('<profile>').length, 2); yes(s.startsWith('A ')); });
+t('[P2] {{Voice = calm}} puts the profile in once', () => eq(done(P('A {{Voice = calm}} B'), {}, B).split('<profile>').length, 2));
+t('[P1] a pick list called Voice keeps its choice without a profile', () => eq(done(P('In a {{Voice: calm | loud}} voice.'), { voice: 'loud' }, null), 'In a loud voice.'));
+t('a pick list called Voice keeps its choice with a profile', () => yes(done(P('In a {{Voice: calm | loud}} voice.'), { voice: 'loud' }, B).endsWith('In a loud voice.')));
+t('name, website and signer come from the profile', () => yes(done(P('{{Your name}}, {{My name}}, {{Business name}}, {{Website}}'), {}, B).endsWith('Ana, Ana, Ridgeline, ridge.com')));
+t('details the profile lacks use what was typed, then show as [Name]', () => { const v = with_('Website:\n\nWho signs:'), p = P('{{Your name}} {{Website}}', { business: false }); eq(done(p, { 'your name': 'Bo' }, v), 'Bo [Website]'); });
+t('the lines are read however they are written', () => { for (const x of ['Website: a.com', '- Website: a.com', '**Website:** a.com', '**Website**: a.com', 'website:   a.com  ']) eq(D.lineOf(`Intro\n${x}\nmore`, 'Website'), 'a.com', x); eq(D.lineOf('See our Website: a.com', 'Website'), ''); });
 t('{{Customer name}} is an ordinary blank', () => eq(done(P('{{Customer name}}', { business: false }), { 'customer name': 'Dana' }, B), 'Dana'));
-t('$ and braces in business details are left alone', () => yes(done(P('{{Business name}}'), {}, { ...B, name: 'A $& {{Website}}' }).endsWith('A $& {{Website}}')));
+t('$ and braces in profile details are left alone', () => yes(done(P('{{Business name}}'), {}, with_('Business name: A $& {{Website}}')).endsWith('A $& {{Website}}')));
 
 // ---- coming from 1.7.1
 t('runs once: a saved 2.0 library is never touched', () => { const l = { ...L('Hi {{Customer name}}'), version: 2 }; eq(D.modernize(l, true), l); });
@@ -52,13 +53,35 @@ t('[P0] no business saved: {{Customer name}} stays a blank (modernize gets false
 t('[P0] the same, in a backup file with no voices', () => { for (const voices of [[], undefined]) eq(keys(D.readBackup({ version: 2, voices, folders: [{ id: 'f', name: 'F', prompts: [P('Thank {{Customer name}}')] }] }, uid).folders[0].prompts[0].body), ['customer name']); });
 t('[P1] an old {{Business name}} is still asked for', () => { const ks = keys(mod('From {{Customer name}} to the owner of {{Business name}}').body); eq(ks.length, 2); eq(ks.filter((k) => D.fromVoice({ key: k })).length, 1); });
 t('[P2] \\{{Customer name}} is ordinary text and stays', () => eq(mod('The code \\{{Customer name}} x').body, 'The code \\{{Customer name}} x'));
-t('[P2] {{Customer name = Acme}} still fills in from the business', () => yes(done(P(mod('To {{Customer name = Acme}}').body), {}, B).endsWith('To Ridgeline')));
+t('[P2] {{Customer name = Acme}} still fills in from the profile', () => yes(done(P(mod('To {{Customer name = Acme}}').body), {}, B).endsWith('To Ridgeline')));
 t("[P2] a file's earlier versions are brought up to date too", () => eq(keys(D.readBackup({ version: 2, voices: [B], folders: [{ id: 'f', name: 'F', prompts: [P('x')] }], versions: { p: [{ at: 1, title: 'T', body: 'To {{Client name}}' }] } }, uid).versions.p[0].body), ['business name']));
+
+// ---- businesses from before 2.1.0 become pages
+const FULL = { id: 'x', name: 'Rivera Plumbing', site: 'riveraplumbing.com', signer: 'Ana Rivera, owner', does: 'Heaters\n\nand drains', sells: 'Homeowners in Dayton', why: '$95 visit, off the bill', facts: '- Open Saturdays\n- 8 to noon', tone: 'Plain', use: 'same day', avoid: 'cheap', samples: 'Hi Dana,\n\nSaturday works. > See you.\nAna', key: 'F8' };
+t('[P0] not a word of any box is lost, and the writing samples stay word for word', () => {
+  const [v] = D.modernVoices([FULL]), Page = require(path.join(dir, 'page.js'));
+  eq([v.id, v.name, v.key, v.folder], ['x', 'Rivera Plumbing', 'F8', null]);
+  for (const text of [v.page, Page.write(Page.blocks(v.page))]) for (const [k, x] of Object.entries(FULL)) if (!['id', 'key'].includes(k)) for (const w of x.split(/\s+/).filter((w) => !['-', '>'].includes(w))) yes(text.includes(w), `${k}: ${w}`);
+  eq(Page.blocks(v.page).filter((b) => b.kind === 'quote').map((b) => b.text).join('\n\n').replace(/\n\n+/g, '\n\n'), FULL.samples);
+  eq([D.lineOf(v.page, 'Business name'), D.lineOf(v.page, 'Website'), D.lineOf(v.page, 'Who signs')], [FULL.name, FULL.site, FULL.signer]);
+});
+t('a page is never converted again, and 1.7.1 businesses without the newer boxes work', () => { const a = D.modernVoices([FULL]); eq(D.modernVoices(a), a); eq(D.modernVoices([{ id: 'x', name: 'A', site: '', does: '', sells: '', tone: 'Dry', use: '', avoid: '', samples: 'S' }])[0].page, 'Business name: A\n\n## How it sounds\n\nDry\n\n## Writing samples\n\n> S'); });
+
+// ---- a page as Markdown and back
+t('a page comes back the same: headings, lists, quotes, code and bold', () => { const { blocks, write } = require(path.join(dir, 'page.js')), md = '## How\n\nFirst **this**.\n\n- one\n- two\n   - deeper\n1. first\n2. second\n\n> Hi Dana\n\n```js\nconst a = 1;\n\n  b();\n```'; eq(write(blocks(md)), md); });
+
+// ---- finding profiles
+t('hundreds of profiles are found by name first, then by folder and page, and the last used come first', () => {
+  const all = Array.from({ length: 500 }, (_, i) => ({ id: `v${i}`, name: `Client ${i}`, page: i === 7 ? 'Loves woodworking' : 'Ordinary', folder: i < 3 ? 'f' : null })), f = [{ id: 'f', name: 'Roofers' }], at = Date.now();
+  eq(D.findVoices(all, f, 'woodworking').map((v) => v.id), ['v7']); eq(D.findVoices(all, f, 'roofers').length, 3); eq(D.findVoices(all, f, 'client 499')[0].id, 'v499');
+  eq(D.findVoices(all, f, '', { v42: 9, v3: 5 }).slice(0, 2).map((v) => v.id), ['v42', 'v3']); eq(D.findVoices(all, f, '').length, 500); yes(Date.now() - at < 1000);
+});
 
 // ---- backup files
 const lib2 = { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'F', prompts: [P('To {{Customer name}}', { id: 'a', business: false, key: 'Alt+Digit1' }), P('B', { id: 'b' })] }] };
-const file = () => JSON.parse(JSON.stringify(D.makeBackup(lib2, [{ ...B, key: null }], { a: [{ at: 5, title: 'T', body: 'old {{Customer name}}' }] })));
-t('a 2.0 file comes back whole', () => { const g = D.readBackup(file(), uid, 'Alt+KeyQ'); eq(g.folders, lib2.folders); eq(g.versions.a[0].body, 'old {{Customer name}}'); for (const k of ['why', 'facts', 'signer', 'tone']) eq(g.voices[0][k], B[k]); });
+const file = () => JSON.parse(JSON.stringify(D.makeBackup(lib2, [{ ...B, key: null, folder: 'g' }], { a: [{ at: 5, title: 'T', body: 'old {{Customer name}}' }] }, [{ id: 'g', name: 'Clients' }])));
+t('a new file comes back whole, with profiles and their folders', () => { const g = D.readBackup(file(), uid, 'Alt+KeyQ'); eq(g.folders, lib2.folders); eq(g.versions.a[0].body, 'old {{Customer name}}'); eq(g.voices[0].page, B.page); eq(g.voiceFolders, [{ id: 'g', name: 'Clients' }]); eq(g.voices[0].folder, 'g'); });
+t('a 2.0 file with a business opens as a profile', () => { const g = D.readBackup({ ...file(), version: 3, voices: [{ ...OLD, key: null }], voiceFolders: undefined }, uid, 'Alt+KeyQ'); eq(g.voices[0].page, B.page); eq(g.voiceFolders, []); });
 t('a real backup file made by 1.7.1', () => { const f = path.join(__dirname, '../fixtures/backup-1.7.1.json'); const g = D.readBackup(JSON.parse(fs.readFileSync(f, 'utf8')), uid, 'Alt+KeyQ'); eq(g.folders.length, 3); eq(g.voices.length, 2); eq(Object.keys(g.versions).length, 1); });
 t('older files: no ids, voices or versions', () => { const g = D.readBackup({ folders: [{ prompts: [{ body: 'x', title: 7 }] }, {}] }, uid); eq(g.voices, null); eq([g.folders[0].name, g.folders[0].prompts[0].title, g.folders[1].prompts.length], ['Folder', '7', 0]); });
 t('the same id or shortcut twice is made different', () => { const g = D.readBackup({ version: 3, openKey: 'Alt+KeyQ', folders: [{ id: 'x', name: 'F', prompts: [P('1', { id: 'x', key: 'Alt+KeyQ' }), P('2', { id: 'y', key: 'F8' }), P('3', { id: 'y', key: 'F8' })] }] }, uid); const ps = g.folders[0].prompts; eq(new Set([g.folders[0].id, ...ps.map((p) => p.id)]).size, 4); eq(ps.map((p) => p.key), [null, 'F8', null]); });

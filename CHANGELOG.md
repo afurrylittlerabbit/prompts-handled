@@ -2,6 +2,37 @@
 
 What changed for the person using it. Newest first.
 
+## 2.1.0
+
+January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site or with a real key.
+
+**Your business is now a profile**
+- A profile is one page that says how you do something: your business, your emails, your videos, your code, anything. You read it as normal headings and text, and you can change all of it.
+- The businesses you saved became profiles. Every word is still there, and old backups still open.
+- Any profile works with any prompt. Blanks such as your name and website still fill in, from the lines "Who signs:", "Website:" and "Business name:" on the page.
+
+**Three ways to make one**
+- Quick start: describe it or paste what you have. Claude asks up to three questions and writes the page.
+- Interview me: Claude digs deeper, one question at a time. Skip a question, finish whenever you want, or leave and come back later.
+- Write it yourself: no API key needed.
+- Claude is told to use only what you gave it. An example on the page that isn't word for word yours is pointed out.
+
+**Try it before you save**
+- Ask for something you'd really use. Claude shows which parts could have come from anyone and asks about them, and your answers fix the page.
+- Without an API key, Try it in chat puts your page and your request in the message box.
+- Nothing goes into your prompts until you press Save. What you haven't finished waits under All profiles, also after a refresh.
+
+**Hundreds of profiles**
+- Folders, a search box, and the ones you used last on top.
+- Prompts without blanks now say which profile goes with them.
+
+**What gets sent**
+- Claude now sees your whole profile when it writes or changes a prompt, including names and examples on it. Untick it on a prompt to leave it out. You'll be asked to agree to the new list.
+- Claude no longer searches the web. It can open an address you give it.
+
+**Restoring a backup**
+- Add now also brings in a profile when you have another one with the same name. It gets "(from backup)" after its name.
+
 ## 2.0.0
 
 January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.

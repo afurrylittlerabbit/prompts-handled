@@ -17,7 +17,7 @@ p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)
 <body>
 <main>
 <h1>Prompts Handled privacy policy</h1>
-<p class="soft">Last updated December 31, 2026. Prompts Handled is a browser extension made by Digital Beacon.</p>
+<p class="soft">Last updated January 1, 2027, for version 2.1.0. Prompts Handled is a browser extension made by Digital Beacon.</p>
 
 <h2>The short version</h2>
 <ul>
@@ -29,25 +29,28 @@ p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)
 <h2>What is kept in your browser</h2>
 <ul>
 <li>Your prompts, their titles, folders and shortcuts, and earlier versions of each prompt.</li>
-<li>Your customer voices: the customer name, website, what they do, who they sell to, tone, words to use and avoid, and any writing samples you paste in.</li>
-<li>Your settings, such as the voice you used last and which Claude model to use.</li>
+<li>Your profiles and their folders. A profile is a page about how you do something. It can hold anything you put on it, such as your business, names, facts and examples of your writing.</li>
+<li>What you haven't finished: prompts and the answers typed into them, and profiles you're still making, with everything you said about them in an interview or chat.</li>
+<li>When you last used each prompt and profile.</li>
+<li>Your settings, such as the profile you picked last and which Claude model to use.</li>
 <li>Your Claude API key, if you add one. It is stored encrypted, apart from everything else. Web pages can't read it, it is never shown again in full, and it is never put in a backup.</li>
 </ul>
-<p>This is used only to run the extension. Prompts and voices are kept in the extension's own storage in your browser. They are not separately encrypted, so anyone who can use your browser profile could see them.</p>
+<p>This is used only to run the extension. Prompts and profiles are kept in the extension's own storage in your browser. They are not separately encrypted, so anyone who can use your browser profile could see them.</p>
 
 <h2>What is sent, and when</h2>
 <p>None of your content is sent to anyone unless you add an API key, are shown what gets sent, agree to it, and then ask Claude for something. When you do, this goes to Anthropic over an encrypted connection:</p>
 <ul>
-<li><b>Create or improve a prompt:</b> what you typed, the prompt being improved, your answers to Claude's questions, and your folder names.</li>
-<li><b>Chat with a prompt:</b> that prompt, its title and the conversation.</li>
-<li><b>Chat with your library:</b> the conversation, your folder names, and the title, length, variable names and first 400 characters of each prompt. A short prompt is sent whole.</li>
-<li><b>Fill in a voice from writing samples:</b> the samples you pasted.</li>
+<li><b>Create or improve a prompt:</b> what you typed, the prompt being improved, your answers to Claude's questions, your folder names, and the whole profile you picked, including names and examples on it.</li>
+<li><b>Change a prompt by chatting:</b> that prompt, its title, the conversation, your folder names, and the whole profile you picked.</li>
+<li><b>Make, change or try a profile:</b> everything on its page, what you typed, pasted or answered, what you asked for when trying it, and what Claude made.</li>
+<li><b>Organize with Claude:</b> the conversation, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt. A short prompt is sent whole.</li>
 <li><b>Test my key</b> in Settings: one tiny message with none of your content in it. This works before you agree, because nothing of yours is in it except the key.</li>
 </ul>
-<p>Your API key goes with each request, so that Anthropic knows whose account it is. If the text includes personal details, such as a customer's name or an email you pasted, those are sent too. Anthropic handles what it receives under its own terms and its <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>.</p>
+<p>Your profile isn't sent when you untick it on a prompt or pick no profile, and Organize with Claude never sends it. If you give a web address while making or changing a profile, Claude may open pages on that site to read them. Anthropic does that, not the extension. Claude doesn't search the web for the extension.</p>
+<p>Your API key goes with each request, so that Anthropic knows whose account it is. If the text includes personal details, such as a customer's name or an email you pasted or an example on your profile, those are sent too. Anthropic handles what it receives under its own terms and its <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>.</p>
 
 <h2>What happens on claude.ai</h2>
-<p>The extension runs only on claude.ai. When you pick a prompt, it puts the text in the message box and checks that it arrived. If it can't, it copies the text so you can paste it. It reads your clipboard only when you click Add copied prompt or paste into the library. It doesn't save or send your Claude conversations, and it never sends the message for you. Once you send a message yourself, it is covered by your own agreement with Anthropic.</p>
+<p>The extension runs only on claude.ai. When you pick a prompt, it puts the text in the message box and checks that it arrived. Your profile is part of that text unless you left it out. If the text can't be put in, it is copied so you can paste it. It is also copied when you press the copy button. Apart from that check, the message box is read only when you press the button that turns what's in it into a prompt. The extension doesn't read your clipboard. It only gets what you paste into it yourself. It doesn't save or send your Claude conversations, and it never sends the message for you. Once you send a message yourself, it is covered by your own agreement with Anthropic.</p>
 
 <h2>What we don't do</h2>
 <p>Digital Beacon has no server for this extension and doesn't receive, sell or share your data. It isn't used for advertising, for credit decisions, or for anything except the extension's own features. Nobody at Digital Beacon can read it.</p>
@@ -59,7 +62,7 @@ p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)
 <ul>
 <li>Don't add an API key, and nothing is ever sent to Anthropic by the extension. Everything that isn't AI still works.</li>
 <li>Click <b>Remove my key</b> in Settings to erase the key and take back your OK.</li>
-<li>Delete any prompt or voice at any time. Deleting a prompt deletes its earlier versions too.</li>
+<li>Delete any prompt or profile, or discard an unfinished one, at any time. Deleting a prompt deletes its earlier versions too.</li>
 <li>Removing the extension erases everything it kept in your browser. Backup files you saved stay on your computer until you delete them.</li>
 </ul>
 

@@ -1,6 +1,6 @@
 # Prompts Handled
 
-A Chrome extension for claude.ai by Digital Beacon. People save their own prompts, each one carries their business (voice, facts, why customers pick them), and Alt+Q puts the finished prompt in Claude's message box. Plain JavaScript, no build step: `extension/` is exactly what ships.
+A Chrome extension for claude.ai by Digital Beacon. People save their own prompts, each one carries their profile (a page on how they do something: their facts, reasons, exceptions and examples), and Alt+Q puts the finished prompt in Claude's message box. Plain JavaScript, no build step: `extension/` is exactly what ships.
 
 ## Commands
 
@@ -27,12 +27,12 @@ npm run pack           makes both zips in dist/
 ## Never
 
 1. **Never send a message for the person.** The extension fills the message box. Pressing send is theirs. A held or doubled Enter must not reach Claude's page.
-2. **Never lose what someone typed or saved.** Libraries, businesses, versions and backups from every 1.x version must keep working. Storage changes need a one-time conversion and a test.
-3. **Never send more to Anthropic than the consent screen lists.** When Claude works on a prompt, who signs and the writing samples stay out, and a business that is unticked isn't sent at all. Organize never sends the business. If the list has to grow: change the consent text, raise `TERMS` in `keystore.js`, and update the privacy policy.
+2. **Never lose what someone typed or saved.** Libraries, profiles (businesses until 2.1.0), versions and backups from every 1.x version must keep working. Storage changes need a one-time conversion and a test.
+3. **Never send more to Anthropic than the consent screen lists.** When Claude works on a prompt it gets the whole profile, and a profile that is unticked isn't sent at all. Organize never sends the profile. Claude opens only web addresses the person gave, and never searches. If the list has to grow: change the consent text, raise `TERMS` in `keystore.js`, and update the privacy policy.
 4. **Never let the API key reach claude.ai's page or `chrome.storage`.** It lives in `keystore.js`, and only the settings page may save it.
 5. **Never add a permission, a remote script, analytics or another server.** The store listing and privacy policy promise this.
 6. **Never move, rename or delete `index.html` or `.nojekyll`.** They are the live privacy page (see `docs/release.md`).
-7. **Never put keys, customer names or real prompts in this repository.** It is public. Use made-up businesses such as Rivera Plumbing.
+7. **Never put keys, customer names or real prompts in this repository.** It is public. Use made-up profiles such as Rivera Plumbing.
 
 ## How to work here
 
@@ -44,9 +44,9 @@ npm run pack           makes both zips in dist/
 
 ## Words people see
 
-- Write for a business owner who isn't technical. Short, plain and specific.
-- Say: blank, business, prompt, put in chat, fill in. Don't say: variable, voice, token, insert, modal. (In the code, a business is still called a `voice`.)
-- Never show `{{ }}` outside the text editor.
+- Write for someone busy who isn't technical. Short, plain and specific.
+- Say: blank, profile, prompt, put in chat, fill in. Don't say: variable, voice, token, insert, modal. (In the code, a profile is still called a `voice`.)
+- Never show `{{ }}` outside the text editor, or Markdown signs on a profile's page.
 - An error says what happened and what to do next. Nothing typed is lost.
 - No em dashes. Use commas, colons, periods or parentheses.
 

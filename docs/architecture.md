@@ -7,11 +7,12 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | File | Runs in | Does |
 |---|---|---|
 | `library.js` | claude.ai, apart from the page's own scripts | The whole library: every screen, saving, the keyboard |
-| `data.js` | same | Businesses, versions, backups, search, and building the finished text (`PLData`). No screens or storage, so Node can test it |
+| `data.js` | same | Profiles, versions, backups, search, and building the finished text (`PLData`). No screens or storage, so Node can test it |
+| `page.js` | same | A profile's page: from Markdown to what people see, and back from whatever the browser makes of their typing (`PLPage`) |
 | `variables.js` | same | Reads blanks: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Puts text in Claude's message box. It has to be in the page to reach Claude's editor |
 | `background.js` | background | Toolbar button, settings requests, and every request to Claude |
-| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for the business form |
+| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and opening a web page the person gave, which Anthropic does |
 | `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers |
 | `keystore.js` | background | The API key, encrypted in its own database, the chosen model, and the person's OK (`TERMS`) |
 | `settings.*` | the extension's own page | Adding, testing and removing the key |
@@ -24,7 +25,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 
 ## The screens in library.js
 
-`view` is one of `closed`, `home`, `desk`, `business`, `past`, `organize`. `render()` draws the current one from scratch. `keepPlace(render)` does the same without losing the cursor or scroll position.
+`view` is one of `closed`, `home`, `desk`, `profiles`, `profile`, `past`, `organize`. `render()` draws the current one from scratch. `keepPlace(render)` does the same without losing the cursor or scroll position.
 
 A **desk** is one open prompt: its text, what was typed in its blanks (`values`), the chat about it (`talk`), and its Undo and Redo steps. `desks` holds every prompt opened in this tab, which is why going back and forth loses nothing. The functions to know:
 
@@ -36,7 +37,16 @@ A **desk** is one open prompt: its text, what was typed in its blanks (`values`)
 | `meetSaved(d)`, `meetNewer(d)` | The saved prompt changed or was deleted elsewhere. What now? |
 | `putIn()` | The checks before a prompt goes into the chat |
 
-`voiceEdit` is the open business form: its boxes (`data`), the chat beside it (`talk`, `input`) and its Undo steps. `sayBusiness()` asks Claude, and `fillBoxes()` decides what may go into the form.
+`voiceEdit` is the open profile, and `edits` holds every one that isn't finished, the way `desks` does for prompts. Its `step` is the screen: `start`, `quick`, `interview`, `page` or `try`. Every request about a profile goes through `askAbout()`, and carries on when the person leaves the screen.
+
+| Step | What Claude is asked (mode in `prompter.js`) |
+|---|---|
+| `quick` | `quick`: up to three questions, then the page |
+| `interview` | `interview`: one question at a time. With `finish`, the page |
+| `page` | `page`: change the page from a chat message |
+| `try` | `try`: the exact text a chat would get. Then `check`, a separate request that looks for what could have come from anyone. Then `fix` |
+
+The page is a `contenteditable` element (`editorOf()`), made once and moved from drawing to drawing so the cursor stays. `PLPage.read()` turns it into Markdown after every key. Pasting goes through the paste listener at the bottom, because keys and pasting never reach elements while the library is open.
 
 Everything is drawn inside a shadow root, so claude.ai's styles and ours never touch. Styles are at the top of `library.js`.
 
@@ -46,9 +56,12 @@ In `chrome.storage.local`, on this computer only:
 
 | Name | Holds |
 |---|---|
-| `library` | `{ version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business }] }] }`. `business: false` leaves the business out |
-| `voices` | The businesses. Fields are in `VOICE_FIELDS` in `data.js` |
-| `voiceId` | The business picked last. Each tab then keeps its own |
+| `library` | `{ version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business }] }] }`. `business: false` leaves the profile out |
+| `voices` | The profiles: `{ id, name, page, folder, key }`. `page` is Markdown |
+| `voiceFolders` | Folders of profiles: `{ id, name }` |
+| `voiceId` | The profile picked last. Each tab then keeps its own |
+| `voiceUsed` | When each profile was last used |
+| `half:<id>` | An unfinished profile, with its interview. Never used in a prompt, never in a backup |
 | `versions:<id>` | Up to 50 earlier versions of a prompt, newest first |
 | `draft:<id>` | An unfinished prompt or its answers. Shared between tabs, never in a backup |
 | `used` | When each prompt was last used |
@@ -57,8 +70,8 @@ In `chrome.storage.local`, on this computer only:
 
 The key, the model and the OK are **not** here, because a script on claude.ai could read this storage.
 
-`library.version` is 2. `PLData.modernize()` converts version 1 once, and the result is saved at once. Backup files have their own number, now 3, and older ones still open.
+`library.version` is 2. `PLData.modernize()` converts version 1 once, and the result is saved at once. Businesses from before 2.1.0 had a box for each thing (`VOICE_FIELDS`). `PLData.modernVoices()` turns them into pages, also once. Backup files have their own number, now 4, and older ones still open.
 
 ## The finished text
 
-`PLData.assemble()` returns the prompt in pieces and `finished()` joins them, so the preview shows exactly what goes in. The business goes first in a `<business>` block, then one line of instruction, then the prompt. A prompt with `{{Voice}}` in it gets the business at that spot instead.
+`PLData.assemble()` returns the prompt in pieces and `finished()` joins them, so the preview shows exactly what goes in. The profile goes first in a `<profile>` block, then a few lines of instruction (`LEAD`), then the prompt. A prompt with `{{Voice}}` in it gets the profile at that spot instead. `{{Business name}}`, `{{Website}}` and `{{Your name}}` fill in from lines on the page that start with "Business name:", "Website:" and "Who signs:" (`lineOf()`).
