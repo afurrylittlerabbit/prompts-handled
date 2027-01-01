@@ -20,17 +20,20 @@ function say(message = '', kind = '', ref = null, code = null) {
   const el = $('result');
   el.className = kind;
   el.replaceChildren(message);
-  if (Object.hasOwn(HELP, code ?? '')) { const a = document.createElement('a'); a.href = `#${HELP[code][0]}`; a.textContent = HELP[code][1]; el.append(' ', a); }
+  if (Object.hasOwn(HELP, code ?? '')) { const a = document.createElement('a'); a.href = `#${HELP[code][0]}`; a.textContent = HELP[code][1]; a.addEventListener('click', () => { $(HELP[code][0]).open = true; }); el.append(' ', a); }
   if (ref) { const s = document.createElement('small'); s.textContent = `If you contact Claude support, give them this reference: ${ref}`; el.append(s); }
 }
+let shownKey = null;
 function show(got, adding = false) {
   if (got.ok) now = got;
   const has = !!now.ending;
   $('saved').hidden = !has || adding;
   $('add').hidden = has && !adding;
   $('cancel').hidden = !has;
-  // Without a key, the help for getting one comes first.
-  $(has ? 'get' : 'safe').before($('model'));
+  // Without a key, the help for getting one is open and comes first.
+  if (shownKey !== has) { $('get').open = !has; shownKey = has; }
+  $('model').hidden = !has;
+  $('next').hidden = !has || adding;
   $('ending').textContent = now.ending ?? '';
   for (const r of document.querySelectorAll('[name=model]')) r.checked = r.value === now.model;
 }
@@ -54,7 +57,7 @@ $('add').addEventListener('submit', async (e) => {
     if (!got.ok) return say(got.message, 'wrong');
     $('key').value = '';
     show(got);
-    say('Now test it to make sure it works.', 'good');
+    say('Key saved. Test it to make sure it works.', 'good');
     saved = true;
   });
   (saved ? $('test') : $('key')).focus();

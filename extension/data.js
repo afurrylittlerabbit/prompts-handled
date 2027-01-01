@@ -1,8 +1,8 @@
 // Voices, earlier versions and backup files. No screens and no storage here, so it is easy to test.
 //
 // What is stored in this browser (chrome.storage.local):
-//   library         { version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key }] }] }   unchanged since 1.2.0
-//   voices          [{ id, name, site, does, sells, tone, use, avoid, samples, key }]
+//   library         { version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business }] }] }   business: false when the business is left out of this prompt (new in 2.0.0)
+//   voices          [{ id, name, site, signer, does, sells, why, facts, tone, use, avoid, samples, key }]   called a business on screen
 //   voiceId         the voice picked last
 //   versions:<id>   [{ at, title, body }] earlier versions of one prompt, newest first
 //   savedBy         which tab saved last, so a tab can ignore its own saves coming back
@@ -11,8 +11,8 @@ const PLData = (() => {
   const vars = typeof PLVars === 'undefined' ? require('./variables.js') : PLVars;
   const KEEP = 50;                // earlier versions kept per prompt
   const VOICE_FIELDS = [
-    ['name', 'Customer name'], ['site', 'Website'], ['does', 'What they do'], ['sells', 'Who they sell to'],
-    ['tone', 'Tone'], ['use', 'Words to use'], ['avoid', 'Words to avoid'], ['samples', 'Writing samples'],
+    ['name', 'Business name'], ['site', 'Website'], ['signer', 'Who signs'], ['does', 'What the business does'], ['sells', 'Who it sells to'],
+    ['why', 'Why people pick it'], ['facts', 'Facts to get right'], ['tone', 'How it sounds'], ['use', 'Words to use'], ['avoid', 'Words to avoid'], ['samples', 'Writing samples'],
   ];
 
   // The "Kind of prompt" menu. What each one means to the AI is in prompter.js.
@@ -92,7 +92,7 @@ const PLData = (() => {
     const folders = lib.folders.map((f, i) => { refs[`F${i + 1}`] = f.id; return { ref: `F${i + 1}`, name: f.name }; });
     const prompts = lib.folders.flatMap((f, i) => f.prompts.map((p) => {
       refs[`P${++n}`] = p.id;
-      return { ref: `P${n}`, folder: `F${i + 1}`, title: p.title, starts: p.body.slice(0, room), characters: p.body.length, variables: vars.list(p.body).map((v) => v.name).slice(0, 20) };
+      return { ref: `P${n}`, folder: `F${i + 1}`, title: p.title, starts: withoutBusiness(p.body).slice(0, room), characters: p.body.length, variables: vars.list(p.body).map((v) => v.name).slice(0, 20) };
     }));
     return { refs, folders, prompts };
   }
@@ -212,16 +212,67 @@ const PLData = (() => {
     const lines = VOICE_FIELDS.filter(([k]) => k !== 'samples' && voice[k]?.trim())
       .map(([k, label]) => { const v = voice[k].trim(); return `${label}:${v.includes('\n') ? '\n' : ' '}${v}`; });
     if (voice.samples?.trim()) lines.push(`<writing_samples>\n${voice.samples.trim()}\n</writing_samples>`);
-    return `<customer_voice>\n${lines.join('\n')}\n</customer_voice>`;
+    return `<business>\n${lines.join('\n')}\n</business>`;
   }
 
-  // Variables that fill in from the selected voice. {{Client name}} is here because the 1.2.0 example prompt used it.
+  // Variables that fill in from the selected business.
   // {{Voice: a | b}} is an ordinary pick list.
-  const FROM_VOICE = { voice: voiceText, 'customer name': (v) => v.name, 'client name': (v) => v.name, website: (v) => v.site };
+  const FROM_VOICE = { voice: voiceText, 'business name': (v) => v.name, website: (v) => v.site, 'your name': (v) => v.signer, 'my name': (v) => v.signer };
   const fromVoice = (v) => !v.options && Object.hasOwn(FROM_VOICE, v.key);
   const valueFrom = (v, voice) => (voice && fromVoice(v) ? FROM_VOICE[v.key](voice) || null : null);
-  const needsVoice = (body) => vars.list(body).some((v) => v.key === 'voice' && !v.options && !v.start);
+  const needsVoice = (body) => vars.list(body).some((v) => v.key === 'voice' && !v.options);
   const usesVoice = (body) => vars.list(body).some(fromVoice);
+  // The business goes in front of every prompt, unless the prompt already says where it goes, or it was switched off for this prompt.
+  const LEAD = 'Do this for the business described above. Use its facts, and when you write for it, sound like it.';
+  // A finished prompt taken back out of the message box: without the business that was put in front of it.
+  const withoutBusiness = (t) => t.replace(/<business>\s*Business name:[\s\S]*?<\/business>\s*/g, '').replace(LEAD, '').trim();
+  const addsBusiness = (prompt) => prompt.business !== false && !needsVoice(prompt.body);
+  // The finished prompt in pieces, so the screen can show exactly what is inserted. An empty blank stays visible as [Name].
+  function assemble(prompt, values, voice) {
+    const out = vars.pieces(prompt.body).map((p) => (p.text != null ? { text: p.text } : p.key === 'voice' && !voice && !values[p.key] ? { key: p.key, name: 'your business', text: '', blank: true, drop: true } : p.key === 'voice' && voice && values[p.key] === voiceText(voice) ? { business: values[p.key] } : { key: p.key, name: p.name, text: values[p.key] || '', blank: !values[p.key] }));
+    return voice && addsBusiness(prompt) ? [{ business: voiceText(voice) }, { text: `\n\n${LEAD}\n\n`, lead: true }, ...out] : out;
+  }
+  const finished = (pieces) => pieces.map((p) => p.business ?? (p.drop ? '' : p.blank ? `[${p.name}]` : p.text)).join('');
+
+  // ---------- finding a prompt ----------
+  // Every word typed must appear somewhere. Titles count most, then folders, then what the prompt asks for and says.
+  const plain = (s) => s.normalize('NFKD').replace(/[\u0300-\u036f'\u2019]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  // Each prompt is made plain once, not at every key.
+  const plains = new WeakMap();
+  const plainOf = (p) => { let x = plains.get(p); if (x?.t !== p.title || x?.b !== p.body) { const title = plain(p.title); plains.set(p, x = { t: p.title, b: p.body, title, parts: title.split(' '), body: plain(p.body) }); } return x; };
+  // The word without its ending. Never cut so short that it starts other words.
+  const stem = (w) => { if (w.length < 5) return w; const short = w.replace(/ies$/, 'y').replace(/(ing|es|ed|s)$/, ''); return short.length > 3 ? short : w.replace(/s$/, ''); };
+  function search(lib, query, used = {}) {
+    const typed = plain(query).split(' ').filter(Boolean), said = typed.filter((w) => !/^(a|an|the|to|for|of|and|my|me|i|in|on|who|that|with)$/.test(w)), words = (said.length ? said : typed).map((w) => [w, stem(w)]), all = lib.folders.flatMap((folder) => { const place = plain(folder.name); return folder.prompts.map((prompt) => ({ prompt, folder, place })); });
+    const last = (x) => used[x.prompt.id] ?? 0, out = ({ prompt, folder }) => ({ prompt, folder });
+    if (!words.length) return query.trim() ? [] : all.map((x, i) => [x, i]).sort((a, b) => last(b[0]) - last(a[0]) || a[1] - b[1]).map(([x]) => out(x));
+    // One wrong, missing or extra letter still finds it.
+    const near = (a, b) => { if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, off = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++off > 1) return false; if (a.length === b.length && a[i] === b[j + 1] && a[i + 1] === b[j]) { i += 2; j += 2; } else if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; } } return off + (a.length - i) + (b.length - j) <= 1; };
+    const points = ({ prompt, place }, loose) => {
+      const { title, parts, body } = plainOf(prompt);
+      let n = title.startsWith(typed.join(' ')) ? 20 : 0;
+      for (const [w, r] of words) { const s = parts.includes(w) ? 12 : parts.some((t) => t.startsWith(w)) ? 10 : parts.some((t) => t.startsWith(r)) ? 8 : title.includes(w) ? 6 : place.includes(r) ? 4 : body.includes(r) ? 1 : loose && parts.some((t) => near(w, t)) ? 3 : 0; if (!s) return 0; n += s; }
+      return n;
+    };
+    const rank = (loose) => all.map((x, i) => [x, points(x, loose), i]).filter(([, n]) => n).sort((a, b) => b[1] - a[1] || last(b[0]) - last(a[0]) || a[2] - b[2]).map(([x]) => out(x));
+    const exact = rank(false);
+    return exact.length ? exact : rank(true);      // a guess never stands above, or next to, a real match
+  }
+
+  // Until 2.0.0, {{Customer name}} and {{Client name}} meant the business itself. They are ordinary blanks now, so older prompts get the new name for it.
+  const OLD_EXAMPLE = /^Write a follow-up email to \{\{(Customer|Client) name\}\} about \{\{Topic\}\}\.\n\nTone: \{\{Tone: friendly \| formal \| direct\}\}\nLength: \{\{Length = under 150 words\}\}\n\nEnd with one clear next step for \{\{\1 name\}\}\.$/;
+  const EXAMPLE = { title: 'Follow up after a quote', body: "Write a short email to {{Customer's first name}}, who hasn't replied to our quote for {{Job}}.\n\nAsk what's holding up the decision before you mention price. Remind them of one reason people pick us that fits this job.\n\nHow firm to be: {{How firm: gentle | direct | last try}}\n\nKeep it under 120 words, and end with one question they can answer in a line. Sign it from {{Your name}}." };
+  const MORE = [
+    { title: 'Answer a review', body: 'Write a public reply to this review.\n\n<review>\n{{The review}}\n</review>\n\nWhat really happened: {{What happened = nothing to add}}\n\nThank them by name if they gave one. If they were unhappy, say what we will do about it without making excuses or arguing. Keep it to three or four sentences. Use only facts given here.' },
+    { title: 'Post about a job we finished', body: 'Write a short post about a job we just finished: {{The job}}\n\nWhere it will be posted: {{Where: Facebook | Instagram | LinkedIn | Google Business Profile}}\n\nSay what the problem was, what we did, and what is better for the customer now. Show one reason people pick us through what happened on the job instead of claiming it. If a detail would help and is missing, leave it out and tell me afterwards.' },
+  ];
+  // `had`: whether any business was saved. Without one, {{Customer name}} was always typed in, so it stays an ordinary blank.
+  // {{Business name}} was always typed in too, and now fills itself in, so it gets another name. A backslash in front means ordinary text.
+  const modernBody = (body, had) => body.replace(/(\\?)\{\{(\s*)(customer|client|business)\s+name(\s*(?:=[^{}]*)?)\}\}/gi, (all, slash, pad, who, rest) => (slash ? all : /^business$/i.test(who) ? `{{Name of business${rest}}}` : had ? `{{Business name${rest}}}` : all));
+  function modernize(lib, had) {
+    if ((lib.version ?? 1) >= 2) return lib;
+    return { ...lib, version: 2, folders: lib.folders.map((f) => ({ ...f, prompts: f.prompts.map((p) => (p.title === 'Example: follow-up email' && OLD_EXAMPLE.test(p.body) ? { ...p, ...EXAMPLE } : { ...p, body: modernBody(p.body, had) })) })) };
+  }
 
   // Drops anything that isn't a real folder or prompt, so one bad entry can't stop the library from opening.
   const cleanLibrary = (lib) => ({ ...lib, folders: lib.folders.filter((f) => Array.isArray(f?.prompts)).map((f) => (f.prompts.every((p) => typeof p?.body === 'string') ? f : { ...f, prompts: f.prompts.filter((p) => typeof p?.body === 'string') })) });
@@ -243,7 +294,7 @@ const PLData = (() => {
   }
 
   function makeBackup(lib, voices, versions) {
-    return { app: 'Prompts Handled', version: 2, openKey: lib.openKey, folders: lib.folders, voices, versions };
+    return { app: 'Prompts Handled', version: 3, openKey: lib.openKey, folders: lib.folders, voices, versions };
   }
 
   // Reads a backup from any version. Throws when the file isn't one. `voices` is null when the file is from before voices.
@@ -254,25 +305,25 @@ const PLData = (() => {
     const newKey = (v) => { const k = key(v); if (!k || keys.has(k)) return null; keys.add(k); return k; };
     const openKey = newKey(data.openKey);
     if (!openKey && hereKey) keys.add(hereKey);        // the opening shortcut stays as it is, so nothing else may use it
-    const versions = {};
+    const versions = {}, old = !(data.version >= 3), had = !!data.voices?.length;
     const folders = data.folders.map((f) => ({
       id: newId(f.id), name: text(f.name) || 'Folder',
       prompts: (f.prompts ?? []).map((p) => {
         if (typeof p.body !== 'string') throw new Error('prompt without text');
         const id = newId(p.id);
         const past = id === p.id ? cleanVersions(data.versions?.[id]) : [];
-        if (past.length) versions[id] = past;
-        return { id, title: text(p.title) || 'Prompt', body: p.body, key: newKey(p.key) };
+        if (past.length) versions[id] = old ? past.map((v) => ({ ...v, body: modernBody(v.body, had) })) : past;
+        return { id, title: text(p.title) || 'Prompt', body: p.body, key: newKey(p.key), ...(p.business === false && { business: false }) };
       }),
     }));
     const voices = Array.isArray(data.voices) ? data.voices.map((v) => {
       const out = { id: newId(v.id) };
       for (const [k] of VOICE_FIELDS) out[k] = text(v[k]);
-      out.name = out.name.trim() || 'Customer';
+      out.name = out.name.trim() || 'Business';
       out.key = newKey(v.key);
       return out;
     }) : null;
-    return { openKey, folders, voices, versions };
+    return { openKey, folders: modernize({ version: old ? 1 : 2, folders }, had).folders, voices, versions };
   }
 
   // Earlier versions after a restore: the file's and this browser's together, plus any prompt text the file is about to replace.
@@ -289,6 +340,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, fromVoice, valueFrom, needsVoice, usesVoice, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

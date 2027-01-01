@@ -5,11 +5,11 @@ const Prompter = (() => {
   const KINDS = {
     standard: `One everyday task with one clear result. Keep it short: what to do, the facts needed to do it well, and what the answer should look like. A few plain sentences are often enough.`,
     research: `Finding things out. State the exact question, why it matters, and what a complete answer must cover. Say which kinds of sources count and how recent they must be. Ask for important claims to be checked against more than one independent source, with a link beside each. Ask for facts, conclusions and guesses to be kept apart, and for anything that could not be found or that sources disagree on to be said openly. Tell Claude it can stop once each part has a good source. Say how to lay out the findings, with the answer first.`,
-    writing: `Something people will read. Name the reader, what they already know, and what they should think or do afterwards. Give the form, the length and the tone. Use {{Voice}} when the piece is written for a customer. Leave a place for the real facts to use, and ask for a clear gap marker instead of an invented detail when one is missing. Describe the style wanted, not a list of things to avoid. Leave a place for a sample when matching one would help.`,
+    writing: `Something people will read. Name the reader, what they already know, and what they should think or do afterwards. Give the form, the length and the tone. Leave a place for the real facts to use, and ask for a clear gap marker instead of an invented detail when one is missing. Describe the style wanted, not a list of things to avoid. Leave a place for a sample when matching one would help.`,
     planning: `Turning a goal into steps. Give the goal, how success will be judged, the deadline, the budget or limits, who will do the work, and what is already decided. Ask Claude to first ask about anything missing that would change the plan. Ask for steps in order, each with an owner, a time and a finished result, then the main risks, the decisions still open, and the very first thing to do.`,
     agent: `Work Claude carries out itself over many steps, using tools, files or websites. State the goal and how Claude can tell it is finished. Say what it may use and change, and what it must leave alone. Tell it to choose sensibly and carry on when a small detail is unclear, and to stop and ask before anything that costs money, contacts someone, deletes something or is hard to undo. Ask it to check its own work, and to finish with a report of what was done, what failed and what it assumed.`,
     code: `Writing or changing software. Say what the program is, the language and versions, and the files involved, with a place to paste code or an error. Describe what happens now and what should happen instead. Ask for the smallest change that does the job in the style already there, and a solution that works in general, not only for the example given. Say how to prove it works, such as a test or steps to run, and ask for that proof. Say how to hand it over: whole files, or only what changed.`,
-    automation: `Runs by itself, again and again, with nobody there to answer questions. Everything needed must be in the prompt. Its variables are filled in once, when it is set up. When it covers several customers, use one variable for the whole list, not {{Website}} or {{Voice}}. In the note, say that the schedule has to be set up separately. Say what comes in on each run and exactly what must come out, in the same shape every time, with one example of it. Say what to do when the input is missing, odd or empty, and when there is nothing to do. Set limits on what it may touch and when it must stop. Say who gets told when something goes wrong.`,
+    automation: `Runs by itself, again and again, with nobody there to answer questions. Everything needed must be in the prompt. Its variables are filled in once, when it is set up. When it covers several businesses, use one variable for the whole list, not {{Website}}, and set "business" to false. In the note, say that the schedule has to be set up separately. Say what comes in on each run and exactly what must come out, in the same shape every time, with one example of it. Say what to do when the input is missing, odd or empty, and when there is nothing to do. Set limits on what it may touch and when it must stop. Say who gets told when something goes wrong.`,
   };
   // `person` messages are requests, `app` notes only report what was clicked.
   const LIMITS = { text: 60000, wish: 4000, answer: 4000, folders: 100, say: 4000, talk: 12, catalog: 200000, actions: 100 };
@@ -33,9 +33,11 @@ What makes these prompts work with today's Claude models:
 
 Variables are the parts that change each time the prompt is used:
 - {{City}} asks for a value. {{Length = 300 words}} starts with a value already filled in. {{Tone: friendly | formal | blunt}} offers a list to pick from. The same name used twice is asked for once.
-- Names are one to three plain words, made of letters, numbers and spaces. Values contain no braces.
+- Names are one to three plain words, made of letters, numbers, spaces and apostrophes. Values contain no braces.
 - Use as few as possible, usually none to five, and only for things that really change between uses. Write everything else out.
-- Three names fill themselves in from the customer the person has selected: {{Voice}} (a full description of the customer: name, website, what they do, who they sell to, tone, words to use and avoid, and writing samples), {{Customer name}} and {{Website}}. Use them when the prompt is for work done for a customer. {{Voice}} is long, so put it on a line of its own. It already contains the name and website, so add those only where the text needs them.
+- The tool knows the person's business: its name, website, who signs, what it does, who it sells to, why people pick it, facts to get right, how it sounds, words to use and avoid, and writing samples. All of that is placed above the prompt by itself whenever "business" is true, so never ask for any of it and never add {{Voice}} to a prompt that doesn't have it. Write as if Claude can already see it: "the business described above".
+- Where the text needs just one of those details, {{Business name}}, {{Website}} and {{Your name}} (the person who signs) fill themselves in. The person being written to is an ordinary variable, such as {{Customer's first name}}.
+- Never leave a placeholder in square brackets, such as [Your name]. Use one of the codes above, or a variable.
 - Any other code in double braces, such as {{#posts}} or {{include:slug}}, belongs to another tool. Copy it exactly. The same goes for a code with a backslash in front, such as \\{{title}}, which stays as plain text.
 
 Write in the language the person used.`;
@@ -79,8 +81,11 @@ When the samples come from more than one business, leave every field but "note" 
 Use only what the samples show. Leave a field empty when they don't show it. An empty field is better than a guess, because these words will be used to write for a real customer.
 - name: the business's name, only if it is stated.
 - site: its website address, only if it is stated.
+- signer: the person who signs, with their role if it is stated.
 - does: what it does, in one or two plain sentences.
 - sells: who it sells to, as specifically as the samples allow.
+- why: why people pick it over others, only from reasons the samples give.
+- facts: plain facts a writer must get right, such as area, hours, prices, guarantees and licences, one per line. Only what is stated.
 - tone: how it sounds, in one to three sentences that would help a writer: how formal, how long the sentences are, how it speaks to the reader, and any humour or habits. Name what is really there, not general praise.
 - use: words and phrases it really uses and that are typical of it, separated by commas.
 - avoid: words or styles it says it avoids, or clearly stays away from while its subject would normally call for them. Usually empty.
@@ -99,6 +104,7 @@ Write in the language of the samples.`;
     title: { type: 'string', description: 'A plain title of two to six words, saying what the prompt is for.' },
     folder: { type: 'string', description: "One of the person's folders when one fits, otherwise a short new folder name." },
     prompt: { type: 'string', description: 'The complete finished prompt, ready to use, with nothing before or after it.' },
+    business: { type: 'boolean', description: "True when knowing the person's business would make the answer better. False for code, personal and general tasks." },
     note: { type: 'string', description: 'One or two short sentences to the person, in plain words.' },
   };
 
@@ -106,7 +112,7 @@ Write in the language of the samples.`;
   const text = (description) => ({ type: 'string', description });
   const CHAT_ANSWER = obj({ reply: text('What you changed, or your answer, in plain words.'), changed: { type: 'boolean', description: 'True when "prompt" holds a changed prompt.' }, title: text('A new title, only if one was asked for. Otherwise empty.'), prompt: text('The whole prompt with the change made, or empty.') });
   const LIBRARY_ANSWER = obj({ reply: text('Your answer, in plain words.'), found: { type: 'array', items: { type: 'string' }, description: 'Refs of prompts to show, best first, or an empty list.' }, actions: { type: 'array', items: obj({ do: { type: 'string', enum: ACTIONS }, prompt: text('A prompt ref, or empty.'), folder: text('A folder ref or the name of a new folder, or empty.'), name: text('The new name or title, or empty.'), text: text('The text of a new prompt, or empty.') }), description: 'The steps you suggest, or an empty list.' } });
-  const VOICE_ANSWER = obj({ name: text('Business name, or empty.'), site: text('Website, or empty.'), does: text('What it does.'), sells: text('Who it sells to.'), tone: text('How it sounds.'), use: text('Words it uses, separated by commas.'), avoid: text('Words it avoids, or empty.'), best: { type: 'array', items: { type: 'string' }, description: 'Up to three pieces copied exactly.' }, note: text('What you were unsure of.') });
+  const VOICE_ANSWER = obj({ name: text('Business name, or empty.'), site: text('Website, or empty.'), signer: text('Who signs, or empty.'), does: text('What it does.'), sells: text('Who it sells to.'), why: text('Why people pick it, or empty.'), facts: text('Facts to get right, one per line, or empty.'), tone: text('How it sounds.'), use: text('Words it uses, separated by commas.'), avoid: text('Words it avoids, or empty.'), best: { type: 'array', items: { type: 'string' }, description: 'Up to three pieces copied exactly.' }, note: text('What you were unsure of.') });
 
   // Turns what the person typed into one request that any AI connection can send.
   function build(job) {
@@ -119,7 +125,7 @@ Write in the language of the samples.`;
       ? `Write a new prompt that does what the person describes in "need". Where something is unclear, choose the most sensible option, or make it a variable. In the note, say what you assumed.`
       : `Improve the prompt in "prompt" so it gets a better result from Claude, keeping what the person means and wants. Keep every variable and code exactly as it is, including its list, its starting value and any backslash in front. Remove one only when the wish asks for that, and say so in the note. Keep what already works. If it is good already, change little and say so. "wish" is what the person wants to be better, if they said. In the note, say what you changed and why.${asking ? `
 
-If an answer only the person knows would change the prompt a lot, ask for it first: put one to three short, plain questions in "questions", one thing in each, and leave title, folder, prompt and note empty. Most prompts need no questions. When you ask nothing, leave "questions" empty and write the improved prompt.` : `
+If an answer only the person knows would change the prompt a lot, ask for it first: put one to three short, plain questions in "questions", one thing in each, and leave title, folder, prompt and note empty, and "business" true. Most prompts need no questions. When you ask nothing, leave "questions" empty and write the improved prompt.` : `
 
 Any questions have already been asked. "answers" holds what the person said. Where an answer is missing, choose sensibly and say so in the note.`}`;
     const names = asking ? Object.keys(FIELDS) : Object.keys(FIELDS).filter((k) => k !== 'questions');
@@ -179,9 +185,9 @@ Any questions have already been asked. "answers" holds what the person said. Whe
       const flat = (v) => v.replace(/\s+/g, ' ').trim(), all = flat(job.text);
       const best = (Array.isArray(a.best) ? a.best : []).map((b) => words(b, 2000)).filter((b) => b.length >= 120 && all.includes(flat(b))).slice(0, 3);
       const out = { best, note: line(a.note, 600) };
-      for (const k of ['name', 'site']) out[k] = line(a[k], 200);
-      for (const k of ['does', 'sells', 'tone', 'use', 'avoid']) out[k] = words(a[k], 2000);
-      return out.note || ['does', 'sells', 'tone', 'use', 'avoid'].some((k) => out[k]) ? out : null;
+      for (const k of ['name', 'site', 'signer']) out[k] = line(a[k], 200);
+      for (const k of ['does', 'sells', 'why', 'facts', 'tone', 'use', 'avoid']) out[k] = words(a[k], 2000);
+      return out.note || ['does', 'sells', 'why', 'facts', 'tone', 'use', 'avoid'].some((k) => out[k]) ? out : null;
     }
     if (job.mode === 'improve' && job.mayAsk) {
       const questions = (Array.isArray(a.questions) ? a.questions : []).map((q) => line(q, 400)).filter(Boolean).slice(0, 3);
@@ -189,7 +195,7 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     }
     const prompt = typeof a.prompt === 'string' ? a.prompt.replace(/\r\n?/g, '\n').trim() : '';
     if (!prompt) return null;
-    return { prompt, title: line(a.title, 80), folder: job.folders.find((f) => f.toLowerCase() === line(a.folder, 200).toLowerCase()) ?? line(a.folder, 100), note: line(a.note, 600), kind: Object.hasOwn(KINDS, a.kind) ? a.kind : null };
+    return { prompt, title: line(a.title, 80), folder: job.folders.find((f) => f.toLowerCase() === line(a.folder, 200).toLowerCase()) ?? line(a.folder, 100), business: a.business !== false, note: line(a.note, 600), kind: Object.hasOwn(KINDS, a.kind) ? a.kind : null };
   }
 
   // The part worth showing of an answer that is still arriving: the prompt, or Claude's reply in a chat.

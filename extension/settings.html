@@ -20,7 +20,7 @@
 
   <section aria-labelledby="key-title">
     <h2 id="key-title">Your Claude API key</h2>
-    <p class="soft">An API key is like a password that lets Prompts Handled use Claude for you. Anthropic bills you for what you use. You need one for the buttons that say Claude, and for the chats. Everything else works without it.</p>
+    <p class="soft">You only need this if you want Claude to write, change or organize your prompts. Saving and using your own prompts works without it. An API key is like a password, and Anthropic bills you for what you use.</p>
     <form id="add" hidden>
       <label for="key">API key</label>
       <div class="line">
@@ -39,8 +39,19 @@
       <p class="soft small">The test sends Claude one tiny message. It costs well under one cent.</p>
     </div>
     <p id="result" role="status"></p>
+    <p id="next" hidden>Go back to your Claude tab and carry on where you were.</p>
   </section>
 
+  <details id="get">
+    <summary><h2>How to get a key</h2></summary>
+    <ol>
+      <li>Open the <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener noreferrer">API keys page in the Claude Console</a>. Sign in, or make an account if you don't have one there.</li>
+      <li>Click <b>Create key</b>. If it first asks how you want to connect, click <b>Somewhere else</b>.</li>
+      <li>Name it <b>Prompts Handled</b>. For <b>Linked account</b>, pick your own name.</li>
+      <li>For <b>Scope</b>, pick one workspace. Don't pick Organization, because that kind of key won't work here.</li>
+      <li>Copy the key and paste it at the top of this page. The Console shows the whole key only once.</li>
+    </ol>
+  </details>
   <section id="model" aria-labelledby="model-title">
     <h2 id="model-title">Which Claude to use</h2>
     <div class="models" role="radiogroup" aria-labelledby="model-title">
@@ -49,20 +60,8 @@
     </div>
     <p class="soft small">Your choice is saved right away. <a href="https://platform.claude.com/docs/en/about-claude/models/overview" target="_blank" rel="noopener noreferrer">See current prices</a></p>
   </section>
-
-  <section id="get" aria-labelledby="get-title">
-    <h2 id="get-title">How to get a key</h2>
-    <ol>
-      <li>Open the <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener noreferrer">API keys page in the Claude Console</a>. Sign in, or make an account if you don't have one there.</li>
-      <li>Click <b>Create key</b>. If it first asks how you want to connect, click <b>Somewhere else</b>.</li>
-      <li>Name it <b>Prompts Handled</b>. For <b>Linked account</b>, pick your own name.</li>
-      <li>For <b>Scope</b>, pick one workspace. Don't pick Organization, because that kind of key won't work here.</li>
-      <li>Copy the key and paste it at the top of this page. The Console shows the whole key only once.</li>
-    </ol>
-  </section>
-
-  <section id="credit" aria-labelledby="credit-title">
-    <h2 id="credit-title">Monthly API credits</h2>
+  <details id="credit">
+    <summary><h2>API credits included with some Claude plans</h2></summary>
     <p>The API is billed separately from your Claude plan, but some plans include credits for it each month.</p>
     <table>
       <thead><tr><th scope="col">Your Claude plan</th><th scope="col">Credits each month</th></tr></thead>
@@ -82,31 +81,29 @@
     </ol>
     <p>Credits you don't use expire at the end of each billing month. When they run out, requests stop unless you've added your own credit.</p>
     <p class="soft small">Checked December 31, 2026. <a href="https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans" target="_blank" rel="noopener noreferrer">See Anthropic's current page</a></p>
-  </section>
-
-  <section id="safe" aria-labelledby="safe-title">
-    <h2 id="safe-title">How your key is kept</h2>
+  </details>
+  <details id="safe">
+    <summary><h2>How your key is kept</h2></summary>
     <ul>
       <li>It's stored encrypted in this browser, and is sent only to Anthropic.</li>
       <li>Web pages, including claude.ai, can't read it. It's never shown again in full and never goes into a backup.</li>
       <li>Someone using this Chrome profile could still use it, so treat this computer as you would for any saved password.</li>
     </ul>
-  </section>
-
-  <section id="privacy" aria-labelledby="privacy-title">
-    <h2 id="privacy-title">Your privacy</h2>
+  </details>
+  <details id="privacy">
+    <summary><h2>Your privacy</h2></summary>
     <ul>
-      <li>Your prompts, their earlier versions and your voices are kept in this browser. We never see them.</li>
-      <li>When you ask Claude for something, what you type or paste goes to Anthropic, along with the prompt you're working on and your folder names. The library chat also sends the title, length, variable names and first 400 characters of each prompt.</li>
+      <li>Your prompts, their earlier versions and what you save about your business are kept in this browser. We never see them.</li>
+      <li>When you ask Claude for something, what you type or paste goes to Anthropic, along with the prompt you're working on and your folder names. Organize with Claude also sends the title, length, variable names and first 400 characters of each prompt.</li>
       <li>None of that is sent until you've seen the list and agreed. Removing your key takes back your OK.</li>
+      <li>What's in Claude's message box is read only to check that your prompt arrived, and when you press the button that copies it into a new prompt.</li>
     </ul>
-    <p class="soft small"><a href="https://digitalbeacon.one/prompts-handled/privacy/" target="_blank" rel="noopener noreferrer">Read the full privacy policy</a></p>
-    <p class="soft small">Prompts Handled is made by Digital Beacon. It isn't made or endorsed by Anthropic.</p>
-  </section>
+  </details>
+  <p class="soft small end"><a href="https://digitalbeacon.one/prompts-handled/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a>. Prompts Handled is made by Digital Beacon. It isn't made or endorsed by Anthropic.</p>
 </main>
 <dialog id="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-more">
   <h2 id="ask-title">Remove your key?</h2>
-  <p id="ask-more">Prompts Handled will stop using it. Your prompts and voices stay. To be sure nobody can ever use this key, delete it in the Claude Console too.</p>
+  <p id="ask-more">Prompts Handled will stop using it. Your prompts and businesses stay. To be sure nobody can ever use this key, delete it in the Claude Console too.</p>
   <div class="line end"><button id="keep" type="button" autofocus>Cancel</button><button id="really" type="button" class="danger">Remove my key</button></div>
 </dialog>
 <script src="settings.js"></script>

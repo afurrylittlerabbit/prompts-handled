@@ -2,6 +2,7 @@
 (() => {
   const focused = new WeakSet();
   let lastBox = null;
+  let put = null;                 // { el, texts } prompts that were all there was in this box. While one of them still is, the next prompt replaces it
   const isBox = (el) => el?.matches?.('[contenteditable="true"], textarea');
   addEventListener('focusin', (e) => {
     if (isBox(e.target)) { focused.add(e.target); lastBox = e.target; }
@@ -24,7 +25,7 @@
     };
     const ranked = usable.map((el) => [score(el), el]).sort((a, b) => b[0] - a[0]);
     if (!ranked.length) return null;
-    return ranked[0][0] > 0 || ranked.length === 1 ? ranked[0][1] : null;
+    return ranked[0][0] > 0 || (ranked.length === 1 && ranked[0][1].isContentEditable) ? ranked[0][1] : null;
   }
 
   // 1. The editor's own insert: one paragraph per line, one undo step, any length.
@@ -35,30 +36,39 @@
     const { doc, schema, selection } = view.state;
     const Slice = doc.slice(0, 0).constructor;
     const nodes = text.split('\n').map((line) => para.create(null, line ? schema.text(line) : null));
-    const slice = new Slice(doc.content.constructor.from(nodes), 1, 1);
+    // Something is already typed: it stays, and the prompt starts on its own line below it. Selected words are replaced.
+    const again = mine(el) && (selection.empty || read(el) === squash(doc.textBetween(selection.from, selection.to, ' '))), below = !again && selection.empty && doc.textContent.trim() !== '';
+    if (below) {      // after the last block, never inside a list, quote or code block
+      const last = doc.lastChild, size = doc.content.size, tr = view.state.tr;
+      tr.replaceWith(last.type === para && !last.content.size ? size - last.nodeSize : size, size, [para.create(), ...nodes]);
+      return show(view, tr.setSelection(selection.constructor.near(tr.doc.resolve(tr.doc.content.size), -1)));
+    }
     const atEnd = !focused.has(el);
-    const from = atEnd ? doc.content.size - 1 : selection.from;
-    const to = atEnd ? doc.content.size - 1 : selection.to;
+    const from = again ? 1 : atEnd ? doc.content.size - 1 : selection.from;
+    const to = again ? doc.content.size - 1 : atEnd ? doc.content.size - 1 : selection.to;
+    const slice = new Slice(doc.content.constructor.from(nodes), 1, 1);
     const tr = view.state.tr.replaceRange(from, to, slice);
     const end = tr.mapping.map(to, 1);
     tr.setSelection(selection.constructor.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
-    view.dispatch(tr.scrollIntoView());
-    view.focus();
-    return true;
+    return show(view, tr);
   }
+  // The box only scrolls to the cursor once it has the focus.
+  function show(view, tr) { view.dispatch(tr); view.focus(); view.dispatch(view.state.tr.scrollIntoView()); return true; }
 
   // 2. The browser's own typing commands, if Claude ever changes editor.
   async function viaTyping(el, text) {
-    const first = !focused.has(el);
+    const picked = squash(String(getSelection())), again = mine(el) && (!picked || picked === read(el)) && [...el.children].every((c) => c.tagName === 'P'), typed = !again && read(el) !== '' && getSelection().isCollapsed, first = typed || !focused.has(el);
     el.focus();
     await pause(50);                             // let the editor put its cursor back
+    if (again) { if (el.select) el.select(); else getSelection().selectAllChildren(el); document.execCommand('delete'); await pause(20); }
     const spot = getSelection();
     if (el.isContentEditable && (first || !el.contains(spot.anchorNode) || spot.anchorNode === el)) {
       spot.selectAllChildren(el.lastElementChild ?? el);
       spot.collapseToEnd();
       await pause(20);
     }
-    if (!el.isContentEditable) return document.execCommand('insertText', false, text);
+    if (!el.isContentEditable) { if (typed) { el.setSelectionRange(el.value.length, el.value.length); text = `\n\n${text}`; } return document.execCommand('insertText', false, text); }
+    if (typed) { document.execCommand('insertParagraph'); document.execCommand('insertParagraph'); }
     text.split('\n').forEach((line, i) => {
       if (i) document.execCommand('insertParagraph');
       if (line) document.execCommand('insertText', false, line);
@@ -66,6 +76,7 @@
     return true;
   }
 
+  const mine = (el) => put?.el === el && put.texts.has(read(el));
   const squash = (s) => s.replace(/[\s\u200b\ufeff]+/g, '');
   const read = (el) => squash(el.value ?? el.textContent);
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -76,10 +87,12 @@
     const want = squash(text);
     const before = read(el);
     const landed = async () => { await pause(60); return el.isConnected && read(el).includes(want); };
-    try { if (viaEditor(el, text) && await landed()) return 'ok'; } catch (e) { console.warn('[Prompts Handled]', e); }
+    const whole = before === '' || mine(el);
+    const remember = () => { if (read(el) !== want || !whole) return; if (put?.el !== el) put = { el, texts: new Set() }; put.texts.add(want); };
+    try { if (viaEditor(el, text) && await landed()) { remember(); return 'ok'; } } catch (e) { console.warn('[Prompts Handled]', e); }
     // Only try again if the first way changed nothing, so text is never doubled.
     if (read(el) !== before) return 'failed';
-    try { if (await viaTyping(el, text) && await landed()) return 'ok'; } catch (e) { console.warn('[Prompts Handled]', e); }
+    try { if (await viaTyping(el, text) && await landed()) { remember(); return 'ok'; } } catch (e) { console.warn('[Prompts Handled]', e); }
     return 'failed';
   }
 

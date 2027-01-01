@@ -1,0 +1,39 @@
+# Changelog
+
+What changed for the person using it. Newest first.
+
+## 2.0.0
+
+January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
+
+**One screen for each prompt**
+- Fill it in, change it by chatting with Claude, edit it and use it in the same place. What you typed stays while you go back and forth.
+- Undo and Redo for everything Claude changes.
+- Unfinished prompts, and answers you typed, survive a refresh.
+
+**Your business is in every prompt**
+- "Voice" is now "business", with room for who signs, why people pick it, and facts to get right.
+- It goes in front of every prompt, unless you untick it for that prompt.
+
+**Finding and using**
+- A search box is ready as soon as it opens. Typing never runs a prompt anymore.
+- It stops once at empty blanks, and when you typed another business's name.
+- The next prompt replaces the last one in Claude's box, as long as you haven't added anything to it.
+
+**Making prompts**
+- Select words and press Make a blank. No codes to learn.
+- Paste, drop a text file, or take what's in Claude's message box.
+
+**Fixed**
+- The example prompt wrote to your own business instead of your customer.
+- Enter pressed twice could send the message.
+- Changing a prompt erased the answers you had typed.
+
+Prompts from 1.x are converted once. `{{Customer name}}` used to mean the business itself. In older prompts it becomes `{{Business name}}` if a voice was saved, and from now on it is an ordinary blank.
+
+## 1.7.1
+
+Handed in to the Chrome Web Store on December 31, 2026, as Unlisted.
+
+- Naming a folder and pressing Enter closes the name box right away.
+- Settings links to the privacy policy on digitalbeacon.one.

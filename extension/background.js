@@ -1,15 +1,26 @@
 importScripts('keystore.js', 'claude.js', 'prompter.js');
 
-// Toolbar button: open the library on a Claude tab, or open Claude from anywhere else.
+// Toolbar button: always ends with the library open, whichever tab it was clicked on.
+const HOME = 'https://claude.ai/';
+const openSoon = (id) => chrome.storage.session.set({ [`open:${id}`]: Date.now() });      // the page asks for this once it has loaded
+async function showIn(tab) {
+  try { await chrome.tabs.sendMessage(tab.id, { type: 'open-library' }); }
+  catch { await openSoon(tab.id); await chrome.tabs.reload(tab.id); }      // open since before the extension was installed or updated
+}
+async function newTab() { const tab = await chrome.tabs.create({ url: `${HOME}new` }); await openSoon(tab.id); }
+let pressed = 0;
 chrome.action.onClicked.addListener(async (tab) => {
-  try {
-    await chrome.tabs.sendMessage(tab.id, { type: 'open-library' });
-  } catch {
-    // On a Claude tab that was open before the extension was installed, a refresh loads it.
-    if (tab.url?.startsWith('https://claude.ai/')) chrome.tabs.reload(tab.id);
-    else chrome.tabs.create({ url: 'https://claude.ai/new' });
-  }
+  if (Date.now() - pressed < 500) return;      // the second half of a double click
+  pressed = Date.now();
+  if (tab.url?.startsWith(HOME)) return showIn(tab);
+  const open = (await chrome.tabs.query({ url: `${HOME}*` })).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
+  if (!open) return newTab();
+  await chrome.tabs.update(open.id, { active: true });
+  await chrome.windows.update(open.windowId, { focused: true });
+  // Only ever opens here: clicking from another tab must not close a library that was left open.
+  try { await chrome.tabs.sendMessage(open.id, { type: 'open-library', stay: true }); } catch { await openSoon(open.id); await chrome.tabs.reload(open.id); }
 });
+chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === 'install') newTab(); });
 
 const SETTINGS = chrome.runtime.getURL('settings.html');
 // Only the extension's own settings page may do anything with the key. Requests from a web page are refused.
@@ -64,6 +75,11 @@ const SETTINGS_ACTIONS = {
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return;
+  if (m?.type === 'loaded') {
+    const at = `open:${sender.tab?.id}`;
+    chrome.storage.session.get(at).then(async (got) => { await chrome.storage.session.remove(at); reply({ open: Date.now() - (got[at] ?? 0) < 60000 }); }, () => reply({ open: false }));
+    return true;
+  }
   if (m?.type === 'open-settings') { chrome.runtime.openOptionsPage(); reply({ ok: true }); return; }
   // The library may ask whether the AI features can be used, and nothing more about the key.
   if (m?.type === 'ai-ready') { Promise.all([KeyStore.ending(), currentModel(), KeyStore.agreed()]).then(([ending, model, agreed]) => reply({ ok: true, ready: !!ending, model: Claude.MODELS[model], agreed }), () => reply({ ok: false })); return true; }
@@ -77,14 +93,15 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 
 // Everything that asks Claude something: Create, Improve, the two chats and drafting a voice. The library opens a connection for each request. Closing it stops the request.
 // It can only send the fields that Prompter.readJob() lets through: the instructions, the model and the limits are decided here.
-const busyTabs = new Set();       // one request at a time for each tab, so nothing can run up a bill
+const busyTabs = new Map();       // how many requests each tab has running. Three at most, so nothing can run up a bill
+const MOST = 3;
 chrome.runtime.onConnect.addListener((port) => {
   const s = port.sender;
   if (port.name !== 'ai' || s?.id !== chrome.runtime.id || s.origin !== 'https://claude.ai' || s.frameId !== 0) return port.disconnect();
   const stop = new AbortController();
   let begun = false, sent = 0, beat;
   const tell = (m) => { if (!stop.signal.aborted) try { port.postMessage(m); } catch { stop.abort(); } };
-  const free = () => { clearInterval(beat); if (begun === 'mine') { begun = true; busyTabs.delete(s.tab.id); } };
+  const free = () => { clearInterval(beat); if (begun === 'mine') { begun = true; const n = busyTabs.get(s.tab.id) - 1; if (n > 0) busyTabs.set(s.tab.id, n); else busyTabs.delete(s.tab.id); } };
   port.onDisconnect.addListener(() => { free(); stop.abort(); });
   port.onMessage.addListener(async (raw) => {
     if (begun) return;
@@ -92,8 +109,8 @@ chrome.runtime.onConnect.addListener((port) => {
     const end = (m) => { free(); tell(m); };
     const job = Prompter.readJob(raw);
     if (!job) return end({ type: 'failed', code: 'other', message: 'There is nothing to send yet, or it is too long.' });
-    if (busyTabs.has(s.tab?.id)) return end({ type: 'failed', code: 'other', message: 'Claude is still busy with something else in this tab. Wait a moment and try again.' });
-    begun = 'mine'; busyTabs.add(s.tab.id);
+    if (busyTabs.get(s.tab?.id) >= MOST) return end({ type: 'failed', code: 'other', message: 'Claude is already working on three things in this tab. Wait for one to finish, then try again.' });
+    begun = 'mine'; busyTabs.set(s.tab.id, (busyTabs.get(s.tab.id) ?? 0) + 1);
     // Chrome stops a background script that looks idle, so show a sign of life while waiting.
     beat = setInterval(() => tell({ type: 'beat' }), 15000);
     try {
