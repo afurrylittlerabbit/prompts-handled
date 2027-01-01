@@ -2,14 +2,9 @@
 
 What changed for the person using it. Newest first.
 
-## 2.0.0
+## 2.3.0
 
 January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
-
-**One screen for each prompt**
-- Fill it in, change it by chatting with Claude, edit it and use it in the same place. What you typed stays while you go back and forth.
-- Undo and Redo for everything Claude changes.
-- Unfinished prompts, and answers you typed, survive a refresh.
 
 **Profiles: a business, a persona, a brand voice, or a mix**
 - What was your business is now a profile. Everything you saved is still there.
@@ -20,8 +15,17 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - Press Attach a profile on any prompt to add a persona, a brand voice or another business to it. It stays with that prompt.
 - You'll be asked to agree to what gets sent once more, because the attached profiles are sent too when Claude works on that prompt.
 
+## 2.0.0
+
+January 1, 2027. Never in the Chrome Web Store. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
+
+**One screen for each prompt**
+- Fill it in, change it by chatting with Claude, edit it and use it in the same place. What you typed stays while you go back and forth.
+- Undo and Redo for everything Claude changes.
+- Unfinished prompts, and answers you typed, survive a refresh.
+
 **Your business is in every prompt**
-- What was called a "voice" has more room: who signs, why people pick the business, and facts to get right.
+- "Voice" is now "business", with room for who signs, why people pick it, and facts to get right.
 - It goes in front of every prompt, unless you untick it for that prompt.
 - Fill in your business yourself, chat with Claude to do it, or mix the two. The form and the chat are side by side.
 - Ask Claude to look your business up. It searches the web, fills in the boxes and shows which pages it used. You check it, and nothing is saved until you press Save. This needs your API key, and each search costs 1 cent on top of normal use.

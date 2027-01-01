@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Prompts Handled",
   "short_name": "Prompts Handled",
-  "version": "2.0.0",
+  "version": "2.3.0",
   "description": "Your own prompts, with your business in them, one shortcut away. Works with Claude. Stored only in this browser.",
   "minimum_chrome_version": "123",
   "permissions": [

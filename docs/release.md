@@ -3,16 +3,16 @@
 ## Where things stand
 
 - **1.7.1** was handed in to the Chrome Web Store on December 31, 2026: Unlisted, and set to publish by itself once approved. Check the dashboard for where it is now.
-- **2.0.0** has not been handed in. The list below comes first.
+- **2.3.0** has not been handed in. The list below comes first.
 
-## Before 2.0.0 goes to the store
+## Before 2.3.0 goes to the store
 
 1. **Try it on the real claude.ai** with a real key. The steps are in `docs/next.md`.
 2. **Update the privacy policy.** It still describes 1.7.1. The changes are listed below.
 3. **Update the store listing and its privacy answers.** They use the word "voice" and describe screens that are gone. New answers are below.
 4. **New screenshots and a new store icon,** because every screen changed, and the teal is gone. Use `extension/icon128.png`. Any promotional pictures in the dashboard, and pictures of the extension on digitalbeacon.one, need replacing too if they show the teal.
 
-Hand in 2.0.0 only when the policy is already live. The policy promises that it changes when the extension does.
+Hand in 2.3.0 only when the policy is already live. The policy promises that it changes when the extension does.
 
 ## Each release
 
@@ -33,7 +33,7 @@ The owner fills in the dashboard himself. Chrome doesn't let other extensions wo
 
 Keep the two the same. `.nojekyll` switches off GitHub's page builder, which would read the `{{ }}` in these documents as its own commands and could stop the page from updating.
 
-**What 2.0.0 changes in the policy:**
+**What 2.3.0 changes in the policy:**
 - "Customer voices" become businesses. They also hold who signs, why people pick the business, and facts to get right.
 - Also kept in the browser: unfinished prompts and the answers typed into them, and when each prompt was last used.
 - "Chat with a prompt" also sends the folder names when Claude is asked to make a prompt better.
@@ -46,7 +46,7 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 - A finished prompt is also copied when the person presses the copy icon next to Put in chat, not only when the message box doesn't take it.
 - The clipboard is no longer read by a button. The extension only sees what the person pastes.
 
-## Store privacy answers for 2.0.0 (draft, not handed in)
+## Store privacy answers for 2.3.0 (draft, not handed in)
 
 **Single purpose**
 

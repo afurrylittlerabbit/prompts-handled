@@ -1,6 +1,6 @@
 {
   "name": "prompts-handled",
-  "version": "2.0.0",
+  "version": "2.3.0",
   "private": true,
   "description": "Chrome extension for claude.ai: your own prompts, with your business in them, one shortcut away.",
   "engines": { "node": ">=22" },
