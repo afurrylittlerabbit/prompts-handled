@@ -35,4 +35,3 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - The chat about a prompt isn't kept after a refresh. Its text is.
 - If two tabs have the same unfinished prompt on screen, the last one typed in wins.
 - Opening a 2.0.0 library in 1.7.1, restoring a backup there and coming back converts `{{Customer name}}` a second time.
-- `KINDS` in `data.js` was for a menu that is gone, and nothing uses it now. The `KINDS` in `prompter.js` is a different list, and it is used.

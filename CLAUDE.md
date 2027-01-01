@@ -13,6 +13,8 @@ npm run shots          pictures of the main screens in shots/, light, dark and n
 npm run pack           makes both zips in dist/
 ```
 
+In a Claude Code cloud session, run `npm ci` instead of `npm run setup`. The browser is already there.
+
 ## Read before you change things
 
 | Changing | Read |
@@ -37,7 +39,7 @@ npm run pack           makes both zips in dist/
 ## How to work here
 
 - **Reproduce first.** For a bug, write the test that fails, then fix it. For a screen, try it with the keyboard and the mouse, and go back and forth the way a busy owner would.
-- **Look at it.** After any change to a screen, run `npm run shots` and open the pictures. Check light, dark and narrow.
+- **Look at it.** After any change to a screen, run `npm run shots` and open the pictures of the screens you changed, in light, dark and narrow. Before a release, open all of them.
 - **Keep it small.** No frameworks and no new packages in `extension/`. Ten plain lines beat a dependency. Match the style around you: short functions, and comments that say why.
 - **Test on the real site before a release.** The tests use a stand-in for claude.ai and a fake Claude. Say clearly what was only tested there.
 - **Finish properly.** `npm test` passes, `CHANGELOG.md` says what changed for the person using it, and docs that are no longer true are corrected.
@@ -52,9 +54,16 @@ npm run pack           makes both zips in dist/
 
 ## Git
 
-- Work on a branch and open a pull request. `main` is also what the public privacy page is served from.
+- Work on a branch. Open a pull request when asked. `main` is also what the public privacy page is served from.
 - A version number changes in three places together: `extension/manifest.json`, `package.json` and the top of `CHANGELOG.md`. A test checks this.
 
 ## Reporting back
+
+The owner asked for these four rules. They come before everything else in this section:
+
+1. **Answer first.** The first sentence answers what was asked. A yes or no question gets a yes or a no.
+2. **Do the one thing asked, then stop.** No extra projects, and no lists of chores.
+3. **Ask before assuming something that matters,** such as what is on the owner's computer or what they have agreed to. Say what wasn't checked.
+4. **Show the result in plain words.** When the owner has to do something, give one step and wait.
 
 Digital Beacon decides what the product does. Explain results in plain words, without code talk. Lead with what works and what doesn't, and give steps that can be followed one at a time. To try a build by hand, copy the new files over the installed folder (see "Updating" in `README.md`).

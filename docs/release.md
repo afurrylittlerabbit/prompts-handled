@@ -17,7 +17,7 @@ Hand in 2.0.0 only when the policy is already live. The policy promises that it 
 ## Each release
 
 1. Change the version in `extension/manifest.json`, `package.json` and `CHANGELOG.md`.
-2. `npm test`, then `npm run shots` and look at the pictures.
+2. `npm test`, then `npm run shots` and look at all the pictures.
 3. Try it on the real claude.ai: open, use a prompt, have Claude write one, change it, put it in. Nothing may send by itself.
 4. `npm run pack`. Upload `dist/Prompts Handled Store <version>.zip` in the dashboard.
 5. Merge to `main`.
