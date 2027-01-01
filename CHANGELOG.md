@@ -18,6 +18,12 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - Ask Claude to look your business up. It searches the web, fills in the boxes and shows which pages it used. You check it, and nothing is saved until you press Save. This needs your API key, and each search costs 1 cent on top of normal use.
 - Claude now knows your business when it writes or changes a prompt. Who signs and your writing samples aren't sent, and nothing is when you untick the business. You'll be asked to agree to the new list of what gets sent.
 
+**A new look**
+- The colors now match digitalbeacon.one: near-black and warm off-white instead of teal, in light and in dark. The icon changed with them.
+- What's selected has an outline, links are underlined, and the edges of buttons and boxes are easier to see.
+- What Claude just changed is highlighted and underlined, instead of green. Amber is still your answer, red is still what was removed, and a dashed outline is still blank.
+- Settings has a small link to Digital Beacon.
+
 **Finding and using**
 - A search box is ready as soon as it opens. Typing never runs a prompt anymore.
 - It stops once at empty blanks, and when you typed another business's name.
