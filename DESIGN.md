@@ -130,6 +130,7 @@ The icon is a near-black tile with off-white lines. Its one red piece is a fille
 - **Rows:** title, then what the prompt asks for. The selected row is tinted, with a thin edge, and Enter uses it.
 - **Document:** the finished prompt as it goes into the chat. Codes are never shown outside the text editor.
 - **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words.
+- **Model button:** small and quiet, under the message box, so the box and Send stay as they are. On a new prompt it sits beside Write it for me. Its menu opens upward with three short rows: the name, its price mark and a check on the picked one.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts

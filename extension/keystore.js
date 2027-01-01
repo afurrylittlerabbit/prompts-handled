@@ -1,5 +1,6 @@
 // Keeps the API key (encrypted) and the chosen model in the extension's own database.
 // Neither is ever put in chrome.storage, because the extension's script on claude.ai can read and change that.
+// That script can ask background.js to switch to another of our models, and to do nothing else in here but keep the person's OK.
 const KeyStore = (() => {
   const open = () => new Promise((done, fail) => {
     setTimeout(() => fail(new Error('no answer from the database')), 5000);

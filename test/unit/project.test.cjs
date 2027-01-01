@@ -31,10 +31,13 @@ test('every answer format sent to Claude is strict: all fields required, no othe
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
   for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
-test('Settings offers exactly the models the extension can use, and marks the standard one', () => {
-  const Claude = require(path.join(ext, 'claude.js')), shown = [...read('extension/settings.html').matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b>( <i>Standard choice<\/i>)?/g)];
-  assert.deepEqual(Object.fromEntries(shown.map((m) => [m[1], m[2]])), Claude.MODELS);
-  assert.deepEqual(shown.filter((m) => m[3]).map((m) => m[1]), [Claude.DEFAULT_MODEL]);
+test('Settings offers exactly the models the extension can use, with the same price marks, and marks the standard one', () => {
+  const Claude = require(path.join(ext, 'claude.js')), page = read('extension/settings.html'), shown = [...page.matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b> <span class="price" aria-hidden="true">(\$+)<\/span>( <i>Standard choice<\/i>)?/g)];
+  assert.equal(shown.length, page.match(/name="model"/g).length, 'every model on the page was read');
+  assert.deepEqual(shown.map((m) => [m[1], m[2], m[3]]), Object.entries(Claude.MODELS).map(([id, m]) => [id, m.name, m.price]));
+  assert.deepEqual(shown.filter((m) => m[4]).map((m) => m[1]), [Claude.DEFAULT_MODEL]);
+  assert.deepEqual(Object.values(Claude.MODELS).map((m) => m.price), ['$', '$$', '$$$'], 'marks that compare, never an amount');
+  for (const f of scripts.filter((f) => f !== 'claude.js')) assert.doesNotMatch(read(`extension/${f}`), /(Haiku|Sonnet|Opus) \d|claude-(haiku|sonnet|opus)/, `${f}: models are named in claude.js only`);
 });
 // Each screen has a list of named colors for light and one for dark. Everything a person reads or aims at is measured from those.
 const palettes = [['library.js', /dialog,\.toast\{(--[^}]+)\}/, /\.dark\{(--[^}]+)\}/], ['settings.css', /^:root\{(--[^}]+)\}/m, /dark\)\{:root\{(--[^}]+)\}/]].flatMap(([f, ...both]) =>

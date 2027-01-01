@@ -26,9 +26,18 @@ const SETTINGS = chrome.runtime.getURL('settings.html');
 // Only the extension's own settings page may do anything with the key. Requests from a web page are refused.
 const fromSettings = (s) => s.id === chrome.runtime.id && s.origin === new URL(SETTINGS).origin && s.url?.split(/[?#]/)[0] === SETTINGS;
 
+// The library, on claude.ai's own page and not in a frame inside another one.
+const fromLibrary = (s) => s?.id === chrome.runtime.id && s.origin === 'https://claude.ai' && s.frameId === 0;
+
+const isModel = (id) => typeof id === 'string' && Object.hasOwn(Claude.MODELS, id);
 async function currentModel() {
   const model = await KeyStore.model();
-  return Object.hasOwn(Claude.MODELS, model) ? model : Claude.DEFAULT_MODEL;
+  return isModel(model) ? model : Claude.DEFAULT_MODEL;
+}
+// What the library may know: whether the AI features can be used, and which Claude is picked. Nothing more about the key.
+async function aiState() {
+  const [ending, model, agreed] = await Promise.all([KeyStore.ending(), currentModel(), KeyStore.agreed()]);
+  return { ok: true, ready: !!ending, model: Claude.MODELS[model].name, modelId: model, models: Object.entries(Claude.MODELS).map(([id, m]) => ({ id, ...m })), agreed };
 }
 // The whole key never goes into an answer, only its last four characters.
 const state = async () => ({ ok: true, ending: await KeyStore.ending(), model: await currentModel() });
@@ -57,7 +66,7 @@ const SETTINGS_ACTIONS = {
   },
   async 'key-remove'() { await KeyStore.remove(); tellTabs(); return state(); },
   async 'model-set'({ model }) {
-    if (!Object.hasOwn(Claude.MODELS, model)) return { ok: false, message: 'Pick one of the models shown.' };
+    if (!isModel(model)) return { ok: false, message: 'Pick one of the models shown.' };
     await KeyStore.setModel(model);
     tellTabs();
     return state();
@@ -69,7 +78,7 @@ const SETTINGS_ACTIONS = {
     if (!key) return { ok: false, code: 'none', message: 'There is no key saved. Paste one first.' };
     const model = await currentModel();
     const got = await Claude.test({ key, model, signal: AbortSignal.timeout(25000) });
-    return got.ok ? { ok: true, message: `Your key works with ${Claude.MODELS[model]}. You're all set.` } : got;
+    return got.ok ? { ok: true, message: `Your key works with ${Claude.MODELS[model].name}. You're all set.` } : got;
   },
 };
 
@@ -81,8 +90,13 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     return true;
   }
   if (m?.type === 'open-settings') { chrome.runtime.openOptionsPage(); reply({ ok: true }); return; }
-  // The library may ask whether the AI features can be used, and nothing more about the key.
-  if (m?.type === 'ai-ready') { Promise.all([KeyStore.ending(), currentModel(), KeyStore.agreed()]).then(([ending, model, agreed]) => reply({ ok: true, ready: !!ending, model: Claude.MODELS[model], agreed }), () => reply({ ok: false })); return true; }
+  if (m?.type === 'ai-ready') { aiState().then(reply, () => reply({ ok: false })); return true; }
+  // Switching the model in a chat. This is the only thing the library can change besides the OK below: one of our own models, and never the key.
+  if (m?.type === 'ai-model') {
+    if (!fromLibrary(sender) || !isModel(m.model)) { reply({ ok: false }); return; }
+    KeyStore.setModel(m.model).then(() => { tellTabs(); return aiState(); }).then(reply, () => reply({ ok: false }));
+    return true;
+  }
   // The person read what gets sent to Claude and said yes.
   if (m?.type === 'ai-agree') { KeyStore.agree().then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (!Object.hasOwn(SETTINGS_ACTIONS, m?.type)) return;
@@ -92,12 +106,12 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 });
 
 // Everything that asks Claude something: Create, Improve, and the chats about a prompt, the library and a business. The library opens a connection for each request. Closing it stops the request.
-// It can only send the fields that Prompter.readJob() lets through: the instructions, the model and the limits are decided here.
+// It can only send the fields that Prompter.readJob() lets through: the instructions and the limits are decided here, and the model is the one that was saved.
 const busyTabs = new Map();       // how many requests each tab has running. Three at most, so nothing can run up a bill
 const MOST = 3;
 chrome.runtime.onConnect.addListener((port) => {
   const s = port.sender;
-  if (port.name !== 'ai' || s?.id !== chrome.runtime.id || s.origin !== 'https://claude.ai' || s.frameId !== 0) return port.disconnect();
+  if (port.name !== 'ai' || !fromLibrary(s)) return port.disconnect();
   const stop = new AbortController();
   let begun = false, sent = 0, beat;
   const tell = (m) => { if (!stop.signal.aborted) try { port.postMessage(m); } catch { stop.abort(); } };

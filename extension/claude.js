@@ -1,7 +1,12 @@
 // The only file that knows how to talk to Claude. Another AI could be added later as a file with the same parts: MODELS, DEFAULT_MODEL, test() and run().
 const Claude = (() => {
-  const MODELS = { 'claude-haiku-5-5': 'Haiku 5.5', 'claude-sonnet-5-6': 'Sonnet 5.6', 'claude-opus-5-6': 'Opus 5.6' };
-  const DEFAULT_MODEL = 'claude-haiku-5-5';      // for anyone who hasn't picked one in Settings
+  // The one list of models. Every chat offers these, and a test checks that Settings does too. `price` compares them with each other and is never an amount. `cost` says the same to a screen reader.
+  const MODELS = {
+    'claude-haiku-5-5': { name: 'Haiku 5.5', price: '$', cost: 'costs the least' },
+    'claude-sonnet-5-6': { name: 'Sonnet 5.6', price: '$$', cost: 'costs more' },
+    'claude-opus-5-6': { name: 'Opus 5.6', price: '$$$', cost: 'costs the most' },
+  };
+  const DEFAULT_MODEL = 'claude-haiku-5-5';      // for anyone who hasn't picked one
 
   function howLong(seconds) {
     const [n, unit] = seconds < 90 ? [seconds, 'second'] : seconds < 5400 ? [seconds / 60, 'minute'] : seconds < 172800 ? [seconds / 3600, 'hour'] : [seconds / 86400, 'day'];
@@ -11,7 +16,7 @@ const Claude = (() => {
   // Turns Claude's error into plain words. Never passes on the server's own text.
   function explain(status, body, retryAfter, model) {
     const type = body?.error?.type ?? '', text = String(body?.error?.message ?? ''), detail = body?.error?.details?.error_code ?? '';
-    const name = MODELS[model] ?? 'this model';
+    const name = MODELS[model]?.name ?? 'this model';
     if (/credit balance is too low/i.test(text) || status === 402 || type === 'billing_error') return ['no-credit', "Your key works, but there's no API credit left, or there's a billing problem. Add or claim credit, then try again."];
     if (detail === 'enforced_spend_limit_reached' || /usage limit|spend limit/i.test(text)) return ['limit', "This key has reached its spending limit. Raise the limit in the Claude Console, or wait until it resets."];
     if (status === 429) return ['busy', Number(retryAfter) > 0 ? `Too many requests in a short time. Wait ${howLong(Number(retryAfter))} and try again.` : 'This key has reached a limit for now. Wait a few minutes and try again. If it keeps happening, check your limits in the Claude Console.'];

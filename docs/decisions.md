@@ -10,6 +10,8 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **A suggested answer never holds a fact only the person knows,** such as a price. One press accepts it, so a guess there would end up in front of customers.
 - **A profile is boxes on screen and Markdown in the chat.** The boxes keep who signs and the writing samples apart, so those can stay out of what is sent when Claude works on a prompt. Anything that fits no box gets a section of its own.
 - **A new persona or brand voice doesn't become the picked profile** when there is one already. It would quietly replace the business in every prompt.
+- **One model for everything, the last one picked.** The owner wanted to switch in any chat without having to keep switching. So there is no model for each chat, and Settings shows the same choice. The price marks (`$`, `$$`, `$$$`) only compare the models. They are never amounts.
+- **The model can't be switched while Claude works in that chat.** What is running keeps its model, and a button that already names the next one would be wrong about it.
 - **Nothing Claude finds is saved by itself.** Many businesses share a name, and these words go to real customers.
 - **The picked profile is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.

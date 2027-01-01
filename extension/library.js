@@ -18,7 +18,7 @@
   let voiceEdit = null;           // the profile being edited
   let past = null;                // { id, list, at } earlier versions being looked at
   let talk = null;                // the chat that organizes the library
-  let aiReady = null;             // { ready, model, agreed }: whether a key is saved, which Claude is used, and whether the person said yes to sending things to it
+  let aiReady = null;             // { ready, model, modelId, models, agreed }: whether a key is saved, which Claude is used and which there are, and whether the person said yes to sending things to it
   let menu = null;                // the open menu
   let capture = null;             // { target, done } while waiting for a new shortcut
 
@@ -262,7 +262,10 @@
     .form textarea,.biz textarea{field-sizing:content;min-height:40px;max-height:190px;resize:none;display:block}
 .form textarea.big{min-height:130px;max-height:300px;margin:0}.form .ideas .sub{flex:1 0 100%}
     .form .miss{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
-    .say{display:flex;gap:8px;align-items:flex-end;padding:12px 16px;border-top:1px solid var(--line)}.say textarea{margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say button{min-height:42px;flex:none}
+    .say{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-end;padding:12px 16px 7px;border-top:1px solid var(--line)}.say textarea{flex:1 1 0;margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say>button{min-height:42px;flex:none}
+    .which{position:relative}.say .which{flex:1 0 100%}.which>button{gap:5px;padding-inline:11px 8px}.price{letter-spacing:.04em}
+    .which .menu{top:auto;bottom:calc(100% + 4px);right:auto;left:0;width:210px}.which .item{min-height:34px;padding-block:4px}.which .end{display:flex;gap:8px;color:var(--soft)}.which .on{width:16px;color:var(--ink);display:grid;place-items:center}
+    .go{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .log{flex:1;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}.log>*{flex:none}
     .turn{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}.turn.person{align-self:flex-end;background:var(--hover);border-radius:12px;padding:8px 13px}.turn.note{color:var(--soft);font-size:13px}
     .ideas{display:flex;flex-wrap:wrap;gap:6px}
@@ -761,7 +764,7 @@
     const keep = side.querySelector('.doc')?.scrollTop ?? 0, showBiz = side.querySelector('.doc details')?.open, editing = d.doc === 'edit';
     if (editing && side.querySelector('#pl-body') && now !== 'again') { drawBlankbar(d); return; }
     const voice = voiceNow(), places = PLData.needsVoice(d.body), swap = btn(editing ? 'Done' : 'Edit the text', () => { d.doc = editing ? 'read' : 'edit'; d.naming = null; d.before = null; render(); if (!editing) root.getElementById('pl-body')?.focus(); }, 'small');
-    const also = attachedTo(d).filter((v) => v !== voice || (!d.business && !places)), again = (id) => { d.warned = null; paint(); const uses = d.tab === 'chat' && d.body.trim() && root.querySelector('.uses'); if (uses) uses.textContent = usesDesk(d, 'this prompt', 'this chat', 'your folder names'); root.getElementById(id)?.focus(); };
+    const also = attachedTo(d).filter((v) => v !== voice || (!d.business && !places)), again = (id) => { d.warned = null; paint(); const uses = d.tab === 'chat' && d.body.trim() && root.querySelector('.uses'); if (uses) uses.replaceWith(h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names'))); root.getElementById(id)?.focus(); };
     const include = h('input', { type: 'checkbox', id: 'pl-include', checked: d.business, on: { change: (e) => { d.business = e.target.checked; again('pl-include'); } } });
     const attach = btn('', () => attachMenu(d, attach, again), 'small', { id: 'pl-attach', 'aria-haspopup': 'true', 'aria-expanded': 'false' }); attach.append(icon('plus'), 'Attach a profile');
     const off = (v) => { const b = btn('\u00d7', () => { d.attach = d.attach.filter((id) => id !== v.id); again('pl-attach'); }, 'quiet small', { 'aria-label': `Take off ${v.name}`, title: 'Take it off this prompt' }); return b; };
@@ -974,7 +977,7 @@
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [input, h('div', {}, go), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [input, h('div', { className: 'go' }, go, modelButton(d.run)), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
@@ -983,9 +986,9 @@
       trouble(d.error), ideas,
       h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names')));
     setTimeout(() => toEnd(), 0);
-    return [log, h('div', { className: 'say' }, input, go)];
+    return [log, h('div', { className: 'say' }, input, go, modelButton(d.run))];
   }
-  const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : `Sends ${what} to Claude, using your API key${aiReady?.model ? ` and ${aiReady.model}` : ''}. ${more}`);
+  const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : [`Sends ${what} to Claude, using your API key`, aiReady?.model && [' and ', h('span', { className: 'using' }, aiReady.model)], `. ${more}`]);
   const NOT_BUSINESS = "No profile is sent.";
   // Claude knows the profiles that go with a prompt while it works on it, and no others.
   const whoFor = (d) => [...new Set([d.business && voiceNow(), ...attachedTo(d)].filter(Boolean))];
@@ -1074,21 +1077,77 @@
   }
 
   function checkReady() {
+    const at = picks;
+    if (saving) return;      // the answer to the switch says the same
     Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-ready' })).then((got) => {
-      if (!got?.ok) return;
-      const same = aiReady?.ready === got.ready && aiReady?.model === got.model, quiet = !aiReady && got.ready;
-      aiReady = got;
+      if (!got?.ok || at !== picks) return;      // an answer from before the last switch is old
+      const same = aiReady?.ready === got.ready && aiReady?.model === got.model, quiet = !aiReady && got.ready, switched = aiReady?.ready && got.ready;
+      aiReady = savedAI = got;
       if (same) return;
+      if (switched) return showModel();      // picked in Settings or another tab. Nothing else is redrawn, because someone may be typing
       for (const x of [...desks.values(), talk, voiceEdit]) { if (got.ready && x?.error?.code === 'no-key') x.error = null; if (got.ready && x?.trouble?.code === 'no-key') x.trouble = null; }
       if (quiet) { const el = root.querySelector('.uses'); if (el && !desk?.run && !talk?.run && !voiceEdit?.run) keepPlace(render); return; }
       if (view === 'desk' && !desk.run && !desk.body.trim()) { render(); return; }      // the box for asking Claude has just appeared
       if (view === 'desk' ? !desk.run : view === 'organize' ? !talk.run : view === 'business' && !voiceEdit.run) keepPlace(render);
     }, () => {});
   }
+
+  // ---------- which Claude ----------
+  // One choice for every chat and for Settings. It is kept beside the key, so the background script saves it.
+  let savedAI = null, saving = null, picks = 0;      // the last answer from the background script, and a switch on its way there
+  let pickedAt = -1e9;
+  function modelButton(busy) {
+    const now = aiReady?.ready && aiReady.models?.find((m) => m.id === aiReady.modelId);
+    if (!now) return null;      // no key, or the old background script is still running
+    // Not while Claude works: what is running keeps its model.
+    const b = btn('', () => modelMenu(b), 'quiet small', { id: 'pl-model', disabled: !!busy, 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Switch model' });
+    nameModel(b, now);
+    return h('div', { className: 'which' }, b);
+  }
+  const priceOf = (m) => h('span', { className: 'price' }, m.price);
+  const nameModel = (b, m) => { b.replaceChildren(m.name, priceOf(m), icon('down')); b.setAttribute('aria-label', `Claude model: ${m.name}, ${m.cost}`); };
+  function modelMenu(opener) {
+    openMenu(opener, aiReady.models.map((m) => {
+      const on = m.id === aiReady.modelId, row = item(m.name, () => pickModel(m), '', h('span', { className: 'end' }, priceOf(m), h('span', { className: 'on' }, on && icon('check'))));
+      row.setAttribute('aria-label', `${m.name}, ${m.cost}`);
+      if (on) row.setAttribute('aria-current', 'true');
+      return h('div', { className: 'vrow', 'data-on': on }, row);
+    }), opener.parentElement);
+  }
+  // Changes only the button and the line that says what is used, so nothing typed or scrolled moves.
+  function showModel() {
+    if ({ desk, business: voiceEdit, organize: talk }[view]?.run) return;      // it shows what is running now. The new one appears when that is done
+    const b = root.getElementById('pl-model'), now = aiReady.models?.find((m) => m.id === aiReady.modelId), uses = root.querySelector('.using');
+    if (b && now) nameModel(b, now);
+    if (uses) uses.textContent = aiReady.model;
+    if (b && menu?.opener === b) { closeMenu(); modelMenu(b); }
+  }
+  function pickModel(m) {
+    pickedAt = performance.now();
+    root.getElementById('pl-say')?.focus();
+    if (m.id === aiReady.modelId) return;
+    const mine = ++picks, before = saving;
+    aiReady = { ...aiReady, modelId: m.id, model: m.name };
+    showModel();
+    // Sending waits for this, so a message never goes to the model that was just switched away from.
+    saving = Promise.resolve(before).then(() => chrome.runtime.sendMessage({ type: 'ai-model', model: m.id })).catch(() => null).then((got) => {
+      if (got?.ok) savedAI = got;
+      if (mine !== picks) return !!got?.ok;
+      saving = null;
+      aiReady = { ...aiReady, modelId: savedAI.modelId, model: savedAI.model };
+      showModel();
+      if (!got?.ok) toast(`Couldn't switch to ${m.name}. ${savedAI.model} is still used. Try again, or refresh this page first.`);
+      return !!got?.ok;
+    });
+  }
+  // The second half of a double click on a model must not press what was under the menu, because that could send something.
+  dialog.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - pickedAt < 500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
   // What went wrong, or that a key is needed, with the way to fix it.
   function trouble(error) {
-    const needKey = aiReady && !aiReady.ready, fix = needKey || ['no-key', 'bad-key', 'no-credit', 'workspace', 'not-allowed', 'no-model', 'limit', 'blocked'].includes(error?.code);
-    if (error) return h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, error.code && h('b', {}, "Claude couldn't do this. "), error.message, error.ref && h('small', {}, `Reference for Claude support: ${error.ref}`)), fix && btn('Open Settings', openSettings, needKey ? 'main' : ''));
+    const needKey = aiReady && !aiReady.ready, swap = !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
+    const fix = needKey || ['no-key', 'bad-key', 'no-credit', 'workspace', 'not-allowed', !swap && 'no-model', 'limit', 'blocked'].includes(error?.code);
+    if (error) return h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, error.code && h('b', {}, "Claude couldn't do this. "), error.message, error.ref && h('small', {}, `Reference for Claude support: ${error.ref}`)), swap && btn('Switch model', () => root.getElementById('pl-model')?.click()), fix && btn('Open Settings', openSettings, needKey ? 'main' : ''));
     return needKey && h('div', { className: 'notice' }, h('p', {}, h('b', {}, 'This part needs your own Claude API key. '), 'Add one in Settings, then come back to this tab. Everything else works without it.'), btn('Open Settings', openSettings, 'main'));
   }
   const OLD = 'To finish the update, open chrome://extensions and click the round arrow on Prompts Handled. Copy what you typed here first, then refresh this page.';
@@ -1109,22 +1168,27 @@
   function askClaude(job, on) {
     const run = { since: Date.now() };
     let port, open = true;
-    try { port = chrome.runtime.connect({ name: 'ai' }); } catch { setTimeout(() => on.failed({ message: 'The extension was updated. Copy anything you typed, then refresh this page and try again.' })); return null; }
-    run.stop = () => { if (!open) return false; open = false; clearInterval(run.clock); try { port.disconnect(); } catch { /* already closed */ } return true; };
+    run.stop = () => { if (!open) return false; open = false; clearInterval(run.clock); try { port?.disconnect(); } catch { /* already closed */ } return true; };
     run.clock = setInterval(() => on.tick?.(), 1000);
     const failed = (error) => { if (error.code === 'ask-first') { aiReady = { ...aiReady, ready: true, agreed: false }; if (run.stop()) { on.failed(null); agreedFirst(on.again); } return; } if (run.stop()) on.failed(error); };
-    port.onMessage.addListener((m) => {
-      if (!open) return;
-      if (m.type === 'progress') on.text?.(m.text);
-      if (m.type === 'step') on.step?.(m.step);
-      if (m.type === 'failed') failed(m);
-      if (m.type === 'done' && run.stop()) on.done(m.answer);
-    });
-    port.onDisconnect.addListener(() => {
-      const old = /Receiving end does not exist/.test(chrome.runtime.lastError?.message);
-      failed({ message: old ? OLD : 'That was interrupted. Nothing you typed was lost. Try again.' });
-    });
-    port.postMessage(job);
+    const begin = () => {
+      if (!open) return;      // stopped before it began
+      try { port = chrome.runtime.connect({ name: 'ai' }); } catch { setTimeout(() => failed({ message: 'The extension was updated. Copy anything you typed, then refresh this page and try again.' })); return; }
+      port.onMessage.addListener((m) => {
+        if (!open) return;
+        if (m.type === 'progress') on.text?.(m.text);
+        if (m.type === 'step') on.step?.(m.step);
+        if (m.type === 'failed') failed(m);
+        if (m.type === 'done' && run.stop()) on.done(m.answer);
+      });
+      port.onDisconnect.addListener(() => {
+        const old = /Receiving end does not exist/.test(chrome.runtime.lastError?.message);
+        failed({ message: old ? OLD : 'That was interrupted. Nothing you typed was lost. Try again.' });
+      });
+      port.postMessage(job);
+    };
+    // A model picked a moment ago is saved first. If that fails nothing is sent, because it would go to a model the person didn't pick.
+    if (saving) saving.then((ok) => (ok ? begin() : failed({ message: "The model couldn't be switched, so nothing was sent. Look at which model is picked, then send it again." }))); else begin();
     return run;
   }
 
@@ -1214,7 +1278,7 @@
       h('p', { className: 'sub uses' }, usesText('this chat and everything in this profile', 'It can search the web for a business, at 1 cent a search.')));
     setTimeout(toEnd, 0);
     return [begun && !needKey && h('div', { className: 'modes', role: 'group', 'aria-label': 'How to build it' }, HOW.map(([id, label, more]) => btn(label, () => pickHow(id), 'pick small', { 'aria-pressed': String((c.how ?? 'chat') === id), title: more, disabled: !!c.run }))),
-      log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }))];
+      log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }), modelButton(c.run))];
   }
   function fromSamples() {
     const c = voiceEdit;
@@ -1482,7 +1546,7 @@
       trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt', NOT_BUSINESS)));
     setTimeout(toEnd, 0);
     return [h('div', { className: 'top' }, back, h('h2', { className: 'grow' }, 'Organize with Claude')),
-      h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }))),
+      h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }), modelButton(c.run))),
       h('div', { className: 'foot' }, hint('Esc', 'Your prompts', () => toHome()), h('span', { className: 'typing' }, hint('Enter', 'Send', sayOrganize), ' ', hint('Shift+Enter', 'New line', newLine)), h('span', { className: 'push' }, c.talk.length > 0 && !c.run && btn('Start over', startOver, 'quiet')))];
   }
 

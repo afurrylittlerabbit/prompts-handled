@@ -18,6 +18,7 @@ function fakeClaude() {
     if (kind === 'offline') throw new TypeError('Failed to fetch');
     if (kind === 'bad-key') return error(401, 'authentication_error', 'invalid');
     if (kind === 'no-credit') return error(400, 'invalid_request_error', 'Your credit balance is too low');
+    if (kind === 'no-model') return error(404, 'not_found_error', 'model');
     if (kind === 'no-web' && body.tools) return error(400, 'invalid_request_error', 'Web search is not enabled for this organization.');
     if (!body.stream) return new Response(JSON.stringify({ content: [{ type: 'text', text: 'OK' }] }));
     const text = kind === 'nonsense' ? 'Sure! {"prompt": oops' : JSON.stringify(answer), line = (o) => new TextEncoder().encode(`data: ${JSON.stringify(o)}\n\n`);
