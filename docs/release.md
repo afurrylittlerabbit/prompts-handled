@@ -39,6 +39,7 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 - "Chat with a prompt" also sends the folder names when Claude is asked to make a prompt better.
 - "Chat with your library" is now "Organize with Claude". The names it sends are called "names of the blanks", not "variable names". It is the same information. "Fill in a voice from writing samples" is now "Fill in the empty boxes with Claude".
 - The message box is read in two cases: to check that a prompt arrived, and when the person presses "Use what's in Claude's message box".
+- A finished prompt is also copied when the person presses the copy icon next to Put in chat, not only when the message box doesn't take it.
 - The clipboard is no longer read by a button. The extension only sees what the person pastes.
 
 ## Store privacy answers for 2.0.0 (draft, not handed in)
@@ -64,7 +65,7 @@ Prompts can be longer than 10,000 characters, and earlier versions of each promp
 **clipboardWrite**
 
 ```
-If the finished prompt can't be put in the message box, it is copied to the clipboard so the user can paste it. This happens only after the user picks a prompt.
+If the finished prompt can't be put in the message box, it is copied to the clipboard so the user can paste it. The user can also press a copy button to copy the finished prompt. Nothing is copied unless the user picks a prompt or presses that button.
 ```
 
 **Host permission (claude.ai)**

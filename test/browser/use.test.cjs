@@ -119,3 +119,52 @@ test('the folder list stays where it was scrolled to', withLibrary(many, async (
   await find('New folder').click(); await p.keyboard.type('Spring offers'); await p.keyboard.press('Enter'); await r.wait();
   assert.ok(await inView(find('Spring offers 0')), 'a new folder can be seen at once');
 }));
+
+// What the library hands to Claude's message box, exactly, and what a plain text box gets from Ctrl+V.
+const handed = (p) => p.evaluate(() => { window.handed = []; document.addEventListener('prompt-library:insert', (e) => window.handed.push(JSON.parse(e.detail).text)); });
+const pasted = async (r) => { const t = await r.ctx.newPage(); await t.setContent('<textarea></textarea>'); await t.locator('textarea').focus(); await t.keyboard.press('Control+v'); const text = await t.locator('textarea').inputValue(); await t.close(); await r.p.bringToFront(); return text; };
+const copyIcon = (r) => r.button('Copy the prompt', { exact: true });
+
+test('the copy icon copies exactly what Put in chat sends, and changes nothing else', withLibrary(own, async (r) => {
+  const { p } = r;
+  await handed(p); await r.open(); await p.keyboard.press('Enter'); await r.wait();
+  await p.keyboard.type('Dana'); await p.keyboard.press('Enter'); await p.keyboard.type('a new water heater');
+  assert.equal(await copyIcon(r).getAttribute('title'), 'Copy the prompt');
+  await copyIcon(r).click();
+  await p.getByRole('status').filter({ hasText: /^Copied$/ }).waitFor();
+  await r.wait(2300); assert.equal(await p.locator('.toast').isVisible(), false, 'the message goes away by itself');
+  assert.deepEqual((await r.blanks()).slice(0, 2), ['Dana', 'a new water heater'], 'the answers stay');
+  assert.equal(await r.box(), ''); assert.deepEqual(await p.evaluate(() => window.handed), []);
+  const copy = await pasted(r);
+  for (const x of ['<business>', 'Business name: Rivera Plumbing', 'Dana', 'a new water heater']) assert.ok(copy.includes(x), x);
+  await r.button('Put in chat').click(); await r.wait(900);
+  assert.deepEqual(await p.evaluate(() => window.handed), [copy]);
+  assert.match(await r.box(), /Dana/); assert.equal(await r.sent(), 0);
+}));
+
+test('the copy icon works with the keyboard, with changes not saved yet and an empty blank', withLibrary(own, async (r) => {
+  const { p } = r;
+  await handed(p); await r.open(); await r.button('New prompt').first().click(); await r.wait();
+  await p.locator('#pl-body').fill('Call {{Customer}} back.\n\nToday.');
+  await p.getByRole('button', { name: 'Save', exact: true }).focus(); await p.keyboard.press('Tab');
+  assert.equal(await copyIcon(r).evaluate((e) => e.getRootNode().activeElement === e), true, 'Tab reaches it');
+  const before = (await r.prompts()).length;
+  await p.keyboard.press('Enter'); await p.getByText('Copied', { exact: true }).waitFor();
+  assert.equal((await r.prompts()).length, before, 'copying saves nothing');
+  const copy = await pasted(r);
+  assert.match(copy, /Call \[Customer\] back\.\n\nToday\.$/);
+  await r.button('Save and put in chat').click(); await r.wait(700); assert.match(await p.locator('.warn').innerText(), /^Still empty: Customer/);
+  await copyIcon(r).waitFor(); await r.button('Put it in anyway').click(); await r.wait(900);
+  assert.deepEqual(await p.evaluate(() => window.handed), [copy]); assert.equal(await r.sent(), 0);
+}));
+
+test('when the clipboard is blocked, the copy icon says so and what to do', withLibrary(own, async (r) => {
+  const { p } = r, page = await r.ctx.newCDPSession(p), worlds = [];
+  page.on('Runtime.executionContextCreated', ({ context }) => worlds.push(context)); await page.send('Runtime.enable');
+  const ours = worlds.find((w) => w.name === 'Prompts Handled');      // the extension has its own copy of the page's tools
+  await page.send('Runtime.evaluate', { contextId: ours.id, expression: 'navigator.clipboard.writeText = () => Promise.reject(new Error("blocked")); 0' });
+  await r.open(); await p.keyboard.press('Enter'); await r.wait(); await copyIcon(r).click();
+  await p.getByRole('status').filter({ hasText: "The prompt couldn't be copied. Select the text by hand and copy it." }).waitFor();
+  assert.equal(await p.getByText('Copied', { exact: true }).count(), 0);
+  await p.keyboard.type('Dana'); await p.keyboard.press('Escape');
+}));

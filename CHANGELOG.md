@@ -19,6 +19,7 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - A search box is ready as soon as it opens. Typing never runs a prompt anymore.
 - It stops once at empty blanks, and when you typed another business's name.
 - The next prompt replaces the last one in Claude's box, as long as you haven't added anything to it.
+- A copy icon next to Put in chat copies the finished prompt, with your business and answers in it, so you can paste it anywhere.
 - However many folders you have, only the folders scroll. New folder, Settings and the other options stay in place, and the list stays where you left it.
 
 **Making prompts**
