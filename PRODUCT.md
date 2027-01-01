@@ -29,7 +29,7 @@ Name: Prompts Handled. By Digital Beacon. Existing teal and system type stay.
 
 ## Product Principles
 1. One prompt, one place: fill it in, change it and use it without leaving the screen.
-2. The business is in every prompt unless it is switched off.
+2. The business is in every prompt unless it is switched off. It can be filled in by hand, by chatting with Claude, or both.
 3. Nothing typed is ever lost by moving around.
 4. Show what goes into the chat, in plain words, before it goes.
 5. Every screen ends in using the prompt.

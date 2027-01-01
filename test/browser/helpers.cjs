@@ -13,17 +13,28 @@ function fakeClaude() {
   globalThis.CALLS = []; globalThis.STUB = { kind: 'ok', answer: {} };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), error = (status, type, message) => new Response(JSON.stringify({ type: 'error', error: { type, message } }), { status });
   globalThis.fetch = async (url, options) => {
-    const body = JSON.parse(options.body), { kind, answer, delay = 0 } = globalThis.STUB;
+    const body = JSON.parse(options.body), { kind, answer, delay = 0, pages = null, pause = false } = globalThis.STUB;
     globalThis.CALLS.push(body);
     if (kind === 'offline') throw new TypeError('Failed to fetch');
     if (kind === 'bad-key') return error(401, 'authentication_error', 'invalid');
     if (kind === 'no-credit') return error(400, 'invalid_request_error', 'Your credit balance is too low');
+    if (kind === 'no-web' && body.tools) return error(400, 'invalid_request_error', 'Web search is not enabled for this organization.');
     if (!body.stream) return new Response(JSON.stringify({ content: [{ type: 'text', text: 'OK' }] }));
     const text = kind === 'nonsense' ? 'Sure! {"prompt": oops' : JSON.stringify(answer), line = (o) => new TextEncoder().encode(`data: ${JSON.stringify(o)}\n\n`);
     return new Response(new ReadableStream({ async start(c) {
       try {
         c.enqueue(line({ type: 'message_start' }));
-        for (let i = 0; i < text.length; i += 20) { if (options.signal?.aborted) return c.error(new DOMException('', 'AbortError')); c.enqueue(line({ type: 'content_block_delta', delta: { type: 'text_delta', text: text.slice(i, i + 20) } })); if (delay) await wait(delay); }
+        // A search the way Anthropic streams it: the question, a wait, and the pages found. `pause` cuts the turn in two there.
+        if (pages && body.messages.length === 1) {
+          c.enqueue(line({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } })); c.enqueue(line({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'SIGNED' } })); c.enqueue(line({ type: 'content_block_stop', index: 0 }));
+          c.enqueue(line({ type: 'content_block_start', index: 1, content_block: { type: 'server_tool_use', id: 's1', name: 'web_search', input: {} } })); c.enqueue(line({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"query":"rivera' } })); c.enqueue(line({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: ' plumbing"}' } })); c.enqueue(line({ type: 'content_block_stop', index: 1 }));
+          if (delay) await wait(delay);
+          c.enqueue(line({ type: 'content_block_start', index: 2, content_block: { type: 'web_search_tool_result', tool_use_id: 's1', content: pages.map((url) => ({ type: 'web_search_result', url, title: 'Found', encrypted_content: 'SEALED' })) } })); c.enqueue(line({ type: 'content_block_stop', index: 2 }));
+          if (pause) { c.enqueue(line({ type: 'message_delta', delta: { stop_reason: 'pause_turn' } })); return c.close(); }
+          c.enqueue(line({ type: 'content_block_start', index: 3, content_block: { type: 'text', text: '' } }));
+        }
+        const index = pages && body.messages.length === 1 ? 3 : 0;
+        for (let i = 0; i < text.length; i += 20) { if (options.signal?.aborted) return c.error(new DOMException('', 'AbortError')); c.enqueue(line({ type: 'content_block_delta', index, delta: { type: 'text_delta', text: text.slice(i, i + 20) } })); if (delay) await wait(delay); }
         c.enqueue(line({ type: 'message_delta', delta: { stop_reason: 'end_turn' } })); c.close();
       } catch { /* stopped by the person */ }
     } }));

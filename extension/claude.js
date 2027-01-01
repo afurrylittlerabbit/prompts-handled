@@ -55,44 +55,77 @@ const Claude = (() => {
     }
   }
 
-  // Asks for an answer in a fixed shape and passes it on while it arrives.
-  // Gives back { ok: true, text } once the answer is complete, or { ok: false, code, message, ref }.
+  // Searching the web and reading pages both happen at Anthropic, so nothing else is contacted from here. "direct" keeps the results in the answer, where we can see which pages were used.
+  const WEB = [
+    { type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_callers: ['direct'] },
+    { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, max_content_tokens: 15000, allowed_callers: ['direct'] },
+  ];
+  const ROUNDS = 5;               // a long search comes back in parts. This many at most
+  const NO_WEB = /web (search|fetch)[^.]* not enabled/i;
+
+  // Asks for an answer in a fixed shape and passes it on while it arrives. `web` lets Claude search.
+  // Gives back { ok: true, text, pages } once the answer is complete, or { ok: false, code, message, ref }. `pages` holds the addresses that searches and pages really gave.
   const QUIET = 100000, LONGEST = 600000;      // give up after this long without a sign of life, or in total
-  async function run({ key, model, system, input, schema, effort, maxTokens, signal, onText }) {
+  async function run({ key, model, system, input, schema, effort, maxTokens, web = false, signal, onText, onStep }) {
     const own = new AbortController(), stop = () => own.abort();
     signal?.addEventListener('abort', stop);
     if (signal?.aborted) stop();
-    let quiet, text = '', reason = null, started = false;
+    let quiet, started = false, ref = null, tools = web ? WEB : null;
     const alive = () => { clearTimeout(quiet); quiet = setTimeout(stop, QUIET); };
-    const longest = setTimeout(stop, LONGEST);
-    let ref = null;
+    const longest = setTimeout(stop, LONGEST), messages = [{ role: 'user', content: input }], pages = new Set();
     try {
-      alive();
-      const res = await post(key, { model, max_tokens: maxTokens, stream: true, system, messages: [{ role: 'user', content: input }], output_config: { effort, format: { type: 'json_schema', schema } } }, own.signal);
-      ref = res.headers.get('request-id');
-      if (!res.ok) return await refused(res, model);
-      let rest = '';
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
+      for (let round = 0; round < ROUNDS; round++) {
         alive();
-        const lines = (rest + value).split(/\r?\n/);
-        rest = lines.pop();
-        for (const line of lines) {
-          if (!line.startsWith('data:')) continue;
-          const e = JSON.parse(line.slice(5));
-          if (e.type === 'error') { const [code, message] = explain(TYPES[e.error?.type] ?? 500, e, null, model); return fail(code, message, e.request_id ?? ref); }
-          if (e.type === 'message_start') { started = true; onText?.(''); }
-          if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') { text += e.delta.text; onText?.(text); }
-          if (e.type === 'message_delta' && e.delta?.stop_reason) reason = e.delta.stop_reason;
+        const res = await post(key, { model, max_tokens: maxTokens, stream: true, system, messages, ...(tools && { tools }), output_config: { effort, format: { type: 'json_schema', schema } } }, own.signal);
+        ref = res.headers.get('request-id');
+        if (!res.ok) {
+          // An organization can switch searching off. Claude then helps without it.
+          if (tools && res.status === 400 && NO_WEB.test((await res.clone().json().catch(() => null))?.error?.message)) { tools = null; continue; }
+          return await refused(res, model);
         }
+        let rest = '', reason = null;
+        const blocks = [], typed = [];
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          alive();
+          const lines = (rest + value).split(/\r?\n/);
+          rest = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            const e = JSON.parse(line.slice(5)), d = e.delta, at = e.index ?? 0;
+            if (e.type === 'error') { const [code, message] = explain(TYPES[e.error?.type] ?? 500, e, null, model); return fail(code, message, e.request_id ?? ref); }
+            if (e.type === 'message_start') { started = true; onText?.(''); }
+            if (e.type === 'content_block_start') {
+              const b = blocks[at] = e.content_block;
+              if (b.type === 'server_tool_use') onStep?.(b.name === 'web_fetch' ? 'read' : 'search');
+              if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const x of b.content) pages.add(x.url);
+              if (b.type === 'web_fetch_tool_result' && b.content?.url) pages.add(b.content.url);
+              if (/_tool_result$/.test(b.type)) onStep?.(null);
+            }
+            if (e.type === 'content_block_delta') {
+              const b = blocks[at] ??= { type: 'text', text: '' };
+              if (d.type === 'text_delta') { b.text += d.text; onText?.(b.text); }
+              if (d.type === 'thinking_delta') b.thinking = (b.thinking ?? '') + d.thinking;
+              if (d.type === 'signature_delta') b.signature = (b.signature ?? '') + d.signature;
+              if (d.type === 'input_json_delta') typed[at] = (typed[at] ?? '') + d.partial_json;
+              if (d.type === 'citations_delta') (b.citations ??= []).push(d.citation);
+            }
+            if (e.type === 'content_block_stop' && typed[at]) blocks[at].input = JSON.parse(typed[at]);
+            if (e.type === 'message_delta' && d?.stop_reason) reason = d.stop_reason;
+          }
+        }
+        // Halfway through a long search: give back exactly what came in, and Claude carries on.
+        if (reason === 'pause_turn') { messages.push({ role: 'assistant', content: blocks.filter(Boolean) }); continue; }
+        // Around a search Claude may write other text. The answer is always the last piece.
+        if (reason === 'end_turn') return { ok: true, text: blocks.findLast((b) => b?.type === 'text')?.text ?? '', pages: [...pages] };
+        if (reason === 'refusal') return fail('declined', 'Claude declined to write this. Change the wording and try again.', ref);
+        if (reason === 'max_tokens' || reason === 'model_context_window_exceeded') return fail('too-long', 'The answer got too long to finish. Try a shorter prompt, or ask for less at once.', ref);
+        if (reason) return fail('other', "Claude's answer couldn't be used. Try again.", ref);
+        return fail('cut', 'The connection to Claude was lost partway. Try again.', ref);
       }
-      if (reason === 'end_turn') return { ok: true, text };
-      if (reason === 'refusal') return fail('declined', 'Claude declined to write this. Change the wording and try again.', ref);
-      if (reason === 'max_tokens' || reason === 'model_context_window_exceeded') return fail('too-long', 'The answer got too long to finish. Try a shorter prompt, or ask for less at once.', ref);
-      if (reason) return fail('other', "Claude's answer couldn't be used. Try again.", ref);
-      return fail('cut', 'The connection to Claude was lost partway. Try again.', ref);
+      return fail('slow', SLOW, ref);
     } catch (e) {
       if (signal?.aborted) return fail('stopped', 'Stopped.');
       if (own.signal.aborted) return fail('slow', SLOW, ref);

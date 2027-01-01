@@ -37,7 +37,10 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 - "Customer voices" become businesses. They also hold who signs, why people pick the business, and facts to get right.
 - Also kept in the browser: unfinished prompts and the answers typed into them, and when each prompt was last used.
 - "Chat with a prompt" also sends the folder names when Claude is asked to make a prompt better.
-- "Chat with your library" is now "Organize with Claude". The names it sends are called "names of the blanks", not "variable names". It is the same information. "Fill in a voice from writing samples" is now "Fill in the empty boxes with Claude".
+- "Chat with your library" is now "Organize with Claude". The names it sends are called "names of the blanks", not "variable names". It is the same information. "Fill in a voice from writing samples" is now part of a chat beside the business form.
+- **New:** when Claude writes or changes a prompt, what the person saved about the picked business is sent to Anthropic too. Who signs and the writing samples are left out, and the whole business is left out when it is unticked for that prompt. Organize never sends it.
+- **New:** when a person fills in a business with Claude, the whole form and the chat are sent to Anthropic. Claude may search the web and read pages it finds. Anthropic runs the searches, and they can contain things like the business's name, town, website and kind of work. The extension itself still contacts only Anthropic.
+- Everyone is asked to agree again, because the list grew (`TERMS` 2).
 - The message box is read in two cases: to check that a prompt arrived, and when the person presses "Use what's in Claude's message box".
 - A finished prompt is also copied when the person presses the copy icon next to Put in chat, not only when the message box doesn't take it.
 - The clipboard is no longer read by a button. The extension only sees what the person pastes.
@@ -47,7 +50,7 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 **Single purpose**
 
 ```
-Save reusable prompts, fill in what changes each time, and put the finished prompt in the message box on claude.ai. The optional AI features write, change and organize those same saved prompts.
+Save reusable prompts, fill in what changes each time, and put the finished prompt in the message box on claude.ai. The optional AI features write, change and organize those same saved prompts, and help fill in the business details that go with them.
 ```
 
 **storage**
