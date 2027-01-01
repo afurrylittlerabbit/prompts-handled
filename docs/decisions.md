@@ -23,6 +23,7 @@ Read this before removing something that looks unnecessary. Most of it was learn
 ## The code
 
 - **Enter is swallowed for half a second after a prompt goes in** (`closedBy`, `closedAt`). Otherwise a double press sends the message. It counts from when the text landed, because long prompts take time.
+- **Enter does nothing for half a second after Enter in a menu** (`chosenAt`). Picking a model puts the cursor back in the message box, so a double press would send a half-written message and cost money.
 - **Warnings ignore a second press for 600 ms** (`warnedAt`), so a double click can't skip them.
 - **`insert.js` uses the editor first, typing second.** The second way runs only if the first changed nothing, so text is never doubled. Deleting text with a divider in the box could count as Enter and send, so in that case it adds below instead.
 - **The next prompt replaces the last only while that is all there is in the box.** It remembers the exact text it put in, not the box.

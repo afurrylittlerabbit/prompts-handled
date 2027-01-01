@@ -284,6 +284,8 @@
     .form .miss{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
     .say{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-end;padding:12px 16px 7px;border-top:1px solid var(--line)}.say textarea{flex:1 1 0;margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say>button{min-height:42px;flex:none}
     .which{position:relative}.say .which{flex:1 0 100%}.which>button{gap:5px;padding-inline:11px 8px}.price{letter-spacing:.04em}
+    /* A low window has no room for another row. */
+    @media(max-height:560px){.say{padding-bottom:12px}.say .which{flex:none}.say .which>button{min-height:42px}.say .which .menu{left:auto;right:0;bottom:calc(100% - 18px)}}
     .which .menu{top:auto;bottom:calc(100% + 4px);right:auto;left:0;width:210px}.which .item{min-height:34px;padding-block:4px}.which .end{display:flex;gap:8px;color:var(--soft)}.which .on{width:16px;color:var(--ink);display:grid;place-items:center}
     .go{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .log{flex:1;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}.log>*{flex:none}
@@ -489,15 +491,19 @@
   }
   // Redraws without losing the cursor.
   function keepPlace(draw) {
-    const was = root.activeElement, id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
+    const was = root.activeElement, models = menu?.opener.id === 'pl-model' ? [...menu.querySelectorAll('button')].indexOf(was) : null, id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
     draw();
     for (const [s, top] of tops) { const el = root.querySelector(s); if (el && top && s !== '.log') el.scrollTop = top; }
     const now = id && root.getElementById(id);
     if (now) { now.focus({ preventScroll: true }); if (at != null) try { now.setSelectionRange(at, to); } catch { /* a menu has no cursor */ } }
+    // Nobody pressed anything, so the models stay open. Otherwise the Enter meant for one would send the message.
+    const b = models !== null && root.getElementById('pl-model');
+    if (b && !b.disabled) { modelMenu(b); menu.querySelectorAll('button')[models]?.focus(); }
   }
   const toHome = () => { if (desk) { selected = desk.at; desk.parked = true; } const via = view === 'desk' && desk?.via; leaveDesk(); past = null; if (via === 'organize' && talk) return showOrganize(); view = 'home'; render(); root.getElementById('pl-find').select(); };
 
   // ---------- menus ----------
+  let chosenAt = -1e9;            // when Enter was last pressed in a menu
   function openMenu(opener, items, place = root.querySelector('.top')) {
     if (menu) { const same = menu.opener === opener; closeMenu(); if (same) return; }
     menu = h('div', { className: 'menu', role: 'group' }, items);
@@ -512,6 +518,8 @@
     opener?.setAttribute('aria-expanded', 'false');
     if (focus) opener?.focus();
   }
+  // Moving on with Tab closes it, because an open menu takes the keys.
+  dialog.addEventListener('focusin', (e) => { if (menu && !menu.contains(e.target) && e.target !== menu.opener) closeMenu(false); });
   const item = (label, run, cls = '', more = null) => { const b = btn('', () => { closeMenu(false); run(); }, `item ${cls}`); b.append(h('span', { className: 'grow' }, label), more ?? ''); return b; };
 
   // ---------- which profile ----------
@@ -1015,7 +1023,7 @@
     setTimeout(() => toEnd(), 0);
     return [log, h('div', { className: 'say' }, input, go, modelButton(d.run))];
   }
-  const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : [`Sends ${what} to Claude, using your API key`, aiReady?.model && [' and ', h('span', { className: 'using' }, aiReady.model)], `. ${more}`]);
+  const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : [`Sends ${what} to Claude, using your API key`, aiReady?.model && [' and ', h('span', { className: 'using' }, running()?.model ?? aiReady.model)], `. ${more}`]);
   const NOT_BUSINESS = "No profile is sent.";
   // Claude knows the profiles that go with a prompt while it works on it, and no others.
   const whoFor = (d) => [...new Set([d.business && voiceNow(), ...attachedTo(d)].filter(Boolean))];
@@ -1123,10 +1131,11 @@
   // One choice for every chat and for Settings. It is kept beside the key, so the background script saves it.
   let savedAI = null, saving = null, picks = 0;      // the last answer from the background script, and a switch on its way there
   let pickedAt = -1e9;
+  // What is running keeps its model, so that is the one to show until it is done.
+  const running = () => ({ desk, business: voiceEdit, organize: talk }[view]?.run);
   function modelButton(busy) {
-    const now = aiReady?.ready && aiReady.models?.find((m) => m.id === aiReady.modelId);
+    const now = aiReady?.ready && aiReady.models?.find((m) => m.id === (running()?.modelId ?? aiReady.modelId));
     if (!now) return null;      // no key, or the old background script is still running
-    // Not while Claude works: what is running keeps its model.
     const b = btn('', () => modelMenu(b), 'quiet small', { id: 'pl-model', disabled: !!busy, 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Switch model' });
     nameModel(b, now);
     return h('div', { className: 'which' }, b);
@@ -1143,7 +1152,7 @@
   }
   // Changes only the button and the line that says what is used, so nothing typed or scrolled moves.
   function showModel() {
-    if ({ desk, business: voiceEdit, organize: talk }[view]?.run) return;      // it shows what is running now. The new one appears when that is done
+    if (running()) return;      // it shows what is running now. The new one appears when that is done
     const b = root.getElementById('pl-model'), now = aiReady.models?.find((m) => m.id === aiReady.modelId), uses = root.querySelector('.using');
     if (b && now) nameModel(b, now);
     if (uses) uses.textContent = aiReady.model;
@@ -1193,7 +1202,7 @@
   }
   // Sends one request to Claude through the background script. `on` has text(), tick(), done() and failed(), and only one of the last two is called, once.
   function askClaude(job, on) {
-    const run = { since: Date.now() };
+    const run = { since: Date.now(), modelId: aiReady?.modelId, model: aiReady?.model };
     let port, open = true;
     run.stop = () => { if (!open) return false; open = false; clearInterval(run.clock); try { port?.disconnect(); } catch { /* already closed */ } return true; };
     run.clock = setInterval(() => on.tick?.(), 1000);
@@ -1850,11 +1859,14 @@
       const all = [...menu.querySelectorAll('button')], i = all.indexOf(active);
       if (e.key === 'Escape' || combo === MENU_KEY) { stop(); return closeMenu(); }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); return all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1 + (i < 0))) % all.length]?.focus(); }
+      if (e.key === 'Enter') chosenAt = performance.now();
       if (['Tab', 'Enter', ' '].includes(e.key)) return;
       stop();
       if (/^[a-z]$/i.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) menu.querySelectorAll('.vpick')[LETTERS.indexOf(e.key.toLowerCase())]?.click();
       return;
     }
+    // Enter pressed twice in a menu: the second one lands in the message box, and must not send what is half written there.
+    if (e.key === 'Enter' && performance.now() - chosenAt < 500) return stop();
     if (view === 'home' || view === 'desk') {
       if (combo === MENU_KEY) { stop(); return businessMenu(); }
       const v = combo && voices.find((x) => x.key === combo);
@@ -1892,7 +1904,7 @@
       return;
     }
     if (view === 'business') {
-      if (e.key === 'Escape') { stop(); leave(fromVoiceForm); }
+      if (e.key === 'Escape') { stop(); if (!e.repeat) leave(fromVoiceForm); }
       else if (e.key === 'Enter' && !e.shiftKey && active?.id === 'pl-say') { stop(); if (!e.repeat) sayBusiness(); }
       else if (mainMod && (e.code === 'KeyS' || e.key === 'Enter')) { stop(); if (!e.repeat) saveVoice(); }
       return;

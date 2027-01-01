@@ -86,3 +86,37 @@ test('when a key may not use a model, the switch is right there', withLibrary(ow
   await r.button('Switch model', { exact: true }).click(); await r.p.locator('.which .menu').getByRole('button', { name: /^Haiku/ }).click(); await r.answer(same); await r.p.keyboard.press('Enter'); await r.wait(600);
   assert.equal(await last(r), HAIKU); assert.equal(await r.p.locator('.notice.wrong').count(), 0);
 }));
+
+// Agreed already, so a message that gets out by mistake would really be sent.
+async function agreed(r) { await r.sw.evaluate(() => KeyStore.agree()); await r.p.evaluate(() => dispatchEvent(new Event('focus'))); await r.wait(); }
+const keys = async (r, ...all) => { for (const k of all) await r.p.keyboard.press(k); };
+
+test('[P0] Enter pressed twice on a model picks it and sends nothing, in every chat', withLibrary(own, async (r) => {
+  await chat(r); await agreed(r);
+  const twice = async (what) => { await say(r).fill('half a thou'); await model(r).focus(); await keys(r, 'Enter', 'ArrowDown', 'Enter', 'Enter'); await r.wait(200); assert.equal((await r.calls()).length, 0, what); assert.equal(await say(r).inputValue(), 'half a thou', what); assert.equal(await on(r), 'pl-say', what); };
+  await twice('prompt'); await model(r).focus(); await keys(r, 'Enter', 'Enter', 'Enter'); await r.wait(200); assert.equal((await r.calls()).length, 0, 'three times on the button');
+  await keys(r, 'Escape'); await r.wait(); await r.button('Organize with Claude').click(); await r.wait(); await twice('organize');
+  await keys(r, 'Escape'); await r.wait(); await keys(r, 'Alt+KeyV'); await r.button('Add a profile').click(); await r.wait(); await twice('profile');
+  await r.wait(500); await r.answer(found); await keys(r, 'Enter'); await r.wait(600); assert.equal((await r.calls()).length, 1, 'a moment later Enter sends as always');
+}));
+
+test('a chat that is running keeps showing the model it runs on', withLibrary(own, async (r) => {
+  await chat(r); await agreed(r); await r.answer({ ...same, reply: 'x'.repeat(300) }, { delay: 300 }); await say(r).fill('one'); await keys(r, 'Enter'); await r.wait();
+  await keys(r, 'Escape'); await r.wait(); await r.button('Organize with Claude').click(); await r.wait(); await pick(r, /^Opus/); await r.wait(); await keys(r, 'Escape'); await r.wait();
+  await r.p.locator('#pl-list .row', { hasText: 'Hello' }).locator('button').first().click(); await r.wait();
+  assert.ok(await model(r).isDisabled(), 'still running'); assert.equal(await last(r), HAIKU); assert.match(await model(r).innerText(), /Haiku/); assert.match(await r.p.locator('.uses').innerText(), /and Haiku 5\.5\./);
+  await r.p.locator('#pl-model:enabled').waitFor({ timeout: 15000 }); assert.match(await model(r).innerText(), /Opus/); assert.match(await r.p.locator('.uses').innerText(), /and Opus 5\.6\./);
+}));
+
+test('the open menu: another tab saving leaves it open, and going back to the box closes it', withLibrary(own, async (r) => {
+  await chat(r); await agreed(r); const menu = r.p.locator('.which .menu'); await say(r).fill('not finished'); await model(r).click(); await keys(r, 'ArrowDown');
+  await r.sw.evaluate(async () => { const { library } = await chrome.storage.local.get('library'); library.folders[0].name = 'Letters'; await chrome.storage.local.set({ library, savedBy: 'x:1' }); }); await r.wait();
+  assert.equal(await menu.count(), 1); await keys(r, 'Enter'); await r.wait(); assert.equal((await r.calls()).length, 0); assert.match(await model(r).innerText(), /Sonnet/); assert.equal(await say(r).inputValue(), 'not finished');
+  await model(r).click(); await keys(r, 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab'); assert.equal(await on(r), 'pl-say'); assert.equal(await menu.count(), 0); await keys(r, 'End'); await r.p.keyboard.type(' def'); assert.equal(await say(r).inputValue(), 'not finished def');
+}));
+
+test('Esc held on the menu stays in the profile', withLibrary(own, async (r) => {
+  await r.open(); await r.claude({ ...found, kinds: [] }); await agreed(r); await keys(r, 'Alt+KeyV'); await r.button('Edit Rivera Plumbing').click(); await r.wait(); await say(r).fill('what do you think?'); await keys(r, 'Enter'); await r.wait(600);
+  await model(r).click(); for (let i = 0; i < 4; i++) { await r.p.keyboard.down('Escape'); await r.wait(30); } await r.p.keyboard.up('Escape'); await r.wait(200);
+  assert.equal(await r.p.locator('.which .menu').count(), 0); assert.equal(await r.p.locator('.turn.claude').count(), 1);
+}));
