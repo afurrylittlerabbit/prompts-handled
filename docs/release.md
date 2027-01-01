@@ -58,7 +58,7 @@ Your own prompts, with your business in them, one shortcut away. Works with Clau
 To add to the long description:
 
 ```
-Keep your prompts safe. Pick a place for a backup file once, and it updates by itself whenever you change something. It also holds a few older copies, so you can go back if you delete something by accident. The file stays where you put it. We never receive it.
+Keep your prompts and profiles safe. Pick a place for a backup file once, and it updates by itself whenever you change something. It also holds a few older copies, so you can go back if you delete something by accident. The file stays where you put it. We never receive it.
 ```
 
 ## Store privacy answers for 2.5.0 (draft, not handed in)

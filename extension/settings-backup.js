@@ -24,15 +24,15 @@ const line = (...buttons) => el('div', { className: 'line' }, ...buttons.filter(
 const para = (...words) => el('p', {}, ...words), soft = (...words) => el('p', { className: 'soft small' }, ...words);
 
 const SCREENS = {
-  offer: () => ['Keep your prompts safe', para('Your prompts are stored only in this browser. Save a backup file to your Documents, and it will update by itself whenever you change something.'), para('Next, a Save window will open. Just click ', el('b', {}, 'Save'), '.'),
+  offer: () => ['Keep your prompts and profiles safe', para('Your prompts and profiles are stored only in this browser. Save a backup file to your Documents, and it will update by itself whenever you change something.'), para('Next, a Save window will open. Just click ', el('b', {}, 'Save'), '.'),
     line(press('Choose where to save', () => choose(), 'main'), press('I already have a backup', openOld), press('Not now', turnOff, 'plain')), soft(WARN)],
-  off: () => ['Automatic backup', para(el('b', {}, 'Backups are off.'), safe.name ? ` The last one was saved to ${safe.name}. Changes since then aren't in it.` : ' Your prompts are stored only in this browser.'),
+  off: () => ['Automatic backup', para(el('b', {}, 'Backups are off.'), safe.name ? ` The last one was saved to ${safe.name}. Changes since then aren't in it.` : ' Your prompts and profiles are stored only in this browser.'),
     safe.name ? line(press('Turn on again', allow, 'main'), press('Choose where to save', () => choose()), press('I already have a backup', openOld)) : line(press('Choose where to save', () => choose(), 'main'), press('I already have a backup', openOld)), soft(WARN)],
   access: () => ['Keep your backup running', para(...(safe.at ? ['Your last backup was ', el('b', {}, PLData.when(safe.at)), '. '] : []), 'Now Chrome will ask if Prompts Handled can view and edit your backup file. Choose ', el('b', {}, 'Allow on every visit'), ', so it doesn\'t have to keep asking.'),
     line(press('Continue', allow, 'main'), press('Not now', turnOff, 'plain')), soft('If Chrome only shows "Allow", choose that. The backup then runs until you close this page, and we\'ll ask once more.')],
-  gone: () => ['Your backups have stopped', para(el('span', { className: 'wrong' }, 'Your backup file can\'t be found or read.'), ` ${safe.name ?? 'It'} may have been moved, renamed, changed or deleted. Your prompts are still in this browser.`), last(),
+  gone: () => ['Your backups have stopped', para(el('span', { className: 'wrong' }, 'Your backup file can\'t be found or read.'), ` ${safe.name ?? 'It'} may have been moved, renamed, changed or deleted. Your prompts and profiles are still in this browser.`), last(),
     line(press('Save a new backup file', () => choose(), 'main'), press('I already have a backup', openOld), press('Turn off', turnOff, 'plain')), soft(WARN)],
-  failed: () => ['Your backups have stopped', para(el('span', { className: 'wrong' }, 'The last backup didn\'t work.'), ' Your disk may be full, or another program may be using the file. Your prompts are still in this browser.'), last(),
+  failed: () => ['Your backups have stopped', para(el('span', { className: 'wrong' }, 'The last backup didn\'t work.'), ' Your disk may be full, or another program may be using the file. Your prompts and profiles are still in this browser.'), last(),
     line(press('Try again', retry, 'main'), press('Change location', () => choose()), press('Turn off', turnOff, 'plain'))],
   on: () => ['Automatic backup', para(el('b', {}, 'On.'), ' Last backup: ', el('b', {}, PLData.when(safe.at))), el('p', { className: 'soft' }, `Saved to ${safe.name}`),
     line(press('Change location', () => choose()), press('Turn off', turnOff, 'plain')), soft('Use more than one computer? Keep this file in your Google Drive folder, with a separate file for each computer.')],

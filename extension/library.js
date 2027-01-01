@@ -630,7 +630,7 @@
     makeB.append(icon('plus'), h('span', { className: 'grow' }, h('span', { className: 'title' }, `Ask Claude to write this prompt: "${q}"`), h('span', { className: 'sub' }, rows.length ? 'If none of these fit' : 'Nothing saved matches that')));
     pane.replaceChildren(...[
       folder && h('div', { className: 'bar' }, h('h2', {}, folder.name), btn('Rename', () => renameFolder(folder), 'quiet small'), btn('Delete folder', () => deleteFolder(folder), 'quiet small')),
-      offer && h('div', { className: 'setup' }, h('div', {}, h('h2', {}, 'Keep your prompts safe'), h('p', {}, 'They are stored only in this browser. Set up a backup file once, and it updates by itself.')), h('span', { className: 'go' }, btn('Not now', noBackup, 'quiet'), btn('Set up backup', () => openSettings(true), 'main'))),
+      offer && h('div', { className: 'setup' }, h('div', {}, h('h2', {}, 'Keep your prompts and profiles safe'), h('p', {}, 'They are stored only in this browser. Set up a backup file once, and it updates by itself.')), h('span', { className: 'go' }, btn('Not now', noBackup, 'quiet'), btn('Set up backup', () => openSettings(true), 'main'))),
       !q && !offer && !voices.length && h('div', { className: 'setup' }, h('div', {}, h('h2', {}, 'Start with a profile'), h('p', {}, 'Describe your business, a persona or a brand voice once. Chat about it or let Claude interview you, and your prompts carry it from then on.')), btn('Add a profile', () => startVoice(null), 'main')),
       waits.length > 0 && [h('div', { className: 'group' }, 'Not finished'), waits, many > 0 && btn(`Show ${many} more`, () => { allOpen = true; drawList(); }, 'quiet small'), rows.length > 0 && h('div', { className: 'group' }, 'Saved')],
       rows, q && row(ASK, makeB, null),
@@ -1781,7 +1781,7 @@
     }
     const { got } = found[at];
     const all = got.folders.flatMap((f) => f.prompts), here = `${plural(allPrompts().length, 'prompt')}${voices.length ? ` and ${plural(voices.length, 'profile')}` : ''}`;
-    if (!all.length && !got.voices?.length) return toast(`That ${found.length > 1 ? 'copy' : 'file'} has no prompts in it, so nothing was changed.`);
+    if (!all.length && !got.voices?.length) return toast(`That ${found.length > 1 ? 'copy' : 'file'} has no prompts or profiles in it, so nothing was changed.`);
     let how = await ask({ title: 'Use this backup?', more: `It has ${inIt(got)}.\n\nAdd puts in what you don't have yet and leaves everything here as it is.\nReplace swaps out the ${here} you have now.`, yes: 'Replace mine', also: 'Add to mine' });
     if (!how) return;
     if (how === true && allPrompts().length) { how = await ask({ title: 'Replace everything here?', more: `The ${here} you have now will be swapped for what's in the file.`, yes: 'Back up mine, then replace', look: 'main', also: 'Replace without a backup' }); if (!how) return; if (how !== 'also' && !await backup()) return; how = true; }

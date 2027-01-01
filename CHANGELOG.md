@@ -12,7 +12,7 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - It also holds up to five older copies. Restore lets you pick which one you want. Backup files from every earlier version still restore.
 - Settings shows when the last backup happened, with Change location and Turn off.
 - If the file is moved or deleted, or Chrome stops allowing it, a note near Back up says so, with one button to fix it.
-- New computer, or installed it again? In Settings, press I already have a backup. Your prompts come back, and the same file carries on.
+- New computer, or installed it again? In Settings, press I already have a backup. Your prompts and profiles come back, and the same file carries on.
 - Back up and Restore are still there. Your key and unfinished prompts are never in a backup.
 
 ## 2.4.0

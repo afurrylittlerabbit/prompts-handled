@@ -57,7 +57,7 @@ test("a key that was typed but not saved isn't lost by setting up a backup", wit
 test("a browser that can't do this is never offered it, and Back up still works", withLibrary({ ...own(), args: ['--disable-blink-features=FileSystemAccess,FileSystemAccessLocal'] }, async (r) => {
   const { p } = r; assert.ok(!await p.evaluate(() => 'showSaveFilePicker' in window));
   const s = await r.ctx.newPage(); await s.goto(`chrome-extension://${r.sw.url().split('/')[2]}/settings.html`); await s.waitForTimeout(500); assert.ok(!await s.locator('#backup').isVisible()); assert.equal(await s.evaluate(() => document.activeElement.id), 'key');
-  await p.bringToFront(); await r.open(); assert.equal(await p.getByText('Keep your prompts safe').count(), 0); const [file] = await Promise.all([p.waitForEvent('download'), btn(p, 'Back up').click()]); assert.match(file.suggestedFilename(), /^Prompts Handled Backup/);
+  await p.bringToFront(); await r.open(); assert.equal(await p.getByText('Keep your prompts and profiles safe').count(), 0); const [file] = await Promise.all([p.waitForEvent('download'), btn(p, 'Back up').click()]); assert.match(file.suggestedFilename(), /^Prompts Handled Backup/);
 }));
 
 test("a script on claude.ai's page can't touch the backup", withBackup(own(), async (r, t) => {

@@ -3,7 +3,7 @@ const { test } = require('node:test'), assert = require('assert/strict'), { with
 const { P, DAY, lib, own, windows, withBackup, titles, btn } = require('./backup-tools.cjs');
 
 test('the offer comes after the first prompt of their own, and Not now is the end of it', withBackup({}, async (r, t) => {
-  const { p } = r, offer = p.getByText('Keep your prompts safe');
+  const { p } = r, offer = p.getByText('Keep your prompts and profiles safe');
   await r.open(); assert.equal(await offer.count(), 0, 'not for the examples alone'); assert.equal(await p.locator('#pl-safe').count(), 0);
   await btn(p, 'New prompt').first().click(); await r.button('Write it myself').click().catch(() => {}); await p.locator('#pl-body').fill('Say hello to the crew.'); await p.keyboard.press('Control+s'); await r.wait(400); await p.keyboard.press('Escape'); await r.wait();
   await offer.waitFor(); await btn(p, 'Not now').click(); await r.wait();
@@ -22,7 +22,7 @@ test('someone who already has prompts sets it up with the keyboard, and sees it 
   const asked = JSON.parse(await s.evaluate(() => localStorage.getItem('asked')));
   assert.equal(asked.startIn, 'documents'); assert.match(asked.name, /^Prompts Handled Backup \d{4}-\d\d-\d\d \d{4}\.json$/);
   const files = await t.files(); assert.deepEqual(Object.keys(files), [asked.name]); assert.deepEqual(titles(files[asked.name]), ['Quote', 'Review']); assert.equal(files[asked.name].voices[0].name, 'Rivera Plumbing');
-  await s.getByText('Google Drive folder').first().waitFor(); await p.bringToFront(); assert.equal(await p.getByText('Keep your prompts safe').count(), 0); assert.equal(await p.locator('#pl-safe').count(), 0);
+  await s.getByText('Google Drive folder').first().waitFor(); await p.bringToFront(); assert.equal(await p.getByText('Keep your prompts and profiles safe').count(), 0); assert.equal(await p.locator('#pl-safe').count(), 0);
 }));
 
 test('changes are saved together, and looking, using, drafts and the key are not in it', withBackup(own(), async (r, t) => {
@@ -54,7 +54,7 @@ test('Cancel in the Save window changes nothing, and Not now in Settings turns t
   await btn(s, 'Choose where to save').click(); await s.getByText('No file was picked').waitFor(); assert.equal(await t.status(), undefined); assert.deepEqual(await t.files(), {});
   await btn(s, 'I already have a backup').click(); await s.getByText('No file was picked').waitFor();
   await btn(s, 'Not now').click(); await s.getByText('Backups are off.').waitFor(); assert.equal((await t.status()).on, false);
-  await r.p.bringToFront(); await r.open(); assert.equal(await r.p.getByText('Keep your prompts safe').count(), 0); await r.p.locator('#pl-safe').waitFor();
+  await r.p.bringToFront(); await r.open(); assert.equal(await r.p.getByText('Keep your prompts and profiles safe').count(), 0); await r.p.locator('#pl-safe').waitFor();
 }));
 
 test("Chrome's question: No leaves everything working, and Turn on again asks once more and goes on in the same file", withBackup(own(), async (r, t) => {
