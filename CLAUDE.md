@@ -57,6 +57,4 @@ npm run pack           makes both zips in dist/
 
 ## Reporting back
 
-**Answer what was asked, and only that.** Keep it short. Don't assume the owner asked for something else, and don't widen the question or redesign other parts of the product.
-
 Digital Beacon decides what the product does. Explain results in plain words, without code talk. Lead with what works and what doesn't, and give steps that can be followed one at a time. To try a build by hand, copy the new files over the installed folder (see "Updating" in `README.md`).
