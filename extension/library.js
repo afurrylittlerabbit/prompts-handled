@@ -164,7 +164,7 @@
   }
   const ICONS = {
     search: 'M7 12.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11ZM11 11l3.5 3.5', back: 'M10 3 5 8l5 5', down: 'm4 6 4 4 4-4', plus: 'M8 3v10M3 8h10', dots: 'M3.5 8h.01M8 8h.01M12.5 8h.01',
-    undo: 'M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M3 6.5l3-3M3 6.5l3 3', check: 'm3 8.5 3.5 3.5L13 4.5',
+    undo: 'M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M3 6.5l3-3M3 6.5l3 3', check: 'm3 8.5 3.5 3.5L13 4.5', copy: 'M6 6h7.5v7.5H6ZM10 6V2.5H2.5V10H6',
   };
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -847,10 +847,11 @@
     const has = !!d.body.trim(), changed = dirty(d), voice = voiceNow(), named = voices.length > 1 && voice && (PLData.addsBusiness(d) || PLData.usesVoice(d.body)) ? ` for ${voice.name}` : '';
     const toFill = d.tab === 'chat' && has && emptyOf(d).length > 0;
     const put = btn(toFill ? 'Fill in the blanks' : d.warned ? 'Put it in anyway' : `${changed ? 'Save and put' : 'Put'} in chat${named}`, () => (toFill ? toBlanks() : putIn()), 'main', { disabled: !has || (d.run && d.tab === 'chat'), title: `${MOD}+Enter` });
+    const copy = btn('', copyIt, 'quiet icon', { disabled: put.disabled, 'aria-label': 'Copy the prompt', title: 'Copy the prompt' }); copy.append(icon('copy'));
     const onField = d.tab === 'fill' && has && blanksOf(d).length > 0;
     foot.replaceChildren(...[hint('Esc', 'Your prompts', () => toHome()),
       d.warned ? h('span', { className: 'warn', role: 'alert' }, d.warned) : capture?.target === 'prompt' ? listenBtn('prompt', 'No new shortcut', 'Shortcut for this prompt', 'small', capture.done) : h('span', { className: 'typing' }, onField ? hint('Enter', 'Next', nextField) : d.tab === 'chat' && aiReady?.ready && hint('Enter', 'Send', () => say(d)), ' ', onField && hint('Shift+Enter', 'New line', () => newLine())),
-      h('span', { className: 'push' }, changed && has && btn('Save', () => saveDesk(d), '', { title: `${MOD}+S` }), has && put)].filter(Boolean));
+      h('span', { className: 'push' }, changed && has && btn('Save', () => saveDesk(d), '', { title: `${MOD}+S` }), has && !toFill && copy, has && put)].filter(Boolean));
   }
   function toBlanks() { desk.tab = 'fill'; render(); }
   function newLine() {
@@ -872,6 +873,15 @@
     const text = PLData.finished(PLData.assemble(d, valuesOf(d.body, d.values), voice));
     close(by); wasUsed(d.id);
     if (await send(text)) { if (Object.values(d.values).some(Boolean)) d.last = d.values; if (view !== 'desk' || desk !== d) { d.values = Object.create(null); d.back = false; } d.before = null; }
+  }
+
+  // The same text putIn() sends, for pasting anywhere. Nothing is saved or cleared.
+  async function copyIt() {
+    const d = desk;
+    try {
+      await navigator.clipboard.writeText(PLData.finished(PLData.assemble(d, valuesOf(d.body, d.values), voiceNow())).replace(/\r\n?/g, '\n'));
+      toast('Copied', null, 2000);
+    } catch { toast("The prompt couldn't be copied. Select the text by hand and copy it.", { label: 'OK', run() {} }); }
   }
 
   // The prompt may have been changed or deleted in another tab since it was opened here.
