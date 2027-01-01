@@ -8,7 +8,7 @@ test('a file that was deleted is not quietly made again, and one button makes a 
   assert.deepEqual(await t.files(), {}); assert.equal((await t.status()).problem, 'gone'); await s.getByText("can't be found or read").waitFor();
   await p.bringToFront(); await r.open(); assert.match(await p.locator('#pl-safe').innerText(), /Backups stopped\s*Fix/); await s.bringToFront();
   await t.set(s, { pick: 'New.json' }); await btn(s, 'Save a new backup file').click(); await s.getByText('Last backup:').waitFor();
-  assert.deepEqual(titles((await t.files())['New.json']), ['Quote', 'Review', 'Later']); await p.bringToFront(); assert.equal(await p.locator('#pl-safe').count(), 0);
+  assert.deepEqual(titles((await t.files())['New.json']), ['Quote', 'Review', 'Later']); await p.bringToFront(); assert.match(await p.locator('#pl-safe').innerText(), /^Automatic backup is on$/);
 }));
 
 test('a save that fails leaves the last good file alone, says so, and Try again works', withBackup(own(), async (r, t) => {

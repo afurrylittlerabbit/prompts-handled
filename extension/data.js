@@ -326,15 +326,17 @@ const PLData = (() => {
   const OLDER = 5, day = (x) => new Date(x.saved).toDateString();
   // What the file becomes. `was` is what it holds now, and `mine` says whether this browser wrote that.
   // `was` is kept as an older copy when it is from another day, when someone else wrote it, or when something in it is gone now and that day has no copy yet.
-  function nextBackup(was, now, mine) {
-    if (!was) return { file: now, same: false };
+  // `keep` is for right before everything gets replaced: the library as it is now goes in as an older copy too.
+  function nextBackup(was, now, mine, keep = false) {
+    if (!was) return { file: { ...now, ...(keep && { older: [now] }) }, same: false };
     const { older: had, ...last } = was, older = (Array.isArray(had) ? had : []).filter((x) => Array.isArray(x?.folders));
     const words = ({ saved, older: _, ...x }) => JSON.stringify(x), ids = (x) => [...x.folders.flatMap((f) => [f?.id, ...(f?.prompts ?? []).map((p) => p?.id)]), ...(x.voices ?? []).map((v) => v?.id)];
     const same = words(last) === words(now), here = new Set(ids(now));
     if (!same && (!mine || day(last) !== day(now) || (ids(last).some((id) => !here.has(id)) && !older.some((x) => day(x) === day(last))))) older.unshift(last);
+    if (keep) older.unshift(now);
     // Too many: a second copy from one day goes first, and then the oldest.
     while (older.length > OLDER) { const twin = older.findLastIndex((x, i) => i > 0 && day(x) === day(older[i - 1])); older.splice(twin > 0 ? twin : older.length - 1, 1); }
-    return { file: { ...now, ...(older.length && { older }) }, same };
+    return { file: { ...now, ...(older.length && { older }) }, same: same && !keep };
   }
   // Every copy in a backup file that can be read, newest first. An ordinary backup has one. `modified` is for a file from before the date was kept inside.
   function copies(data, modified, uid, hereKey) {

@@ -11,9 +11,10 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - From then on, the file updates by itself a few seconds after you add, change or delete a prompt, folder, shortcut or profile. It is one file, so your Documents don't fill up.
 - It also holds up to five older copies. Restore lets you pick which one you want. Backup files from every earlier version still restore.
 - Settings shows when the last backup happened, with Change location and Turn off.
-- If the file is moved or deleted, or Chrome stops allowing it, a note near Back up says so, with one button to fix it.
+- If the file is moved or deleted, or Chrome stops allowing it, a note under Restore says so, with one button to fix it.
 - New computer, or installed it again? In Settings, press I already have a backup. Your prompts and profiles come back, and the same file carries on.
-- Back up and Restore are still there. Your key and unfinished prompts are never in a backup.
+- **Back up now** updates that same file right away. It no longer puts a separate file in your downloads. If you have no backup file yet, it helps you set one up.
+- Restore is still there. Your key and unfinished prompts are never in a backup.
 
 ## 2.4.0
 

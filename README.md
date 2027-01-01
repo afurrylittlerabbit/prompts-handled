@@ -15,9 +15,9 @@ You need Node 22 or newer to make the zip. If someone gave you the zip, start at
 3. In `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the folder.
 4. Refresh claude.ai and press **Alt+Q**.
 
-**Updating:** press Alt+Q and click **Back up** first. Then copy the new files over the ones in the same folder, click the round arrow on the extension's card, and refresh claude.ai.
+**Updating:** press Alt+Q and click **Back up now** first (**Back up** before 2.5.0). Then copy the new files over the ones in the same folder, click the round arrow on the extension's card, and refresh claude.ai.
 
-> Loading the extension from a different folder, or clicking **Remove**, starts with an empty library. Chrome ties saved prompts to the folder. Use **Back up** and **Restore** to move them. If automatic backup was on, open Settings and press **I already have a backup**.
+> Loading the extension from a different folder, or clicking **Remove**, starts with an empty library. Chrome ties saved prompts to the folder. Use **Back up now** and **Restore** to move them. If automatic backup was on, open Settings and press **I already have a backup**.
 
 ## Work on it
 

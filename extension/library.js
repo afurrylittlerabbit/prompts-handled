@@ -593,7 +593,7 @@
       dropTarget(x, (kind) => (kind === 'prompt' ? 'drop' : null), (kind, id, after) => (kind === 'prompt' ? movePrompt(id, f.id, null) : moveFolder(id, f.id, after)));
       return x;
     }));
-    rail.replaceChildren(b(null, 'All prompts', allPrompts().length), list, plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn('Back up', backup), btn('Restore', () => root.getElementById('pl-file').click()), backupNote(),
+    rail.replaceChildren(b(null, 'All prompts', allPrompts().length), list, plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn(CAN_BACK_UP ? 'Back up now' : 'Back up', () => backup()), btn('Restore', () => root.getElementById('pl-file').click()), backupNote(),
       listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), dark, btn('Settings', () => openSettings())));
     list.scrollTop = railTop;
     if (!query && folderId !== railAt) { railAt = folderId; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }
@@ -1741,13 +1741,15 @@
   });
 
   // ---------- backups ----------
-  // The file is picked and written by the extension's own pages. Here it is only offered, and shown when it is off or stopped.
+  // The file is picked and written by the extension's own pages. Here it is offered, brought up to date, and shown.
+  // There is one backup file. Back up now updates that same file, and leads to setting it up when there isn't one yet.
   const CAN_BACK_UP = 'showSaveFilePicker' in window;
   // Something of the person's own: the examples that come with the extension aren't worth a question.
   const ownPrompts = () => allPrompts().some((p) => ![PLData.EXAMPLE, ...PLData.MORE].some((x) => x.body === p.body));
   async function noBackup() { safe = { on: false }; drawRail(); drawList(); root.getElementById('pl-find').focus(); await write({ backup: safe }); }
   function backupNote() {
-    if (!CAN_BACK_UP || !safe || (safe.on && !safe.problem)) return null;
+    if (!CAN_BACK_UP || !safe) return null;
+    if (safe.on && !safe.problem) return btn('Automatic backup is on', () => openSettings(true), '', { id: 'pl-safe' });
     const [said, act] = !safe.on ? ['Backups are off', 'Turn on'] : safe.problem === 'access' ? ['Backup paused', 'Continue'] : ['Backups stopped', 'Fix'];
     const b = btn(said, () => openSettings(true), safe.on ? 'bad' : '', { id: 'pl-safe' }); b.append(h('u', {}, act));
     return b;
@@ -1757,7 +1759,15 @@
     try { chrome.runtime.sendMessage({ type: 'open-settings', backup: backup === true }).catch(() => toast('To finish the update, open chrome://extensions and click the round arrow on Prompts Handled. Then refresh this page.')); }
     catch { toast('The extension was updated. Refresh this page and try again.'); }
   }
-  async function backup() {
+  async function backup(before = false) {
+    if (!CAN_BACK_UP || (before && !safe?.on)) return download();
+    if (!safe?.on || (safe.problem && !before)) return openSettings(true);
+    const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'backup-now', before })).catch(() => null);
+    toast(got?.ok ? `Backed up. ${got.name} is up to date.` : got ? "The backup didn't work. Your prompts and profiles are still here. Press Fix on the left to see why." : 'Refresh this page and try again.');
+    return !!got?.ok;
+  }
+  // A separate file: for a browser that can't keep one up to date, and right before everything gets replaced when no backup was set up.
+  async function download() {
     let file;
     try { file = PLData.backupOf(await chrome.storage.local.get(null), Date.now()); } catch { return toast('Refresh this page and try again.'); }
     const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
@@ -1784,7 +1794,7 @@
     if (!all.length && !got.voices?.length) return toast(`That ${found.length > 1 ? 'copy' : 'file'} has no prompts or profiles in it, so nothing was changed.`);
     let how = await ask({ title: 'Use this backup?', more: `It has ${inIt(got)}.\n\nAdd puts in what you don't have yet and leaves everything here as it is.\nReplace swaps out the ${here} you have now.`, yes: 'Replace mine', also: 'Add to mine' });
     if (!how) return;
-    if (how === true && allPrompts().length) { how = await ask({ title: 'Replace everything here?', more: `The ${here} you have now will be swapped for what's in the file.`, yes: 'Back up mine, then replace', look: 'main', also: 'Replace without a backup' }); if (!how) return; if (how !== 'also' && !await backup()) return; how = true; }
+    if (how === true && allPrompts().length) { how = await ask({ title: 'Replace everything here?', more: `The ${here} you have now will be swapped for what's in the file.`, yes: 'Back up mine, then replace', look: 'main', also: 'Replace without a backup' }); if (!how) return; if (how !== 'also' && !await backup(true)) return; how = true; }
     try {
       // What is on screen counts, in case the storage was emptied while this tab was open.
       const before = { ...await chrome.storage.local.get(null), library: lib, voices, voiceId };

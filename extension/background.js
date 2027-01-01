@@ -59,10 +59,10 @@ const tellTabs = () => tabs.postMessage('changed');
 let line = Promise.resolve();
 const inLine = (work) => (line = line.then(work, work));
 // Saves when there is something new. Also finds out whether Chrome still lets us and whether the file is still there, so what people read about it is true.
-const saveBackup = (turnOn = false) => inLine(async () => {
+const saveBackup = (turnOn = false, before = false) => inLine(async () => {
   const { backup: was = {}, library } = await chrome.storage.local.get(['backup', 'library']);
   if ((!was.on && !turnOn) || !Array.isArray(library?.folders)) return was;
-  return BackupFile.save(await BackupFile.handle().catch(() => null));
+  return BackupFile.save(await BackupFile.handle().catch(() => null), before);
 });
 // Changes that come quickly after each other become one save.
 let soon;
@@ -113,6 +113,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     chrome.storage.session.get(at).then(async (got) => { await chrome.storage.session.remove(at); reply({ open: Date.now() - (got[at] ?? 0) < 60000 }); }, () => reply({ open: false }));
     return true;
   }
+  // Back up now, in the library. It gets to know how that went, and nothing about the file but its name.
+  if (m?.type === 'backup-now') { if (!fromLibrary(sender)) { reply({ ok: false }); return; } saveBackup(false, m.before === true).then((b) => reply({ ok: !!b.on && !b.problem, name: b.name }), () => reply({ ok: false })); return true; }
   // `backup`: the settings page starts at the backup, also when it is open already.
   if (m?.type === 'open-settings') { (m.backup ? chrome.storage.session.set({ toBackup: Date.now() }) : Promise.resolve()).finally(() => chrome.runtime.openOptionsPage()); reply({ ok: true }); return; }
   if (m?.type === 'ai-ready') { aiState().then(reply, () => reply({ ok: false })); return true; }

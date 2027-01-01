@@ -21,6 +21,7 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.
 
 - **One backup file that updates itself, with older copies inside it.** The owner didn't want Documents to fill up. The copies are there so that deleting something by accident can't overwrite the only good one.
+- **There is one backup, not two.** Back up now and the automatic saves go to the same file. A button that put separate copies in Downloads, next to a file that updates itself, confused the owner. A separate file is made only in a browser that can't keep one up to date, and right before everything gets replaced when no backup was set up.
 - **Restoring never turns on automatic backup, and never changes the file.** They are two different wishes.
 - **The backup is offered once.** Not now leaves only a small note. The examples that come with the extension don't count as prompts worth a question.
 

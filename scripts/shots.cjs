@@ -26,7 +26,7 @@ const { start, BUSINESS } = require('../test/browser/helpers.cjs'), { own, tools
     await m.open(); await m.shot(`${tag}-9-many-folders`); await m.stop();
     const b = await start({ ...options, ...own() }), t = await tools(b), two = (n) => b.shot(`${tag}-${n}`), see = (n, page) => b.shot(`${tag}-${n}`, page);
     await b.open(); await two('15-backup-offer'); let set = await t.settings(); await set.waitForTimeout(300); await see('16-backup-set-up', set);
-    await btn(set, 'Choose where to save').click(); await set.getByText('Last backup:').waitFor(); await set.waitForTimeout(300); await see('17-backup-on', set);
+    await btn(set, 'Choose where to save').click(); await set.getByText('Last backup:').waitFor(); await set.waitForTimeout(300); await see('17-backup-on', set); await b.p.bringToFront(); await b.wait(); await two('17b-library-backup-on');
     const [name] = Object.keys(await t.files()), file = (await t.files())[name]; file.older = [1, 4].map((n) => ({ ...file, saved: file.saved - n * 86400000 }));
     await b.p.bringToFront(); await b.p.locator('#pl-file').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) }); await b.wait(400); await two('18-pick-a-copy'); await b.p.keyboard.press('Escape'); await b.wait();
     await t.access('prompt'); await set.reload(); await set.getByText('Keep your backup running').waitFor(); await set.waitForTimeout(300); await see('19-backup-question', set); await b.p.bringToFront(); await b.wait(); await two('20-backup-paused');

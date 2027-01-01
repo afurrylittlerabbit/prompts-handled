@@ -125,3 +125,7 @@ t('the copies in a file: newest first, damaged ones left out, and files from bef
 t('the day of a copy is said the way people say it', () => {
   like(D.when(noon, noon + 1000), /^today at /); like(D.when(noon, noon + DAY), /^yesterday at /); like(D.when(noon, noon + 5 * DAY), /^December 20 at /); like(D.when(noon, noon + 400 * DAY), /^December 20, 2026 at /);
 });
+t('right before everything is replaced, the library as it is goes in as an older copy, also when nothing changed', () => {
+  const now = D.backupOf(stored('a', 'b'), noon), { file, same } = D.nextBackup(now, D.backupOf(stored('a', 'b'), noon + 1000), true, true); yes(!same); eq(file.older.map(inside), ['a,b']);
+  eq(D.nextBackup(file, D.backupOf(stored('z'), noon + 2000), true).file.older.map(inside), ['a,b']);
+});

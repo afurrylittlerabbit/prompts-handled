@@ -36,13 +36,13 @@ const BackupFile = (() => {
 
   const problemIn = (e) => ({ NotAllowedError: 'access', NotFoundError: 'gone' }[e?.name] ?? 'failed');
   // Brings the file up to date and gives back how that went. Chrome would quietly make a new file when this one was moved or deleted, so it is read first.
-  async function write(h, was, all) {
+  async function write(h, was, all, before) {
     if (!h) return { problem: 'gone' };
     try {
       if (await h.queryPermission({ mode: 'readwrite' }) !== 'granted') return { problem: 'access' };
       const safe = await kept(), { empty, data } = await read(h), old = data ?? safe ?? null;
       if (!empty && !data) return { problem: 'gone' };        // something else was saved over it. Not ours to replace
-      const { file, same } = PLData.nextBackup(old, PLData.backupOf(all, Date.now()), old?.saved === was.at);
+      const { file, same } = PLData.nextBackup(old, PLData.backupOf(all, Date.now()), old?.saved === was.at, before);
       if (same && data) { await keep(null); return { at: old.saved }; }
       const text = JSON.stringify(file, null, 2), out = await h.createWritable();
       try { await out.write(text); await out.close(); } catch (e) { await out.abort().catch(() => {}); throw e; }
@@ -51,9 +51,9 @@ const BackupFile = (() => {
       return { at: file.saved };
     } catch (e) { console.warn('[Prompts Handled]', e); return { problem: problemIn(e) }; }
   }
-  // Writes the file and says in chrome.storage how it went.
-  async function save(h) {
-    const all = await chrome.storage.local.get(null), was = all.backup ?? {}, got = await write(h, was, all), now = { on: true, at: got.at ?? was.at, name: h?.name ?? was.name, problem: got.problem };
+  // Writes the file and says in chrome.storage how it went. `before` is for right before everything gets replaced.
+  async function save(h, before = false) {
+    const all = await chrome.storage.local.get(null), was = all.backup ?? {}, got = await write(h, was, all, before), now = { on: true, at: got.at ?? was.at, name: h?.name ?? was.name, problem: got.problem };
     if (JSON.stringify(now) !== JSON.stringify({ on: was.on, at: was.at, name: was.name, problem: was.problem })) await chrome.storage.local.set({ backup: now });
     return now;
   }

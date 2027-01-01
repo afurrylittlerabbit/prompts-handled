@@ -72,7 +72,8 @@ test('Settings needs no key for this, turns open tabs, and goes back to followin
 
 test('a backup neither holds the look nor changes it', withLibrary({ seed: { ...own.seed, theme: 'dark' } }, async (r) => {
   const { p } = r, fs = require('fs');
-  await r.open(); const [file] = await Promise.all([p.waitForEvent('download'), r.button('Back up').click()]), saved = fs.readFileSync(await file.path(), 'utf8');
+  await r.open(); await p.locator('#pl-file').setInputFiles(require('path').join(__dirname, '../fixtures/backup-1.7.1.json')); await r.button('Replace mine').click();
+  const [file] = await Promise.all([p.waitForEvent('download'), r.button('Back up mine, then replace').click()]), saved = fs.readFileSync(await file.path(), 'utf8'); await p.getByText('Backup restored').waitFor();
   assert.ok(!('theme' in JSON.parse(saved)));
   await p.locator('#pl-file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...JSON.parse(saved), theme: 'light' })) });
   await r.button('Replace mine').click(); await r.button('Replace without a backup').click(); await p.getByText('Backup restored').waitFor();

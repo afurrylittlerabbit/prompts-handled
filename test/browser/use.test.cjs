@@ -94,7 +94,7 @@ test('a library from 1.7.1 keeps every prompt, and its old codes are changed onc
 const many = { seed: { voices: [BUSINESS], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, name: `Folder ${i + 1}`, prompts: [{ id: `p${i}`, title: `Prompt ${i + 1}`, body: 'Say hello.', key: null }] })) } } };
 // The part of something a person can really see: nothing cut off by a scrolling area or by the panel.
 const inView = (el) => el.evaluate((e) => { const a = e.getBoundingClientRect(), hit = (y) => { const x = e.getRootNode().elementFromPoint(a.left + 12, y); return x === e || e.contains(x); }; return hit(a.top + 3) && hit(a.bottom - 3); });
-const always = ['All prompts 25', 'New folder', 'Organize with Claude', 'Back up', 'Restore', /^Opens with/, 'Settings'];
+const always = ['All prompts 25', 'New folder', 'Organize with Claude', 'Back up now', 'Restore', /^Opens with/, 'Settings'];
 
 for (const [name, size] of [['a normal window', [1440, 900]], ['a small laptop', [1280, 600]], ['a narrow window', [620, 860]]]) test(`many folders never push the options away, in ${name}`, withLibrary({ ...many, size }, async (r) => {
   const { p } = r, rail = p.getByRole('navigation', { name: 'Folders' }), find = (n) => rail.getByRole('button', { name: n, exact: typeof n === 'string' });

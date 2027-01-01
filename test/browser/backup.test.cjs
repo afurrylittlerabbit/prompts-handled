@@ -22,7 +22,7 @@ test('someone who already has prompts sets it up with the keyboard, and sees it 
   const asked = JSON.parse(await s.evaluate(() => localStorage.getItem('asked')));
   assert.equal(asked.startIn, 'documents'); assert.match(asked.name, /^Prompts Handled Backup \d{4}-\d\d-\d\d \d{4}\.json$/);
   const files = await t.files(); assert.deepEqual(Object.keys(files), [asked.name]); assert.deepEqual(titles(files[asked.name]), ['Quote', 'Review']); assert.equal(files[asked.name].voices[0].name, 'Rivera Plumbing');
-  await s.getByText('Google Drive folder').first().waitFor(); await p.bringToFront(); assert.equal(await p.getByText('Keep your prompts and profiles safe').count(), 0); assert.equal(await p.locator('#pl-safe').count(), 0);
+  await s.getByText('Google Drive folder').first().waitFor(); await p.bringToFront(); assert.equal(await p.getByText('Keep your prompts and profiles safe').count(), 0); assert.match(await p.locator('#pl-safe').innerText(), /^Automatic backup is on$/);
 }));
 
 test('changes are saved together, and looking, using, drafts and the key are not in it', withBackup(own(), async (r, t) => {
@@ -68,12 +68,34 @@ test("Chrome's question: No leaves everything working, and Turn on again asks on
 }));
 
 test('access that ends when Settings closes shows in the library without waiting for a change, and nothing says it was saved', withBackup(own(), async (r, t) => {
-  const { p } = r, s = await t.setUp(), at = (await t.status()).at; await p.bringToFront(); await r.open(); assert.equal(await p.locator('#pl-safe').count(), 0);
-  await t.access('prompt'); await s.close({ runBeforeUnload: true }); await p.locator('#pl-safe').waitFor({ timeout: 5000 });
+  const { p } = r, s = await t.setUp(), at = (await t.status()).at; await p.bringToFront(); await r.open(); await p.getByText('Automatic backup is on').waitFor();
+  await t.access('prompt'); await s.close({ runBeforeUnload: true }); await p.getByText('Backup paused').waitFor({ timeout: 5000 });
   await t.add('Later'); await t.saved(); assert.deepEqual(await t.status(), { on: true, at, name: (await t.status()).name, problem: 'access' });
 }));
 
 test('Settings opened for the key starts at the key, not at the backup', withBackup(own(), async (r) => {
   const { p } = r; await r.open(); await btn(p, 'New prompt').first().click(); await r.wait();
   const [s] = await Promise.all([r.ctx.waitForEvent('page'), btn(p, 'Open Settings').click()]); await s.locator('#backup').waitFor(); await s.waitForTimeout(400); assert.equal(await s.evaluate(() => document.activeElement.id), 'key');
+}));
+
+test('Back up now brings the same file up to date at once, and never makes a second one', withBackup(own(), async (r, t) => {
+  const { p } = r, s = await t.setUp(), [name] = Object.keys(await t.files()); let downloads = 0; p.on('download', () => downloads++); await p.bringToFront(); await r.open();
+  await t.add('Later'); await btn(p, 'Back up now').click(); await p.getByText(`Backed up. ${name} is up to date.`).waitFor({ timeout: 2500 });
+  assert.deepEqual(Object.keys(await t.files()), [name]); assert.deepEqual(titles((await t.files())[name]), ['Quote', 'Review', 'Later']);
+  await btn(p, 'Back up now').click(); await r.wait(400); assert.equal((await t.files())[name].older, undefined, 'pressing it again adds nothing');
+  await r.sw.evaluate(() => { globalThis.FULL = true; }); await t.add('More'); await btn(p, 'Back up now').click(); await p.getByText("The backup didn't work").waitFor(); assert.match(await p.locator('#pl-safe').innerText(), /Backups stopped/);
+  await r.sw.evaluate(() => { globalThis.FULL = false; }); assert.equal(downloads, 0); await s.close();
+}));
+
+test('Back up now leads to setting it up when there is no backup file yet, also after Not now', withBackup(own(), async (r) => {
+  const { p } = r; await r.open(); await btn(p, 'Not now').click(); await r.wait();
+  const [s] = await Promise.all([r.ctx.waitForEvent('page'), btn(p, 'Back up now').click()]); await s.getByText('Backups are off.').waitFor(); await s.waitForTimeout(300);
+  assert.equal(await s.evaluate(() => document.activeElement.textContent), 'Choose where to save');
+}));
+
+test('replacing everything first puts what you have in the same file, as an older copy', withBackup(own(), async (r, t) => {
+  const { p } = r; await t.setUp(); const [name] = Object.keys(await t.files()); let downloads = 0; p.on('download', () => downloads++); await p.bringToFront(); await r.open();
+  await p.locator('#pl-file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 3, folders: lib(P('n', 'New')).folders, voices: [], versions: {} })) });
+  await btn(p, 'Replace mine').click(); await btn(p, 'Back up mine, then replace').click(); await p.getByText('Backup restored').waitFor(); await t.saved();
+  const file = (await t.files())[name]; assert.deepEqual([titles(file), file.older.map(titles), downloads], [['New'], [['Quote', 'Review']], 0]);
 }));
