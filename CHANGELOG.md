@@ -14,6 +14,9 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 **Your business is in every prompt**
 - "Voice" is now "business", with room for who signs, why people pick it, and facts to get right.
 - It goes in front of every prompt, unless you untick it for that prompt.
+- Fill in your business yourself, chat with Claude to do it, or mix the two. The form and the chat are side by side.
+- Ask Claude to look your business up. It searches the web, fills in the boxes and shows which pages it used. You check it, and nothing is saved until you press Save. This needs your API key, and each search costs 1 cent on top of normal use.
+- Claude now knows your business when it writes or changes a prompt. Who signs and your writing samples aren't sent, and nothing is when you untick the business. You'll be asked to agree to the new list of what gets sent.
 
 **Finding and using**
 - A search box is ready as soon as it opens. Typing never runs a prompt anymore.

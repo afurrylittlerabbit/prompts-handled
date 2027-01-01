@@ -28,7 +28,7 @@ npm run pack           makes both zips in dist/
 
 1. **Never send a message for the person.** The extension fills the message box. Pressing send is theirs. A held or doubled Enter must not reach Claude's page.
 2. **Never lose what someone typed or saved.** Libraries, businesses, versions and backups from every 1.x version must keep working. Storage changes need a one-time conversion and a test.
-3. **Never send more to Anthropic than the consent screen lists.** What a person told it about their business is never sent by the Claude features. If the list has to grow: change the consent text, raise `TERMS` in `keystore.js`, and update the privacy policy.
+3. **Never send more to Anthropic than the consent screen lists.** When Claude works on a prompt, who signs and the writing samples stay out, and a business that is unticked isn't sent at all. Organize never sends the business. If the list has to grow: change the consent text, raise `TERMS` in `keystore.js`, and update the privacy policy.
 4. **Never let the API key reach claude.ai's page or `chrome.storage`.** It lives in `keystore.js`, and only the settings page may save it.
 5. **Never add a permission, a remote script, analytics or another server.** The store listing and privacy policy promise this.
 6. **Never move, rename or delete `index.html` or `.nojekyll`.** They are the live privacy page (see `docs/release.md`).

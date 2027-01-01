@@ -10,7 +10,10 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 - [ ] Put a prompt in an empty box, then below something already typed. Nothing sends by itself, also when Enter is pressed twice.
 - [ ] In Settings, test the key with Haiku 5.5, the standard choice. Then have Claude write a prompt with blanks, change it by chat twice, fill it in, change it again, and use it.
 - [ ] Make it better, including answering Claude's questions.
-- [ ] Add a business, and let Claude fill in its boxes from a writing sample.
+- [ ] Add a business by typing in the form only, and save it.
+- [ ] Add a business by chatting: ask Claude to look it up. Check that what it filled in is true, that the "Found on" links open the right pages, and what the searches cost in the Claude Console. Try a name that several businesses share.
+- [ ] Do both at once: type in a box while Claude works, then ask for a change, then Undo.
+- [ ] Fill in the empty boxes from a writing sample.
 - [ ] Organize with Claude: agree to a few steps, then Undo.
 - [ ] Refresh halfway through a prompt and carry on.
 - [ ] With more folders than fit, scroll them with the wheel. New folder, Settings and the other options stay in place.
@@ -30,7 +33,6 @@ See `docs/release.md`: privacy policy in both places, listing, privacy answers, 
 
 These came out of testing. Ask the owner first.
 
-- Claude's create and change features don't know what the business does, because that isn't sent. Sending it could make better prompts. It would need a new consent and a new policy.
 - Keep the chat about a prompt after a refresh.
 - Show names instead of `{{ }}` inside the text editor too.
 - A way to use the Claude features without an API key, by putting the request in the open chat.

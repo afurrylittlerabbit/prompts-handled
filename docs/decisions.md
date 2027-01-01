@@ -5,6 +5,8 @@ Read this before removing something that looks unnecessary. Most of it was learn
 ## The product
 
 - **One screen for each prompt.** In 1.7.1, using, editing, improving and chatting were separate screens, and moving between them lost work. There were six ways to ask Claude for help with a prompt. Don't add a second place to do the same thing.
+- **A business can be filled in both ways, on one screen.** The form works alone, without a key. The chat beside it fills in the same boxes. People can mix them, so an answer never touches a box that was typed in while Claude worked, and changes a full box only when the person asked. The owner asked for both. Don't replace one with the other.
+- **Nothing Claude finds is saved by itself.** Many businesses share a name, and these words go to real customers.
 - **The business is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.
 - **Leaving never asks.** Unfinished prompts wait on the first screen. Only a half-filled business asks, because it isn't kept.
@@ -21,7 +23,9 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **After typed words, the prompt goes below the last block,** never inside a list, quote or code block.
 - **Drafts are saved every 1.5 seconds and when the page closes.** Another tab can hold a copy (`away`), and it must give way to what was saved.
 - **Undo puts back only what was deleted,** so it still works after another tab has saved.
-- **Claude's view of a prompt never includes the business.** `withoutBusiness()` also removes it from text pasted back in.
+- **The business travels beside a prompt, never inside it.** Claude gets it as its own field (`aboutBusiness()`) and is told not to copy its facts into the text, because it is added above the prompt anyway and can be switched. `withoutBusiness()` also removes it from text pasted back in.
+- **The web tools are called `direct`.** Otherwise the results pass through a code step and we couldn't check which pages were really found. A link Claude gives that no search or page returned is dropped.
+- **Only the last piece of text in an answer counts.** Around a search, Claude can write other text first. A long search also comes back in parts (`pause_turn`), and has to be handed back exactly as it came.
 - **Blanks are named by what they ask for (`pl-fill-...`), not by position.** With positions, a blank added by Claude moved what was being typed into the wrong box.
 - **The folder inside the zip is called "Prompt Library For Claude Chrome Extension".** That is the name on people's computers, so copying over it updates it.
 - **The toolbar button opens the library even in a tab from before the install.** It reloads the tab and opens once it has loaded (`open:<tab>`).

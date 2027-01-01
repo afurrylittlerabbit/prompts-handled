@@ -11,7 +11,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | `variables.js` | same | Reads blanks: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Puts text in Claude's message box. It has to be in the page to reach Claude's editor |
 | `background.js` | background | Toolbar button, settings requests, and every request to Claude |
-| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming |
+| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for the business form |
 | `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers |
 | `keystore.js` | background | The API key, encrypted in its own database, the chosen model, and the person's OK (`TERMS`) |
 | `settings.*` | the extension's own page | Adding, testing and removing the key |
@@ -35,6 +35,8 @@ A **desk** is one open prompt: its text, what was typed in its blanks (`values`)
 | `worth(d)` | Should it survive a refresh? |
 | `meetSaved(d)`, `meetNewer(d)` | The saved prompt changed or was deleted elsewhere. What now? |
 | `putIn()` | The checks before a prompt goes into the chat |
+
+`voiceEdit` is the open business form: its boxes (`data`), the chat beside it (`talk`, `input`) and its Undo steps. `sayBusiness()` asks Claude, and `fillBoxes()` decides what may go into the form.
 
 Everything is drawn inside a shadow root, so claude.ai's styles and ours never touch. Styles are at the top of `library.js`.
 

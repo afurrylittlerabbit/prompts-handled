@@ -284,8 +284,9 @@
     .notice{border:1px solid var(--line);background:var(--tint);border-radius:10px;padding:11px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.notice p{flex:1 1 220px;overflow-wrap:anywhere}.notice.wrong{background:var(--cutbg)}.notice small{display:block;color:var(--soft);font-size:13px}.notice .warn{color:var(--bad);flex-basis:100%}
     .right>.notice{margin:0 20px 12px}
 
-    .biz{overflow:auto!important;padding:20px 24px 28px;display:flex;flex-direction:column;gap:18px}.biz>*{flex:none;width:100%;max-width:820px;margin-inline:auto}.biz .lead{color:var(--soft);margin-top:4px}
-    .biz textarea.tall{min-height:110px;max-height:260px}.biz textarea.short{max-height:110px}.biz .fresh{background:var(--add)}
+    .form2{display:flex;flex-direction:column;min-height:0}.form2 .changed{margin:0}.form2 .biz{flex:1;min-height:0}.sources a{color:var(--main)}
+    .biz{overflow:auto;padding:20px 24px 28px;display:flex;flex-direction:column;gap:18px}.biz>*{flex:none;width:100%;max-width:820px;margin-inline:auto}.biz .lead{color:var(--soft);margin-top:4px}
+    .biz textarea.tall{min-height:110px;max-height:260px}.biz .fresh{background:var(--add)}
     .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
     .from{border-radius:12px;background:var(--tint);padding:16px 18px;display:grid;gap:10px}.from .line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
     .err{color:var(--bad);font-weight:600}
@@ -745,7 +746,7 @@
     const keep = side.querySelector('.doc')?.scrollTop ?? 0, showBiz = side.querySelector('.doc details')?.open, editing = d.doc === 'edit';
     if (editing && side.querySelector('#pl-body') && now !== 'again') { drawBlankbar(d); return; }
     const voice = voiceNow(), places = PLData.needsVoice(d.body), swap = btn(editing ? 'Done' : 'Edit the text', () => { d.doc = editing ? 'read' : 'edit'; d.naming = null; d.before = null; render(); if (!editing) root.getElementById('pl-body')?.focus(); }, 'small');
-    const include = h('input', { type: 'checkbox', id: 'pl-include', checked: d.business, on: { change: (e) => { d.business = e.target.checked; paint(); root.getElementById('pl-include')?.focus(); } } });
+    const include = h('input', { type: 'checkbox', id: 'pl-include', checked: d.business, on: { change: (e) => { d.business = e.target.checked; paint(); const uses = d.tab === 'chat' && d.body.trim() && root.querySelector('.uses'); if (uses) uses.textContent = usesDesk(d, 'this prompt', 'this chat', 'your folder names'); root.getElementById('pl-include')?.focus(); } } });
     const head = [h('div', { className: 'dochead' }, h('h3', {}, editing ? (d.body.trim() ? 'The text' : 'Or paste a prompt you already have') : 'What goes into the chat'), d.body.trim() ? swap : btn("Use what's in Claude's message box", fromBox, 'small')),
       (d.before != null || d.undo.length > 0 || d.redo.length > 0) && !editing && !d.run && h('div', { className: `changed${d.before == null ? ' calm' : ''}`, role: 'status' }, h('b', {}, d.before == null ? (d.undo.length ? 'Changed with Claude earlier' : 'You undid the changes') : d.cuts ? 'What was added and removed' : freshLines(d) ? 'Claude changed the highlighted lines' : 'Claude took something out'), d.before != null && btn(d.cuts ? 'Show the result' : 'Show what was removed', () => { d.cuts = !d.cuts; d.look = true; paint(); }, 'small'), d.undo.length > 0 && btn('Undo', () => undo(), 'small'), d.redo.length > 0 && btn('Redo', () => undo(true), 'small')),
       d.problem && h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, d.problem)),
@@ -917,7 +918,7 @@
   }
   // Leaves a screen. A prompt never needs a question, because it waits on the first screen. A business does.
   async function leave(then = toHome) {
-    if (view === 'business' && voiceDirty() && !await ask({ title: 'Leave without saving?', more: 'Your changes to this business will be lost.', yes: 'Discard changes', no: 'Keep editing' })) return;
+    if (view === 'business' && voiceDirty() && !await ask({ title: 'Leave without saving?', more: voiceEdit.run ? 'Claude is still working. Its answer and your changes to this business will be lost.' : 'Your changes to this business will be lost.', yes: 'Discard changes', no: 'Keep editing' })) return;
     then();
   }
 
@@ -925,7 +926,7 @@
   // The page never sees the API key. It opens a connection to the background script, which does the asking.
   const AI_MAX = 60000;
   const tooLong = (text) => `That's ${text.length.toLocaleString()} characters. Claude can take up to ${AI_MAX.toLocaleString()} here.`;
-  const doingText = (x) => { const n = Math.floor((Date.now() - x.since) / 1000); return `${x.text ? 'Claude is writing' : 'Claude is thinking'}${n > 2 ? `, ${n} seconds so far` : ''}`; };
+  const doingText = (x) => { const n = Math.floor((Date.now() - x.since) / 1000); return `${x.text ? 'Claude is writing' : x.step === 'search' ? 'Claude is searching the web' : x.step === 'read' ? 'Claude is reading a web page' : 'Claude is thinking'}${n > 2 ? `, ${n} seconds so far` : ''}`; };
   const showDoing = (x) => { const d = root.querySelector('.doing'); if (d) d.textContent = doingText(x); };
   const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add blanks for what changes each time'], ['Make it easier to follow']];
   const STARTS = ['A reply to a bad review', 'A follow-up after a sales call', 'A job post that attracts the right people'];
@@ -936,18 +937,22 @@
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [input, h('div', {}, go), ideas], h('p', { className: 'sub uses' }, usesText('what you type and your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [input, h('div', {}, go), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
       d.talk.map((t) => h('div', { className: `turn ${t.from}` }, t.text)),
       d.run && [h('div', { className: 'turn claude live', hidden: !d.text || d.writing }, d.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(d)), btn('Stop', () => stop(d), 'small')), h('p', { className: 'sub' }, "You can carry on with something else. It'll be waiting here.")],
       trouble(d.error), ideas,
-      h('p', { className: 'sub uses' }, usesText('this prompt, this chat and your folder names')));
+      h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names')));
     setTimeout(() => toEnd(), 0);
     return [log, h('div', { className: 'say' }, input, go)];
   }
-  const usesText = (what) => (aiReady && !aiReady.ready ? '' : `Sends ${what} to Claude, using your API key${aiReady?.model ? ` and ${aiReady.model}` : ''}. What you told it about your business isn't sent.`);
+  const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : `Sends ${what} to Claude, using your API key${aiReady?.model ? ` and ${aiReady.model}` : ''}. ${more}`);
+  const NOT_BUSINESS = "What you told it about your business isn't sent.";
+  // Claude knows the business while it works on a prompt, unless the business is left out of that prompt.
+  const aboutFor = (d) => (voiceNow() && d.business ? PLData.aboutBusiness(voiceNow()) : null);
+  const usesDesk = (d, ...what) => { const about = aboutFor(d), all = about ? [...what, `what you told it about ${voiceNow().name}`] : what; return usesText(`${all.slice(0, -1).join(', ')} and ${all.at(-1)}`, about ? 'Who signs and your writing samples stay here.' : NOT_BUSINESS); };
   // Shows the end of the chat, but never scrolls past the newest question and the start of its answer.
   let stay = null;
   const toEnd = () => {
@@ -977,6 +982,8 @@
       : asked ? { mode: 'improve', kind: 'auto', text: d.body, wish: asked.wish, folders, mayAsk: false, answers: [{ question: asked.questions.join(' ').slice(0, 500), answer: text }] }
         : mode === 'improve' ? { mode: 'improve', kind: 'auto', text: d.body, wish: '', folders, mayAsk: true }
           : { mode: 'chat', title: d.title, text: d.body, talk: sentTalk(d) };
+    const about = aboutFor(d);
+    if (about) job.business = about;
     d.writing = job.mode !== 'chat';
     // A message that got no answer goes back in the box.
     const giveBack = () => { const at = d.talk.findLastIndex((t) => t.from === 'person'); const [t] = d.talk.splice(at, 1); d.input = d.input.trim() ? `${t.text}\n${d.input}` : t.text; d.asked = asked; d.retry = { text: t.text, mode }; };
@@ -1036,7 +1043,7 @@
       aiReady = got;
       if (same) return;
       for (const x of [...desks.values(), talk, voiceEdit]) { if (got.ready && x?.error?.code === 'no-key') x.error = null; if (got.ready && x?.trouble?.code === 'no-key') x.trouble = null; }
-      if (quiet) { const el = root.querySelector('.uses'); if (el && !desk?.run && !talk?.run) keepPlace(render); return; }
+      if (quiet) { const el = root.querySelector('.uses'); if (el && !desk?.run && !talk?.run && !voiceEdit?.run) keepPlace(render); return; }
       if (view === 'desk' && !desk.run && !desk.body.trim()) { render(); return; }      // the box for asking Claude has just appeared
       if (view === 'desk' ? !desk.run : view === 'organize' ? !talk.run : view === 'business' && !voiceEdit.run) keepPlace(render);
     }, () => {});
@@ -1052,7 +1059,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste, including writing samples\n\u2022 The prompt you're working on, and your folder names\n\u2022 When you organize with Claude, the title, length, names of the blanks and first 400 characters of each prompt\n\nClaude uses it to answer you. Nobody else gets it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked only once. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What you saved about the business you picked, without who signs and your writing samples. It stays out when you untick the business on a prompt\n\u2022 When you fill in a business with Claude, everything on that form. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the blanks and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");
@@ -1072,6 +1079,7 @@
     port.onMessage.addListener((m) => {
       if (!open) return;
       if (m.type === 'progress') on.text?.(m.text);
+      if (m.type === 'step') on.step?.(m.step);
       if (m.type === 'failed') failed(m);
       if (m.type === 'done' && run.stop()) on.done(m.answer);
     });
@@ -1087,96 +1095,133 @@
   function startVoice(v) {
     const data = Object.fromEntries(PLData.VOICE_FIELDS.map(([k]) => [k, v?.[k] ?? '']));
     data.key = v?.key ?? null;
-    voiceEdit = { id: v?.id ?? null, data, before: JSON.stringify(data), back: view === 'desk' ? 'desk' : 'home', error: '' };
+    voiceEdit = { id: v?.id ?? null, data, before: JSON.stringify(data), back: view === 'desk' ? 'desk' : 'home', error: '', talk: [], input: '', undo: [] };      // talk, input and undo belong to the chat beside the form
     if (view === 'desk') desk.left = Date.now();
     view = 'business';
     render();
     checkReady();
   }
-  const voiceDirty = () => voiceEdit && voiceEdit.before !== JSON.stringify(voiceEdit.data);
+  const voiceDirty = () => voiceEdit && (voiceEdit.before !== JSON.stringify(voiceEdit.data) || !!voiceEdit.input.trim() || !!voiceEdit.run);
   const fromVoiceForm = () => { voiceEdit?.run?.stop(); view = voiceEdit?.back === 'desk' && desk ? 'desk' : 'home'; voiceEdit = null; render(); };
+  const LONG_SAMPLES = 1500;      // samples go into every prompt, so long ones can be cut down to the best pieces
+  const labelOf = (k) => PLData.VOICE_FIELDS.find(([x]) => x === k)[1];
+  const namesOf = (keys) => keys.map(labelOf).join(', ');
+  // The form and the chat stand side by side. Both fill in the same boxes, and either can be used alone.
   function drawBusiness() {
-    const { data } = voiceEdit, own = !voiceEdit.id && !voices.length;
+    const { data, undo: steps } = voiceEdit, own = !voiceEdit.id && !voices.length, last = steps.at(-1)?.was;
     const box = (k, label, note, more = {}) => h('label', {}, label, note && h('small', {}, ` ${note}`),
-      h(more.line ? 'input' : 'textarea', { id: `pl-voice-${k}`, className: voiceEdit.drafted?.was[k] && voiceEdit.drafted.was[k][1] === data[k] ? 'fresh' : '', rows: more.line ? null : 1, value: data[k], placeholder: more.eg ?? '', on: { input: (e) => { data[k] = e.target.value; } } }));
+      h(more.line ? 'input' : 'textarea', { id: `pl-voice-${k}`, className: last?.[k]?.[1] === data[k] && data[k] ? 'fresh' : '', rows: more.line ? null : 1, value: data[k], placeholder: more.eg ?? '', on: { input: (e) => { data[k] = e.target.value; e.target.classList.remove('fresh'); } } }));
     const back = btn('', () => leave(fromVoiceForm), 'quiet icon', { 'aria-label': 'Back', title: 'Back (Esc)' }); back.append(icon('back'));
-    const claude = voiceEdit.run ? [h('span', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(voiceEdit))), btn('Stop', () => { voiceEdit.run.stop(); voiceEdit.run = null; keepPlace(render); }, '', { id: 'pl-draft' })]
-      : btn('Fill in the empty boxes with Claude', draftVoice, '', { id: 'pl-draft' });
+    const long = data.samples.length > LONG_SAMPLES && voiceEdit.best?.length > 0;
     return [h('div', { className: 'top' }, back, h('h2', { className: 'grow' }, voiceEdit.id ? JSON.parse(voiceEdit.before).name : own ? 'Your business' : 'Add a business')),
-      h('div', { className: 'biz area' },
-        h('p', { className: 'lead' }, own ? 'Claude gets this with every prompt, so you never have to type it again. Only the name is required. The more you add, the more it sounds like you.' : 'Your own business, or a client you write for. Claude gets this with every prompt you use for it.'),
-        voiceEdit.error && h('p', { className: 'err', role: 'alert' }, voiceEdit.error),
-        draftNote(),
-        h('div', { className: 'three' }, box('name', 'Business name', '', { line: true }), box('site', 'Website', '', { line: true }), box('signer', 'Who signs', 'on your emails', { line: true, eg: 'Ana Rivera, owner' })),
-        h('div', { className: 'from' }, h("label", { htmlFor: "pl-voice-samples" }, "Writing that sounds like you"), h('p', { className: 'sub' }, 'Paste an email you sent, a post, or your About page. Claude copies how it sounds.'),
-          h('textarea', { id: 'pl-voice-samples', className: `tall${voiceEdit.drafted ? ' short' : ''}`, style: 'margin:0', value: data.samples, on: { input: (e) => { data.samples = e.target.value; } } }), h('div', { className: 'line' }, claude, h('span', { className: 'sub grow' }, 'Saves you typing the rest. Sends only this writing, using your API key.'))),
-        h('div', { className: 'two' }, box('does', 'What the business does'), box('sells', 'Who it sells to')),
-        box('why', 'Why people pick it', 'over everyone else', { eg: 'For example: we answer the phone ourselves, and we finish in one day' }),
-        box('facts', 'Facts to get right', '', { eg: 'For example: prices start at $95, open Saturdays, 10-year guarantee' }),
-        box('tone', 'How it sounds', '', { eg: 'For example: friendly, plain, a little dry' }),
-        h('div', { className: 'two' }, box('use', 'Words to use'), box('avoid', 'Words to avoid')),
-        voices.length > 1 || data.key ? h('p', { className: 'sub' }, 'Switch to this business with ', listenBtn('voice', data.key ? comboLabel(data.key) : 'a shortcut you choose', 'Shortcut for this business', 'small', (combo) => { data.key = combo; keepPlace(render); }), data.key && [' ', btn('Remove', () => { data.key = null; keepPlace(render); }, 'link')]) : ''),
+      h('div', { className: 'desk area' }, h('div', { className: 'left' }, drawBusinessTalk()),
+        h('div', { className: 'form2' },
+          last && h('div', { className: 'changed', role: 'status' }, h('b', {}, `Claude filled in: ${namesOf(Object.keys(last))}. Check it, then save.`), btn('Undo', undoBoxes, 'small', { disabled: !!voiceEdit.run })),
+          h('div', { className: 'biz' },
+            h('p', { className: 'lead' }, own ? 'Claude gets this with every prompt, so you never have to type it again. Only the name is required. The more you add, the more it sounds like you.' : 'Your own business, or a client you write for. Claude gets this with every prompt you use for it.'),
+            voiceEdit.error && h('p', { className: 'err', role: 'alert' }, voiceEdit.error),
+            h('div', { className: 'two' }, box('name', 'Business name', '', { line: true }), box('site', 'Website', '', { line: true })),
+            box('signer', 'Who signs', 'on your emails', { line: true, eg: 'For example: Ana Rivera, owner' }),
+            box('does', 'What the business does'), box('sells', 'Who it sells to'),
+            box('why', 'Why people pick it', 'over everyone else', { eg: 'For example: we answer the phone ourselves, and we finish in one day' }),
+            box('facts', 'Facts to get right', '', { eg: 'For example: prices start at $95, open Saturdays, 10-year guarantee' }),
+            box('tone', 'How it sounds', '', { eg: 'For example: friendly, plain, a little dry' }),
+            h('div', { className: 'two' }, box('use', 'Words to use'), box('avoid', 'Words to avoid')),
+            h('div', { className: 'from' }, h('label', { htmlFor: 'pl-voice-samples' }, 'Writing that sounds like you'), h('p', { className: 'sub' }, 'Paste an email you sent, a post, or your About page. Claude copies how it sounds.'),
+              h('textarea', { id: 'pl-voice-samples', className: `tall${last?.samples?.[1] === data.samples && data.samples ? ' fresh' : ''}`, style: 'margin:0', value: data.samples, on: { input: (e) => { data.samples = e.target.value; e.target.classList.remove('fresh'); } } }),
+              h('div', { className: 'line' }, btn('Fill in the empty boxes from this', fromSamples, 'small', { disabled: !!voiceEdit.run })),
+              voiceEdit.cut ? h('p', { className: 'samplenote' }, 'Only the best pieces of your samples are in the box now. ', btn('Put all my samples back', allSamples, 'small'))
+                : long && h('p', { className: 'samplenote' }, `Your samples are long (${data.samples.length.toLocaleString()} characters), and they go into every prompt. `, btn(voiceEdit.best.length === 1 ? 'Keep only the best piece' : `Keep only the ${voiceEdit.best.length} best pieces`, shortenSamples, 'small'))),
+            voices.length > 1 || data.key ? h('p', { className: 'sub' }, 'Switch to this business with ', listenBtn('voice', data.key ? comboLabel(data.key) : 'a shortcut you choose', 'Shortcut for this business', 'small', (combo) => { data.key = combo; keepPlace(render); }), data.key && [' ', btn('Remove', () => { data.key = null; keepPlace(render); }, 'link')]) : ''))),
       h('div', { className: 'foot' }, hint('Esc', 'Back', () => leave(fromVoiceForm)),
         h('span', { className: 'push' }, voiceEdit.id && btn('Delete', deleteVoice, 'quiet bad'), btn('Save', saveVoice, 'main', { title: `${MOD}+S` })))];
   }
-  // Claude reads the pasted samples and fills in the boxes that are still empty. Nothing already written is replaced.
-  const DRAFTED = ['does', 'sells', 'why', 'facts', 'tone', 'use', 'avoid'];
-  const LONG_SAMPLES = 1500;      // samples go into every prompt, so long ones are cut down to the best pieces
-  const labelOf = (k) => PLData.VOICE_FIELDS.find(([x]) => x === k)[1];
-  function draftVoice() {
-    const mine = voiceEdit, { data } = mine, text = data.samples.trim(), seen = () => view === 'business' && voiceEdit === mine;
-    if (mine.run) return;
-    const wrong = (message) => { mine.trouble = { message }; keepPlace(render); };      // an earlier draft keeps its Undo
-    if (text.length < 80) return wrong('Paste some of your writing in the box first. A few paragraphs work best.');
-    if (text.length > AI_MAX) return wrong(tooLong(text));
-    if (!DRAFTED.some((k) => !data[k].trim())) return wrong('Every box already has something in it. Clear the ones you want Claude to fill in.');
-    if (!agreedFirst(() => { if (seen()) draftVoice(); })) return;
-    Object.assign(mine, { trouble: null, other: null, text: '', since: Date.now() });
-    mine.run = askClaude({ mode: 'voice', text }, {
-      tick() { if (seen()) showDoing(mine); },
-      again: () => { if (seen()) draftVoice(); },
-      failed(error) { mine.run = null; mine.trouble = error; if (seen()) keepPlace(render); },
+  function drawBusinessTalk() {
+    const c = voiceEdit, needKey = aiReady && !aiReady.ready, { other, data } = c;
+    const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: c.talk.length ? 'What should be added or changed?' : "For example: we're Rivera Plumbing in Dayton. Look us up.", on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas'); if (i) i.hidden = !!c.input.trim(); } } });
+    // Claude can only look up what it can name, so without a name or website the person finishes the sentence.
+    const lookUp = () => { if (data.name.trim() || data.site.trim()) return sayBusiness('Look up my business and fill in the empty boxes.'); c.input = 'Look up my business and fill in the boxes. We are called '; keepPlace(render); const say = root.getElementById('pl-say'); say.focus(); say.setSelectionRange(c.input.length, c.input.length); };
+    const link = (url) => { let name = url; try { name = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: url }, name); };
+    const log = h('div', { className: 'log', tabIndex: -1 },
+      !c.talk.length && h('div', {}, h('h3', {}, 'Fill it in with Claude'), h('p', { className: 'sub' }, 'Tell Claude about your business, or ask it to look you up. What it finds goes into the form. You can type in the form yourself at any time, and nothing is saved until you press Save.')),
+      c.talk.map((t) => [h('div', { className: `turn ${t.from}` }, t.text), t.links?.length > 0 && h('p', { className: 'sub sources' }, 'Found on: ', t.links.map(([url, keys], i) => [i ? '; ' : '', link(url), ` (${namesOf(keys)})`]))]),
+      other && h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, h('b', {}, 'Check which business this is. Nothing was filled in. '), `What Claude used seems to be about ${[other.a.name && `"${other.a.name}"`, other.a.site].filter(Boolean).join(', ')}, but this form is for ${[data.name.trim() && `"${data.name.trim()}"`, data.site.trim()].filter(Boolean).join(', ')}.`),
+        btn('Fill in anyway', () => { c.other = null; fillBoxes(c, other.a, other.sent); keepPlace(render); }), btn("Don't", () => { c.other = null; c.talk.push({ from: 'note', text: 'Nothing was filled in, because that is a different business.' }); keepPlace(render); })),
+      c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(c)), btn('Stop', stopBusiness, 'small')), h('p', { className: 'sub' }, 'You can keep typing in the form. Claude leaves what you write alone.')],
+      trouble(c.trouble),
+      !c.run && !needKey && !c.talk.length && h('div', { className: 'ideas', hidden: !!c.input.trim() }, btn('Look up my business', lookUp, 'small'), btn('Ask me questions', () => sayBusiness('Ask me questions to fill in the empty boxes.'), 'small')),
+      h('p', { className: 'sub uses' }, usesText('this chat and everything on the form', 'It can search the web for your business, at 1 cent a search.')));
+    setTimeout(toEnd, 0);
+    return [log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }))];
+  }
+  function fromSamples() {
+    const c = voiceEdit;
+    if (c.data.samples.trim().length < 80) { c.trouble = { message: 'Paste some of your writing in the box first. A few paragraphs work best.' }; return keepPlace(render); }
+    sayBusiness('Fill in the empty boxes from my writing samples.');
+  }
+  // `ready` is a message from a button. What is being typed stays in the box then.
+  function sayBusiness(ready = null) {
+    const c = voiceEdit, text = (ready ?? c.input).trim(), seen = () => view === 'business' && voiceEdit === c;
+    if (!text || c.run) return;
+    const wrong = (message) => { c.trouble = { message }; keepPlace(render); };
+    if (text.length > 20000) return wrong('That message is too long. Keep it under 20,000 characters.');
+    if (c.data.samples.length > AI_MAX) return wrong(tooLong(c.data.samples));
+    if (!agreedFirst(() => { if (seen()) sayBusiness(ready); })) return;
+    c.talk.push({ from: 'person', text });
+    if (ready == null) c.input = '';
+    Object.assign(c, { trouble: null, other: null, text: '', step: null, since: Date.now() });
+    const sent = { ...c.data };
+    delete sent.key;
+    c.giveBack = () => { const at = c.talk.findLastIndex((t) => t.from === 'person'); const [t] = c.talk.splice(at, 1); if (ready == null) c.input = c.input.trim() ? `${t.text}\n${c.input}` : t.text; };
+    c.run = askClaude({ mode: 'business', form: sent, talk: sentTalk(c) }, {
+      tick() { if (seen()) showDoing(c); },
+      step(x) { c.step = x; if (seen()) showDoing(c); },
+      text(t) { c.text = t; const live = seen() && root.querySelector('.turn.live'); if (live) { live.textContent = t; live.hidden = !t; showDoing(c); } },
+      again: () => { if (seen()) sayBusiness(ready); },
+      failed(error) { c.run = null; c.trouble = error; c.giveBack(); if (seen()) keepPlace(render); },
       done(a) {
-        mine.run = null;
-        // Another customer's details are never put in by themselves.
-        if (PLData.compareBusiness(data.name, data.site, a.name, a.site) === 'other') mine.other = a; else applyDraft(mine, a, text);
-        if (seen()) { keepPlace(render); root.querySelector('.biz .notice')?.scrollIntoView({ block: 'start' }); }
+        c.run = null;
+        c.talk.push({ from: 'claude', text: a.reply || 'Done.' });
+        if (a.best.length) c.best = a.best;
+        // Another business's details are never put in by themselves. Changing the name or website because the person asked is fine.
+        const renamed = a.boxes.some((x) => x.replace && ['name', 'site'].includes(x.box));
+        if (a.boxes.length && !renamed && PLData.compareBusiness(c.data.name, c.data.site, a.name, a.site) === 'other') c.other = { a, sent }; else fillBoxes(c, a, sent);
+        if (seen()) { keepPlace(render); root.querySelector('.biz .fresh')?.scrollIntoView({ block: 'nearest' }); }
       },
     });
     keepPlace(render);
   }
-  function applyDraft(mine, a, text) {
-    const { data } = mine, was = { ...mine.drafted?.was }, filled = new Set(mine.drafted?.filled);
-    mine.other = null;
-    for (const k of ['name', 'site', 'signer', ...DRAFTED]) if (!data[k].trim() && a[k]) { was[k] = [was[k]?.[0] ?? data[k], a[k]]; data[k] = a[k]; filled.add(labelOf(k)); }
-    const best = a.best.join('\n\n');
-    mine.drafted = { was, filled: [...filled], note: a.note, maybe: PLData.compareBusiness(data.name, data.site, a.name, a.site) === 'maybe' ? a.name : null,
-      best: text.length > LONG_SAMPLES && best && best.length < text.length ? { text: best, n: a.best.length } : null, all: mine.drafted?.all ?? null, short: mine.drafted?.short ?? null };      // all: the samples before they were shortened to `short`
+  // Fills in empty boxes, and changes a full one only when the person asked for that. What was typed while Claude worked always stays.
+  function fillBoxes(c, a, sent) {
+    const was = {}, links = new Map(), left = [], { data } = c;
+    for (const x of a.boxes) {
+      const old = data[x.box];
+      if (old === x.text) continue;
+      if (old.trim() && (!x.replace || x.box === 'samples' || old !== sent[x.box])) { left.push(x.box); continue; }
+      was[x.box] = [old, x.text]; data[x.box] = x.text;
+      if (x.from) links.set(x.from, [...(links.get(x.from) ?? []), x.box]);
+    }
+    const put = Object.keys(was), maybe = PLData.compareBusiness(data.name, data.site, a.name, a.site) === 'maybe' ? a.name : '';
+    c.talk.at(-1).links = [...links];
+    if (put.length) c.undo.push({ was });
+    const note = [put.length && `Filled in: ${namesOf(put)}.`, left.length && `Left as you wrote it: ${namesOf(left)}.`, maybe && put.length && `Check the name: what Claude used calls it "${maybe}".`].filter(Boolean).join(' ');
+    if (note) c.talk.push({ from: 'note', text: note });
   }
-  function undoDraft() {
-    const { was, all, short } = voiceEdit.drafted, { data } = voiceEdit, added = all != null && data.samples.trim() !== short.trim();
-    for (const [k, [old, put]] of Object.entries(was)) if (voiceEdit.data[k] === put) voiceEdit.data[k] = old;      // boxes edited since then stay
-    if (all != null && !added) data.samples = all;
-    voiceEdit.drafted = added ? { was: {}, filled: [], note: 'Your samples were changed since, so they were left as they are.', maybe: null, best: null, all, short } : null;
+  function undoBoxes() {
+    const c = voiceEdit, step = !c.run && c.undo.pop();
+    if (!step) return;
+    for (const [k, [old, put]] of Object.entries(step.was)) if (c.data[k] === put) c.data[k] = old;      // boxes edited since then stay
+    c.talk.push({ from: 'note', text: `You undid: ${namesOf(Object.keys(step.was))}.` });
     keepPlace(render);
   }
+  function stopBusiness() { const c = voiceEdit; if (!c.run?.stop()) return; c.run = null; c.giveBack(); keepPlace(render); toast('Stopped. Nothing was filled in.'); }
   // Long samples are only cut down when the person asks for it, and all of them can be put back.
-  function shortenSamples() { const d = voiceEdit.drafted; d.all ??= voiceEdit.data.samples; voiceEdit.data.samples = d.short = d.best.text; keepPlace(render); }
+  function shortenSamples() { const c = voiceEdit, short = c.best.join('\n\n'); c.cut = { all: c.data.samples, short }; c.data.samples = short; keepPlace(render); }
   async function allSamples() {
-    const mine = voiceEdit, d = mine.drafted;
-    if (mine.data.samples.trim() !== d.short.trim() && !await ask({ title: 'Put all your samples back?', more: 'They will replace what is in the samples box now, including anything you added since.', yes: 'Put them back', no: 'Keep the box' })) return;
-    if (voiceEdit !== mine || mine.drafted !== d || d.all == null) return;
-    mine.data.samples = d.all; d.all = d.short = null; keepPlace(render);
-  }
-  function draftNote() {
-    const { drafted: d, other, data } = voiceEdit, n = d?.filled.length, bad = voiceEdit.trouble && trouble(voiceEdit.trouble);
-    return [bad,
-      other && h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, h('b', {}, 'Check whose writing this is. Nothing was filled in. '), `These samples seem to be from ${[other.name && `"${other.name}"`, other.site].filter(Boolean).join(', ')}, but this is for ${[data.name.trim() && `"${data.name.trim()}"`, data.site.trim()].filter(Boolean).join(', ')}.`),
-        btn('Fill in anyway', () => { applyDraft(voiceEdit, other, data.samples.trim()); keepPlace(render); }), btn("Don't", () => { voiceEdit.other = null; keepPlace(render); })),
-      d && h('div', { className: 'notice', role: 'status' }, h('p', {}, h('b', {}, n ? `Claude filled in ${n} ${n === 1 ? 'box' : 'boxes'}. Nothing is saved yet. ` : d.all != null ? '' : 'Claude filled in nothing. '), n > 0 && `Check these, then save: ${d.filled.join(', ')}. `, d.note), n > 0 ? btn('Undo', undoDraft) : '',
-        d.maybe && h('p', { className: 'warn' }, `Check the name: the writing calls them "${d.maybe}".`),
-        d.all != null ? h('p', { className: 'samplenote' }, 'Only the best pieces of your samples are in the box now. ', btn('Put all my samples back', allSamples))
-          : d.best && h('p', { className: 'samplenote' }, `Your samples are long (${data.samples.length.toLocaleString()} characters), and they go into every prompt. `, btn(d.best.n === 1 ? 'Keep only the best piece' : `Keep only the ${d.best.n} best pieces`, shortenSamples)))];
+    const c = voiceEdit, { cut } = c;
+    if (c.data.samples.trim() !== cut.short.trim() && !await ask({ title: 'Put all your samples back?', more: 'They will replace what is in the samples box now, including anything you added since.', yes: 'Put them back', no: 'Keep the box' })) return;
+    if (voiceEdit !== c || c.cut !== cut) return;
+    c.data.samples = cut.all; c.cut = null; keepPlace(render);
   }
   async function saveVoice() {
     const { data } = voiceEdit;
@@ -1186,6 +1231,12 @@
     voiceEdit.error = !data.name ? 'Add the business name before saving.' : twin ? `You already have a business called "${twin.name}". Use a different name so you can tell them apart.` : '';
     if (voiceEdit.error) return render();
     if (voiceEdit.saving) return;
+    const mineNow = voiceEdit;
+    if (mineNow.run || mineNow.input.trim()) {
+      if (!await ask({ title: mineNow.run ? 'Save before Claude is done?' : 'Save without sending your message?', look: 'main', more: mineNow.run ? "Claude stops, and what it was working on isn't filled in." : 'You typed a message to Claude and never sent it. Saving closes this screen, and the message is gone.', yes: 'Save now', no: 'Go back' })) return;
+      if (voiceEdit !== mineNow) return;
+      mineNow.run?.stop(); mineNow.run = null; mineNow.input = '';
+    }
     // Saves only the boxes changed here, so a change made to this voice in another tab isn't lost.
     const base = JSON.parse(voiceEdit.before), other = voiceOf(voiceEdit.id);
     const mine = Object.keys(data).filter((k) => data[k] !== base[k]);
@@ -1343,7 +1394,7 @@
       c.talk.map((t) => [h('div', { className: `turn ${t.from}` }, t.text), t.found?.length > 0 && h('div', {}, t.found.map(foundRow))]),
       c.offer && drawOffer(c),
       c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(c)), btn('Stop', stopOrganize, 'small'))],
-      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt')));
+      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt', NOT_BUSINESS)));
     setTimeout(toEnd, 0);
     return [h('div', { className: 'top' }, back, h('h2', { className: 'grow' }, 'Organize with Claude')),
       h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }))),
@@ -1663,6 +1714,7 @@
     }
     if (view === 'business') {
       if (e.key === 'Escape') { stop(); leave(fromVoiceForm); }
+      else if (e.key === 'Enter' && !e.shiftKey && active?.id === 'pl-say') { stop(); if (!e.repeat) sayBusiness(); }
       else if (mainMod && (e.code === 'KeyS' || e.key === 'Enter')) { stop(); if (!e.repeat) saveVoice(); }
       return;
     }

@@ -37,13 +37,35 @@ test('Undo goes all the way back, and Redo comes forward again', withLibrary(own
   assert.ok((await r.p.locator('.doc').innerText()).includes('Line 1.'));
 }));
 
-test('what the business said is never sent to Claude', withLibrary(own, async (r) => {
+test('Claude knows the business while it works on a prompt, but not who signs or the writing samples', withLibrary({ seed: { voices: [{ ...BUSINESS, samples: 'Hi there, Ana here.' }], voiceId: 'v1' } }, async (r) => {
   await written(r);
   await ask(r, 'shorter', change('Email {{First name}}.'));
   await ask(r, '<business>\nBusiness name: Rivera Plumbing\nWhat the business does: Water heaters, drains and leaks\n</business>\n\nmake it like this', change('Email {{First name}} now.'));
+  const sent = (await r.calls()).map((c) => JSON.parse(c.messages[0].content));
+  assert.equal(sent.length, 3);
+  for (const x of sent) { assert.equal(x.business.does, BUSINESS.does); assert.equal(x.business.facts, BUSINESS.facts); assert.ok(!('signer' in x.business) && !('samples' in x.business)); }
   const all = JSON.stringify(await r.calls());
-  assert.equal((await r.calls()).length, 3);
-  for (const x of [BUSINESS.name, BUSINESS.does, BUSINESS.why, BUSINESS.signer]) assert.ok(!all.includes(x), x);
+  for (const x of [BUSINESS.signer, 'Ana here']) assert.ok(!all.includes(x), x);
+  assert.ok(!JSON.stringify(sent.at(-1).talk).includes(BUSINESS.does), 'a pasted business is still taken out of the message');
+  assert.ok((await r.calls()).every((c) => !c.tools), 'no searching while working on a prompt');
+}));
+
+test('a business that is left out of a prompt is not sent, and the screen says so', withLibrary(own, async (r) => {
+  await written(r);
+  assert.match(await r.p.locator('.uses').innerText(), /what you told it about Rivera Plumbing/);
+  await r.p.locator('#pl-include').uncheck();
+  assert.match(await r.p.locator('.uses').innerText(), /your business isn't sent/);
+  const before = (await r.calls()).length;
+  await ask(r, 'shorter', change('Email {{First name}}.'));
+  const now = JSON.stringify((await r.calls()).slice(before));
+  for (const x of [BUSINESS.name, BUSINESS.does, BUSINESS.why]) assert.ok(!now.includes(x), x);
+}));
+
+test('organizing never sends the business', withLibrary(own, async (r) => {
+  await r.open(); await r.claude({ reply: 'All tidy.', found: [], actions: [] });
+  await r.button('Organize with Claude').click(); await r.p.locator('#pl-say').fill('tidy up'); await r.p.keyboard.press('Enter'); await r.button('I agree, send it').click(); await r.wait(600);
+  const all = JSON.stringify(await r.calls());
+  for (const x of [BUSINESS.name, BUSINESS.does, BUSINESS.why]) assert.ok(!all.includes(x), x);
 }));
 
 test('a failed request explains itself and gives the message back', withLibrary(own, async (r) => {
