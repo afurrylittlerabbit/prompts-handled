@@ -2,24 +2,33 @@
 name: Prompts Handled
 description: Your own prompts, with your business in them, one shortcut away.
 colors:
-  deep-teal: "#1f5566"
-  on-teal: "#ffffff"
-  ink: "#17262b"
-  slate: "#55666c"
+  near-black: "#0e0e0e"
+  near-black-hover: "#33322f"
+  off-white: "#f4f2ed"
+  ink: "#1a1917"
+  stone: "#5f5d57"
   paper: "#ffffff"
-  mist: "#f3f5f5"
-  line: "#d9e0e2"
-  edge: "#86949a"
-  hover: "#e8eeef"
-  tint: "#eaf3f5"
+  linen: "#f7f5f1"
+  line: "rgba(26, 25, 23, 0.14)"
+  edge: "#827f78"
+  hover: "#ebe8e1"
+  tint: "#f1eee8"
   amber-answer: "#ffe3a1"
   green-change: "#d2f0dc"
   red-removed: "#fbe3df"
   brick: "#a92f1e"
-  dark-teal-light: "#8ccadb"
-  dark-paper: "#1d2527"
-  dark-mist: "#171d1f"
-  dark-ink: "#e9eff0"
+  beacon-red: "#ff2d3f"
+  dark-main: "#f4f2ed"
+  dark-main-hover: "#ffffff"
+  dark-on-main: "#0e0e0e"
+  dark-ground: "#0e0e0e"
+  dark-raised: "#131313"
+  dark-ink: "#e8e6e1"
+  dark-stone: "#a19f99"
+  dark-line: "rgba(232, 230, 225, 0.12)"
+  dark-edge: "#7a7872"
+  dark-hover: "#262522"
+  dark-tint: "#1c1b19"
 typography:
   title:
     fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
@@ -51,8 +60,8 @@ spacing:
   pane: "20px"
 components:
   button-main:
-    backgroundColor: "{colors.deep-teal}"
-    textColor: "{colors.on-teal}"
+    backgroundColor: "{colors.near-black}"
+    textColor: "{colors.off-white}"
     rounded: "{rounded.control}"
     padding: "6px 13px"
     height: "36px"
@@ -68,6 +77,7 @@ components:
     padding: "1px 3px"
   row-selected:
     backgroundColor: "{colors.hover}"
+    borderColor: "{colors.edge}"
     rounded: "{rounded.row}"
 ---
 
@@ -76,20 +86,29 @@ components:
 ## Overview
 A quiet panel over someone else's page. The person is in the middle of a task in Claude, so the panel stays calm, shows the prompt as a document they can read, and always offers one next step.
 
-**Key Characteristics:** one teal accent, cool neutrals, color used only for meaning, light and dark. The panel follows the page underneath, the settings page follows the computer.
+**Key Characteristics:** the black and warm off-white of digitalbeacon.one, color used only for meaning, light and dark. The panel follows the page underneath, the settings page follows the computer.
 
 ## Colors
-One accent. Every other color says something about the text it sits on.
+Black and off-white do the work. Every color says something about the text it sits on. The dark colors are the website's own, and light is the same set turned around.
 
 ### Primary
-- **Deep teal** (#1f5566; #8ccadb in dark): the next step, the current selection, focus and links.
+- **Near-black** (#0e0e0e; off-white #f4f2ed in dark): the strongest contrast on the screen. Without a color of its own, each use has its own shape:
+  - **Next step:** the one filled button. On hover it turns #33322f, or white in dark.
+  - **Current selection:** a tinted ground and a thin edge all around, never the tint alone. A picked tab has heavier words and a bar under it. A picked model has a heavy edge.
+  - **Keyboard focus:** a 2px ring with a gap. The gap is wider on a filled button, because the ring is the same color. In a message, the ring takes the color of the words.
+  - **Links:** always underlined.
 
 ### Neutral
-- **Paper** and **mist**: where the person types, and where they read.
-- **Slate**: helper text. At least 4.5:1 on both.
+- **Paper** and **linen** (#0e0e0e and #131313 in dark): where the person types, and where they read.
+- **Stone**: helper text.
+- **Edge**: around everything that can be pressed or typed in. **Line** only divides, and is too faint for a control.
 
 ### Named Rules
 **The Three Marks Rule.** Amber is the person's answer. Green is what Claude just changed. A dashed outline is still blank. None of them is used for anything else.
+
+**The One Red Rule.** The website's red (#ff2d3f) is only the dot beside "By Digital Beacon" in Settings. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
+
+**The Contrast Rule.** Text at least 4.5:1 on every ground. Focus rings and the edges of controls at least 3:1. A test measures this in both modes.
 
 ## Typography
 The system face, so the panel feels native on every computer. In the panel: 18 for titles, 16 in the search box, 15 for everything read or pressed, 13 for notes, 12 for key names. The settings page reads at 16, with a 24 heading.
@@ -98,14 +117,16 @@ The system face, so the panel feels native on every computer. In the panel: 18 f
 Home: 216px of folders, then the list. Only the folders scroll, with a bar that always shows when there are more. All prompts, New folder and the options below them never move. A prompt: 42% for filling in or chatting, 58% for the document. Panel at most 1080 by 740. At 760px and below the folders become a wrapping row and the two halves stack.
 
 ## Elevation & Depth
-Flat inside. Only things that float cast a shadow: the panel, menus, questions and messages.
+Flat inside. Only things that float cast a shadow: the panel, menus, questions and messages. A shadow doesn't show on black, so in dark, menus and questions have a clear edge as well.
 
 ## Shapes
 Controls 8px, rows 10px, the panel 14px, marks 4px.
 
+The icon is a near-black tile with off-white lines. Its amber piece is a filled-in blank, the same amber as in a prompt.
+
 ## Components
-- **Main button:** filled teal, named for the next step. On a prompt it is always at the bottom right. Elsewhere it sits with what it acts on.
-- **Rows:** title, then what the prompt asks for. The selected row is tinted, and Enter uses it.
+- **Main button:** filled near-black, off-white in dark, named for the next step. On a prompt it is always at the bottom right. Elsewhere it sits with what it acts on.
+- **Rows:** title, then what the prompt asks for. The selected row is tinted, with a thin edge, and Enter uses it.
 - **Document:** the finished prompt as it goes into the chat. Codes are never shown outside the text editor.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or business offers Undo. Discarding unsaved work and removing the key ask first instead.
 

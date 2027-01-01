@@ -61,7 +61,7 @@ async function start({ seed = null, dark = false, size = [1440, 900], page = nul
     box: async () => (await p.locator('.box').innerText()).replace(/\s+/g, ' ').trim(),
     sent: () => p.evaluate(() => window.sent),
     blanks: () => p.locator('.field').evaluateAll((all) => all.map((f) => f.value)),
-    shot: async (name) => { const dir = path.join(__dirname, '../../shots'); fs.mkdirSync(dir, { recursive: true }); await p.screenshot({ path: path.join(dir, `${name}.png`) }); },
+    shot: async (name, page = p) => { const dir = path.join(__dirname, '../../shots'); fs.mkdirSync(dir, { recursive: true }); await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: page !== p }); },
     // Saves a made-up key and puts the fake Claude in place.
     async claude(answer) {
       await sw.evaluate(fakeClaude); await tools.answer(answer);

@@ -10,7 +10,7 @@
 1. **Try it on the real claude.ai** with a real key. The steps are in `docs/next.md`.
 2. **Update the privacy policy.** It still describes 1.7.1. The changes are listed below.
 3. **Update the store listing and its privacy answers.** They use the word "voice" and describe screens that are gone. New answers are below.
-4. **New screenshots,** because every screen changed.
+4. **New screenshots and a new store icon,** because every screen changed, and the teal is gone. Use `extension/icon128.png`. Any promotional pictures in the dashboard, and pictures of the extension on digitalbeacon.one, need replacing too if they show the teal.
 
 Hand in 2.0.0 only when the policy is already live. The policy promises that it changes when the extension does.
 

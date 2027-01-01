@@ -25,7 +25,7 @@ A panel over claude.ai, opened with Alt+Q or the toolbar icon. People go back an
 - Codes: {{Name}}, {{Name = start}}, {{Name: a | b}}.
 
 ## Brand Commitments
-Name: Prompts Handled. By Digital Beacon. Existing teal and system type stay.
+Name: Prompts Handled. By Digital Beacon. Colors come from digitalbeacon.one: near-black, warm off-white, and its red on one small mark only. System type stays.
 
 ## Product Principles
 1. One prompt, one place: fill it in, change it and use it without leaving the screen.

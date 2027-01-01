@@ -5,7 +5,7 @@
 | Folder | Checks |
 |---|---|
 | `test/unit/data.test.cjs` | Blanks, the finished text, converting 1.x libraries, backups, search. `[P0]` and `[P1]` in a name mean someone would lose work or send the wrong thing |
-| `test/unit/project.test.cjs` | Versions match, no new permissions, nothing sent anywhere but Anthropic, answer formats |
+| `test/unit/project.test.cjs` | Versions match, no new permissions, nothing sent anywhere but Anthropic, answer formats, contrast in light and dark |
 | `test/browser/use.test.cjs` | Using and making prompts |
 | `test/browser/claude.test.cjs` | Going back and forth with Claude, with a fake one answering |
 | `test/browser/business.test.cjs` | Filling in a business by hand, by chat, and both at once. The web searches are fake too |
