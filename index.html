@@ -40,14 +40,14 @@ p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)
 <ul>
 <li><b>Create or improve a prompt:</b> what you typed, the prompt being improved, your answers to Claude's questions, and your folder names.</li>
 <li><b>Chat with a prompt:</b> that prompt, its title and the conversation.</li>
-<li><b>Chat with your library:</b> the conversation, your folder names, and the titles, first lines, lengths and variable names of your prompts.</li>
+<li><b>Chat with your library:</b> the conversation, your folder names, and the title, length, variable names and first 400 characters of each prompt. A short prompt is sent whole.</li>
 <li><b>Fill in a voice from writing samples:</b> the samples you pasted.</li>
 <li><b>Test my key</b> in Settings: one tiny message with none of your content in it. This works before you agree, because nothing of yours is in it except the key.</li>
 </ul>
 <p>Your API key goes with each request, so that Anthropic knows whose account it is. If the text includes personal details, such as a customer's name or an email you pasted, those are sent too. Anthropic handles what it receives under its own terms and its <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>.</p>
 
 <h2>What happens on claude.ai</h2>
-<p>The extension runs only on claude.ai. When you pick a prompt, it puts the text in the message box and checks that it arrived. It doesn't save or send your Claude conversations, and it never sends the message for you. Once you send a message yourself, it is covered by your own agreement with Anthropic.</p>
+<p>The extension runs only on claude.ai. When you pick a prompt, it puts the text in the message box and checks that it arrived. If it can't, it copies the text so you can paste it. It reads your clipboard only when you click Add copied prompt or paste into the library. It doesn't save or send your Claude conversations, and it never sends the message for you. Once you send a message yourself, it is covered by your own agreement with Anthropic.</p>
 
 <h2>What we don't do</h2>
 <p>Digital Beacon has no server for this extension and doesn't receive, sell or share your data. It isn't used for advertising, for credit decisions, or for anything except the extension's own features. Nobody at Digital Beacon can read it.</p>
