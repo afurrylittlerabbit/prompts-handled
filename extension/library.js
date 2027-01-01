@@ -190,8 +190,8 @@
     :host{all:initial}
     *{box-sizing:border-box;min-width:0}
     [hidden]{display:none!important}
-    dialog,.toast{--bg:#fff;--rail:#f7f5f1;--ink:#1a1917;--soft:#5f5d57;--line:rgba(26,25,23,.14);--hover:#ebe8e1;--main:#0e0e0e;--lift:#33322f;--on:#f4f2ed;--mark:#ffe3a1;--markink:#3d2a00;--bad:#a92f1e;--danger:#b3321f;--ondanger:#fff;--tint:#f1eee8;--edge:#827f78;--add:#d2f0dc;--cutbg:#fbe3df;--cut:#8f2415;color-scheme:light;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
-    .dark{--bg:#0e0e0e;--rail:#131313;--ink:#e8e6e1;--soft:#a19f99;--line:rgba(232,230,225,.12);--hover:#262522;--main:#f4f2ed;--lift:#fff;--on:#0e0e0e;--mark:#6b5115;--markink:#ffedc2;--bad:#ff9d8c;--danger:#ff9d8c;--ondanger:#3a0d05;--tint:#1c1b19;--edge:#7a7872;--add:#1f4a33;--cutbg:#4a2621;--cut:#ffb4a6;color-scheme:dark}
+    dialog,.toast{--bg:#fff;--rail:#f7f5f1;--ink:#1a1917;--soft:#5f5d57;--line:rgba(26,25,23,.14);--hover:#ebe8e1;--main:#0e0e0e;--lift:#33322f;--on:#f4f2ed;--mark:#ffe3a1;--markink:#3d2a00;--bad:#a92f1e;--danger:#b3321f;--ondanger:#fff;--tint:#f1eee8;--edge:#827f78;--add:#e6e1d6;--cutbg:#fbe3df;--cut:#8f2415;color-scheme:light;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+    .dark{--bg:#0e0e0e;--rail:#131313;--ink:#e8e6e1;--soft:#a19f99;--line:rgba(232,230,225,.12);--hover:#262522;--main:#f4f2ed;--lift:#fff;--on:#0e0e0e;--mark:#6b5115;--markink:#ffedc2;--bad:#ff9d8c;--danger:#ff9d8c;--ondanger:#3a0d05;--tint:#1c1b19;--edge:#7a7872;--add:#34322d;--cutbg:#4a2621;--cut:#ffb4a6;color-scheme:dark}
     ::selection{background:var(--main);color:var(--on)}
     /* A shadow doesn't show on black, so what floats gets a clear edge there. */
     .dark .menu,.ask.dark{border-color:var(--edge)}
@@ -279,7 +279,7 @@
     .blankbar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:0 20px 12px}.blankbar label{flex:1 1 210px}.blankbar .acts{flex:1 0 100%;display:flex;gap:8px}.blankbar label.all{flex:1 0 100%;display:flex;gap:8px;font-weight:400}
     mark{background:var(--mark);color:var(--markink);border-radius:4px;padding:1px 3px;cursor:pointer}
     mark.start{background:var(--hover);color:inherit}mark.blank{background:transparent;color:var(--soft);outline:1px dashed var(--soft);outline-offset:-1px}mark.now{outline:2px solid var(--main);outline-offset:0}
-    ins{background:var(--add);color:inherit;text-decoration:none;border-radius:3px;box-decoration-break:clone}del{background:var(--cutbg);color:var(--cut);border-radius:3px}
+    ins{background:var(--add);color:inherit;text-decoration:underline 2px;text-underline-offset:3px;border-radius:3px;box-decoration-break:clone}del{background:var(--cutbg);color:var(--cut);border-radius:3px}
     .foot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);color:var(--soft);font-size:13px;min-height:58px}
     .foot .push{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.foot .push button{font-size:15px}.foot .push .main{white-space:normal}.foot .push button:not(.main):not(.quiet){color:var(--ink)}
     .foot .hint{border-color:transparent;background:transparent;padding:4px 6px;min-height:30px;font-size:13px}.foot .hint:hover{background:var(--hover);color:var(--ink)}
@@ -289,7 +289,7 @@
 
     .form2{display:flex;flex-direction:column;min-height:0}.form2 .changed{margin:0}.form2 .biz{flex:1;min-height:0}.sources a{color:var(--main)}
     .biz{overflow:auto;padding:20px 24px 28px;display:flex;flex-direction:column;gap:18px}.biz>*{flex:none;width:100%;max-width:820px;margin-inline:auto}.biz .lead{color:var(--soft);margin-top:4px}
-    .biz textarea.tall{min-height:110px;max-height:260px}.biz .fresh{background:var(--add)}
+    .biz textarea.tall{min-height:110px;max-height:260px}.biz .fresh{background:var(--add);border-color:var(--main)}
     .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
     .from{border-radius:12px;background:var(--tint);padding:16px 18px;display:grid;gap:10px}.from .line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
     .err{color:var(--bad);font-weight:600}

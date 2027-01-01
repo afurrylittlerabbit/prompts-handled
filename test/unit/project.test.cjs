@@ -50,10 +50,8 @@ test('text, focus outlines and the edges of controls are easy to see, in light a
     assert.ok(c.ink && c.edge && c.lift, `${name}: the colors could not be read`);
   }
 });
-test('the accent red is used once, beside the link to Digital Beacon', () => {
-  const uses = fs.readdirSync(ext).filter((f) => /\.(js|css|html)$/.test(f)).flatMap((f) => read(`extension/${f}`).match(/[^{}]*\{[^{}]*#ff2d3f[^{}]*\}/gi) ?? []);
-  assert.equal(uses.length, 1);
-  assert.match(uses[0], /^\.by::before\{/);
+test('the accent red is only in the icon, and Settings links to Digital Beacon', () => {
+  for (const f of fs.readdirSync(ext).filter((f) => /\.(js|css|html)$/.test(f))) assert.doesNotMatch(read(`extension/${f}`), /#ff2d3f/i, f);
   assert.match(read('extension/settings.html'), /<p class="by"><a href="https:\/\/digitalbeacon\.one\/" target="_blank" rel="noopener noreferrer">By Digital Beacon<\/a>/);
 });
 test('nothing tells a person about a button or a word from before 2.0.0', () => {

@@ -4,7 +4,7 @@ Visual authority: digitalbeacon.one's colors (near-black, warm off-white), syste
 
 ## Direction contract
 - THESIS: One prompt is one place. Filling in, changing by chat, editing and using happen on one screen around one document. Refuses the category default of a prompt manager: folders, modes, an editor full of codes.
-- OWN-WORLD: Quiet near-black and warm off-white; amber marks are always the person's words; green is always what Claude just changed; dashed is always still blank.
+- OWN-WORLD: Quiet near-black and warm off-white; amber marks are always the person's words; underlined stone is always what Claude just changed; dashed is always still blank.
 - STORY: The person sees exactly what will go into the chat, with their business already in it, changes it in plain words, and puts it in.
 - FIRST VIEWPORT: Home: one large search box focused, the current business beside it, New prompt at the right, then the prompts. Desk: blanks or chat at the left (42%), the live document at the right (58%), one filled button bottom right that is always the next step.
 - FORM: two-pane desk with a live document. seed: none (unavailable). The launcher could not run here. The owner pinned the experience in his own words: go back and re-edit a prompt with the chat, and keep revisiting things.

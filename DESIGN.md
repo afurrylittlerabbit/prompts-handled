@@ -14,10 +14,11 @@ colors:
   hover: "#ebe8e1"
   tint: "#f1eee8"
   amber-answer: "#ffe3a1"
-  green-change: "#d2f0dc"
+  changed: "#e6e1d6"
   red-removed: "#fbe3df"
   brick: "#a92f1e"
   beacon-red: "#ff2d3f"
+  dark-changed: "#34322d"
   dark-main: "#f4f2ed"
   dark-main-hover: "#ffffff"
   dark-on-main: "#0e0e0e"
@@ -104,9 +105,9 @@ Black and off-white do the work. Every color says something about the text it si
 - **Edge**: around everything that can be pressed or typed in. **Line** only divides, and is too faint for a control.
 
 ### Named Rules
-**The Three Marks Rule.** Amber is the person's answer. Green is what Claude just changed. A dashed outline is still blank. None of them is used for anything else.
+**The Three Marks Rule.** Amber is the person's answer. A stone highlight with a solid underline is what Claude just changed. A dashed outline is still blank. None of them is used for anything else.
 
-**The One Red Rule.** The website's red (#ff2d3f) is only the dot beside "By Digital Beacon" in Settings. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
+**The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
 
 **The Contrast Rule.** Text at least 4.5:1 on every ground. Focus rings and the edges of controls at least 3:1. A test measures this in both modes.
 
@@ -122,7 +123,7 @@ Flat inside. Only things that float cast a shadow: the panel, menus, questions a
 ## Shapes
 Controls 8px, rows 10px, the panel 14px, marks 4px.
 
-The icon is a near-black tile with off-white lines. Its amber piece is a filled-in blank, the same amber as in a prompt.
+The icon is a near-black tile with off-white lines. Its one red piece is a filled-in blank.
 
 ## Components
 - **Main button:** filled near-black, off-white in dark, named for the next step. On a prompt it is always at the bottom right. Elsewhere it sits with what it acts on.

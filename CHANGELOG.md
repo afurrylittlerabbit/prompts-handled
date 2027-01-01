@@ -21,7 +21,7 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 **A new look**
 - The colors now match digitalbeacon.one: near-black and warm off-white instead of teal, in light and in dark. The icon changed with them.
 - What's selected has an outline, links are underlined, and the edges of buttons and boxes are easier to see.
-- Amber is still your answer, green is still what Claude just changed, red is still what was removed, and a dashed outline is still blank.
+- What Claude just changed is highlighted and underlined, instead of green. Amber is still your answer, red is still what was removed, and a dashed outline is still blank.
 - Settings has a small link to Digital Beacon.
 
 **Finding and using**
