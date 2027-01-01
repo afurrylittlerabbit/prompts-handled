@@ -15,17 +15,6 @@ const PLData = (() => {
     ['why', 'Why people pick it'], ['facts', 'Facts to get right'], ['tone', 'How it sounds'], ['use', 'Words to use'], ['avoid', 'Words to avoid'], ['samples', 'Writing samples'],
   ];
 
-  // The "Kind of prompt" menu. What each one means to the AI is in prompter.js.
-  const KINDS = [
-    ['auto', 'Pick for me', 'Claude chooses the kind that fits.'],
-    ['standard', 'Standard', 'One everyday task, kept short.'],
-    ['research', 'Research', 'Finds things out and shows its sources.'],
-    ['writing', 'Writing', 'Emails, posts, pages and other things people read.'],
-    ['planning', 'Planning', 'Turns a goal into steps, dates and owners.'],
-    ['agent', 'Agent', 'Claude does the work itself over many steps.'],
-    ['code', 'Code', 'Writes or fixes software.'],
-    ['automation', 'Automation', 'Runs by itself again and again, with nobody watching.'],
-  ];
   // The double-brace codes in `before` that are missing from `after`, both variables and other tools' codes.
   // A variable that lost its list or starting value counts too, and so does one that stopped or started filling in from the voice.
   function lostCodes(before, after) {
@@ -346,6 +335,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+  return { VOICE_FIELDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;
