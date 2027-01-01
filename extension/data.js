@@ -6,6 +6,7 @@
 //   voiceId         the voice picked last
 //   versions:<id>   [{ at, title, body }] earlier versions of one prompt, newest first
 //   savedBy         which tab saved last, so a tab can ignore its own saves coming back
+//   backup          how the automatic backup is doing: { on, at, name, problem }. Nothing at all until the person was asked. Written by background.js, see backup.js
 // The API key and the chosen model are NOT here, because the script on claude.ai can read this storage. See keystore.js.
 const PLData = (() => {
   const vars = typeof PLVars === 'undefined' ? require('./variables.js') : PLVars;
@@ -313,6 +314,36 @@ const PLData = (() => {
   function makeBackup(lib, voices, versions) {
     return { app: 'Prompts Handled', version: 3, openKey: lib.openKey, folders: lib.folders, voices, versions };
   }
+  // A backup of everything in the storage. Only these fields go in, so an unfinished prompt or the key can't end up in a file.
+  function backupOf(all, at) {
+    const voices = all.voices ?? [], lib = modernize(cleanLibrary(all.library), voices.length > 0), versions = {};
+    for (const p of lib.folders.flatMap((f) => f.prompts)) { const v = cleanVersions(all[`versions:${p.id}`]); if (v.length) versions[p.id] = v; }
+    return { ...makeBackup(lib, voices, versions), saved: at };
+  }
+
+  // ---------- the backup file that updates by itself ----------
+  // It holds the library as it is now, with a few older copies in `older`, newest first. Versions before 2.5.0 read the first and leave the rest alone.
+  const OLDER = 5, day = (x) => new Date(x.saved).toDateString();
+  // What the file becomes. `was` is what it holds now, and `mine` says whether this browser wrote that.
+  // `was` is kept as an older copy when it is from another day, when someone else wrote it, or when something in it is gone now and that day has no copy yet.
+  function nextBackup(was, now, mine) {
+    if (!was) return { file: now, same: false };
+    const { older: had, ...last } = was, older = (Array.isArray(had) ? had : []).filter((x) => Array.isArray(x?.folders));
+    const words = ({ saved, older: _, ...x }) => JSON.stringify(x), ids = (x) => [...x.folders.flatMap((f) => [f?.id, ...(f?.prompts ?? []).map((p) => p?.id)]), ...(x.voices ?? []).map((v) => v?.id)];
+    const same = words(last) === words(now), here = new Set(ids(now));
+    if (!same && (!mine || day(last) !== day(now) || (ids(last).some((id) => !here.has(id)) && !older.some((x) => day(x) === day(last))))) older.unshift(last);
+    // Too many: a second copy from one day goes first, and then the oldest.
+    while (older.length > OLDER) { const twin = older.findLastIndex((x, i) => i > 0 && day(x) === day(older[i - 1])); older.splice(twin > 0 ? twin : older.length - 1, 1); }
+    return { file: { ...now, ...(older.length && { older }) }, same };
+  }
+  // Every copy in a backup file that can be read, newest first. An ordinary backup has one. `modified` is for a file from before the date was kept inside.
+  function copies(data, modified, uid, hereKey) {
+    return [data, ...(Array.isArray(data?.older) ? data.older : [])].flatMap((x) => { try { return [{ at: Number.isFinite(x.saved) ? x.saved : modified, got: readBackup(x, uid, hereKey) }]; } catch { return []; } });
+  }
+  function when(at, now = Date.now()) {
+    const d = new Date(at), time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), ago = (n) => { const x = new Date(now); x.setDate(x.getDate() - n); return x.toDateString() === d.toDateString(); };
+    return `${ago(0) ? 'today' : ago(1) ? 'yesterday' : d.toLocaleDateString([], { month: 'long', day: 'numeric', ...(d.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }) })} at ${time}`;
+  }
 
   // Reads a backup from any version. Throws when the file isn't one. `voices` is null when the file is from before voices.
   function readBackup(data, uid, hereKey) {
@@ -347,6 +378,24 @@ const PLData = (() => {
     return { openKey, folders: modernize({ version: old ? 1 : 2, folders }, had).folders, voices, versions };
   }
 
+  // Puts in what isn't here yet and leaves the rest as it is. Gives back what to save, and how many prompts and profiles that adds.
+  function addBackup(got, { library: lib, voices, voiceId }, uid) {
+    const library = structuredClone(lib), mine = lib.folders.flatMap((f) => f.prompts), ids = new Set(mine.map((p) => p.id)), keys = new Set([lib.openKey, ...mine.map((p) => p.key), ...voices.map((v) => v.key)]), have = new Set(mine.map((p) => p.body)), more = {};
+    // A profile with a name that is here already isn't added again, so prompts that had it attached get the one that is here.
+    const twin = (v) => voices.find((x) => x.name.trim().toLowerCase() === v.name.trim().toLowerCase()), moved = new Map((got.voices ?? []).map((v) => [v.id, twin(v)?.id ?? (voices.some((x) => x.id === v.id) ? uid() : v.id)]));
+    const free = (k) => (k && !keys.has(k) ? (keys.add(k), k) : null);
+    let prompts = 0;
+    for (const f of got.folders) {
+      const fresh = f.prompts.filter((p) => !have.has(p.body));
+      if (!fresh.length) continue;
+      let to = library.folders.find((x) => x.name.toLowerCase() === f.name.toLowerCase());
+      if (!to) library.folders.push(to = { id: library.folders.some((x) => x.id === f.id) ? uid() : f.id, name: f.name, prompts: [] });
+      for (const { attach: others, ...p } of fresh) { const id = ids.has(p.id) ? uid() : p.id, attach = (others ?? []).map((x) => moved.get(x)).filter(Boolean); if (got.versions[p.id]) more[`versions:${id}`] = got.versions[p.id]; to.prompts.push({ ...p, id, key: free(p.key), ...(attach.length && { attach }) }); prompts++; }
+    }
+    const fresh = (got.voices ?? []).filter((v) => !twin(v)).map((v) => ({ ...v, id: moved.get(v.id), key: free(v.key) }));
+    return { prompts, profiles: fresh.length, items: { library, voices: [...voices, ...fresh], voiceId: voiceId ?? (!voices.length && fresh.length === 1 ? fresh[0].id : null), ...more } };
+  }
+
   // Earlier versions after a restore: the file's and this browser's together, plus any prompt text the file is about to replace.
   function mergeVersions(restored, hereLib, hereVersions, at) {
     const here = new Map(hereLib.folders.flatMap((f) => f.prompts).map((p) => [p.id, p]));
@@ -361,6 +410,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, KIND_NAMES, kindsOf, kindName, formOf, markdown, inFront, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+  return { VOICE_FIELDS, KIND_NAMES, kindsOf, kindName, formOf, markdown, inFront, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, backupOf, nextBackup, copies, when, readBackup, addBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

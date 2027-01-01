@@ -19,6 +19,12 @@
     <div class="line"><button id="finish-now" class="main" type="button">Finish the update</button></div>
   </section>
 
+  <section id="backup" aria-labelledby="backup-title" hidden>
+    <h2 id="backup-title"></h2>
+    <div id="backup-body"></div>
+    <p id="backup-result" role="status"></p>
+  </section>
+
   <section aria-labelledby="key-title">
     <h2 id="key-title">Your Claude API key</h2>
     <p class="soft">You only need this if you want Claude to write, change or organize your prompts, or to build a profile by chatting. Saving and using your own prompts, and typing in a profile yourself, works without it. An API key is like a password, and Anthropic bills you for what you use.</p>
@@ -96,6 +102,7 @@
     <summary><h2>Your privacy</h2></summary>
     <ul>
       <li>Your prompts, their earlier versions and your profiles are kept in this browser. We never see them.</li>
+      <li>If you turn on automatic backup, a copy of those is also kept in the file you picked. Your key and unfinished prompts are never in it. Anyone who can open that file can read it. If you keep it in a folder that syncs, such as Google Drive, that service gets a copy too.</li>
       <li>When you ask Claude for something, what you type or paste goes to Anthropic, along with the prompt you're working on, your folder names, and the profiles that go with that prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out.</li>
       <li>When you build a profile with Claude, everything in that profile and the chat about it is sent. Claude may search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027).</li>
       <li>Organize with Claude also sends the title, length, names of the blanks and first 400 characters of each prompt.</li>
@@ -120,6 +127,10 @@
   <p id="ask-more">Prompts Handled will stop using it. Your prompts and profiles stay. To be sure nobody can ever use this key, delete it in the Claude Console too.</p>
   <div class="line end"><button id="keep" type="button" autofocus>Cancel</button><button id="really" type="button" class="danger">Remove my key</button></div>
 </dialog>
+<script src="variables.js"></script>
+<script src="data.js"></script>
+<script src="backup.js"></script>
 <script src="settings.js"></script>
+<script src="settings-backup.js"></script>
 </body>
 </html>

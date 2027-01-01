@@ -95,3 +95,33 @@ t('a long interview is sent whole, and the newest part when it is too long', () 
 const reads = (boxes, said = 'x', form = {}) => Prompter.readAnswer(JSON.stringify({ reply: 'ok', boxes, kinds: ['persona', 'alien'], suggest: 'Yes', finished: true }), Prompter.readJob({ mode: 'business', form, talk: [person(said)] }));
 t('own sections, kinds, the suggestion and the end of an interview are read', () => { const a = reads([{ box: 'other', title: '## Prices ', text: 'From $95', replace: false, from: '' }, { box: 'other', title: '', text: 'lost', replace: false, from: '' }]); eq(a.boxes.map((b) => [b.box, b.title, b.text]), [['other', 'Prices', 'From $95']]); eq([a.kinds, a.suggest, a.finished], [['persona'], 'Yes', true]); });
 t('[P1] writing samples may be replaced or emptied, never invented', () => { const s = (text, replace = true) => reads([{ box: 'samples', title: '', text, replace, from: '' }], 'Use this: Hello Dana.', { samples: 'Old words.' }).boxes.map((b) => b.text); eq(s('Hello Dana.'), ['Hello Dana.']); eq(s('Old words.\n\nHello Dana.'), ['Old words.\n\nHello Dana.']); eq(s(''), ['']); eq(s('Made up.'), []); });
+
+// ---------- the backup file that updates by itself ----------
+const noon = new Date(2026, 11, 20, 12).getTime(), DAY = 86400000, like = require('assert').match;
+const stored = (...titles) => ({ library: { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'Work', prompts: titles.map((t) => ({ id: t, title: t, body: `${t} text`, key: null })) }] }, voices: [] });
+const inside = (x) => x.folders.flatMap((f) => f.prompts.map((p) => p.title)).join();
+
+t('a backup holds the library, profiles and earlier versions, and nothing else', () => {
+  const file = D.backupOf({ ...stored('a'), 'versions:a': [{ at: 1, title: 'a', body: 'old' }], 'versions:gone': [{ at: 1, title: 'x', body: 'x' }], 'draft:a': { body: 'half' }, theme: 'dark', welcome: true, agreed: 9, backup: { on: true } }, noon);
+  eq(Object.keys(file).sort(), ['app', 'folders', 'openKey', 'saved', 'version', 'versions', 'voices']); eq(Object.keys(file.versions), ['a']); eq(file.saved, noon);
+});
+t('older copies: one from each earlier day, five at most', () => {
+  let file = D.backupOf(stored('a'), noon);
+  for (let i = 1; i <= 8; i++) for (const part of ['x', 'y']) file = D.nextBackup(file, D.backupOf(stored('a', `${part}${i}`), noon + i * DAY + (part === 'y' ? 1000 : 0)), true).file;
+  // A day's last state is kept when the next day starts, and its first ones when something was lost. Twins from one day go first.
+  eq(inside(file), 'a,y8'); eq(file.older.length, 5); eq(new Set(file.older.map((x) => new Date(x.saved).toDateString())).size, 5); yes(file.older.every((x) => !x.older), 'copies have no copies in them');
+});
+t('something deleted minutes after it was made is still in an older copy, and a second deletion that day does not push it out', () => {
+  const one = D.nextBackup(D.backupOf(stored('a', 'b', 'c'), noon), D.backupOf(stored('a', 'b'), noon + 1000), true).file; eq(one.older.map(inside), ['a,b,c']);
+  const two = D.nextBackup(one, D.backupOf(stored('a'), noon + 2000), true).file; eq(two.older.map(inside), ['a,b,c']);
+  yes(D.nextBackup(two, D.backupOf(stored('a'), noon + DAY), true).same, 'the same library on another day is not a change');
+  eq(D.nextBackup(D.backupOf(stored('a'), noon), D.backupOf(stored('a', 'b'), noon + 1000), false).file.older.map(inside), ['a'], "a file someone else wrote is kept as it was");
+});
+t('the copies in a file: newest first, damaged ones left out, and files from before have one', () => {
+  const file = { ...D.backupOf(stored('b'), noon + DAY), older: [null, { folders: 5 }, D.backupOf(stored('a'), noon)] }, found = D.copies(file, 7, uid, 'Alt+KeyQ');
+  eq(found.map((x) => [x.at, inside(x.got)]), [[noon + DAY, 'b'], [noon, 'a']]);
+  const old = D.copies(require('../fixtures/backup-1.7.1.json'), 7, uid, 'Alt+KeyQ'); eq([old.length, old[0].at], [1, 7]); eq(D.copies('no', 7, uid, null), []);
+});
+t('the day of a copy is said the way people say it', () => {
+  like(D.when(noon, noon + 1000), /^today at /); like(D.when(noon, noon + DAY), /^yesterday at /); like(D.when(noon, noon + 5 * DAY), /^December 20 at /); like(D.when(noon, noon + 400 * DAY), /^December 20, 2026 at /);
+});

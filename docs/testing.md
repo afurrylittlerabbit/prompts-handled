@@ -11,6 +11,8 @@
 | `test/browser/business.test.cjs` | Filling in a profile by hand, by chat, and both at once. The web searches are fake too |
 | `test/browser/profile.test.cjs` | The three ways to build a profile, its own sections, and attaching profiles to a prompt |
 | `test/browser/theme.test.cjs` | Light and dark: the switch, Settings, other tabs, and following the page |
+| `test/browser/backup.test.cjs` | The backup that updates by itself: the offer, saving, older copies, saying no |
+| `test/browser/backup-trouble.test.cjs` | The same, when things go wrong: a lost file, a failed save, an old file, moving it |
 | `test/browser/model.test.cjs` | Switching between the Claude models in every chat and in Settings |
 | `test/browser/insert.test.cjs` | The message box, on the same kind of editor claude.ai uses |
 
@@ -18,4 +20,6 @@
 
 To run the browser tests on a packed version, unzip it and set `EXT` to its folder.
 
-**What the tests can't show:** whether claude.ai has changed its message box, how well the real Claude answers, and what it finds when it searches. Only the real site shows that.
+**The backup tests** can't open Chrome's own Save window or its question. `backup-tools.cjs` has stand-ins for those. The files are real, and emptied when they are picked, as Chrome does.
+
+**What the tests can't show:** what Chrome's own file windows and its question look like and how long a yes lasts, whether claude.ai has changed its message box, how well the real Claude answers, and what it finds when it searches. Only the real site shows that.

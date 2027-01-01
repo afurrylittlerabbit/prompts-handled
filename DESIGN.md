@@ -134,6 +134,8 @@ The logo is the icon redrawn at 23px, then the name in the system face at 15, se
 - **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words.
 - **Switch:** Dark mode, among the options below the folders. Off is an outlined track with an edge-colored thumb, on is filled near-black, off-white in dark. It shows the look on screen, also when nobody picked it. The way back to following Claude is in Settings.
 - **Model button:** small and quiet, under the message box, so the box and Send stay as they are. On a new prompt it sits beside Write it for me. Its menu opens upward with three short rows: the name, its price mark and a check on the picked one.
+- **Card in the list:** one at a time, above the rows, for something worth doing once: the backup first, then a profile. It goes away once answered.
+- **Backup note:** among the options below the folders, only when backups are off or stopped. What is wrong, then one underlined word that fixes it. Red only when it stopped by itself.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts

@@ -20,6 +20,10 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **Selected words become today's answer, not the default.** If "Dana" became the starting value, the next customer's email could go out with her name in it. Answers are cleared after use for the same reason, with "Use your last answers" to bring them back.
 - **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.
 
+- **One backup file that updates itself, with older copies inside it.** The owner didn't want Documents to fill up. The copies are there so that deleting something by accident can't overwrite the only good one.
+- **Restoring never turns on automatic backup, and never changes the file.** They are two different wishes.
+- **The backup is offered once.** Not now leaves only a small note. The examples that come with the extension don't count as prompts worth a question.
+
 ## The code
 
 - **Enter is swallowed for half a second after a prompt goes in** (`closedBy`, `closedAt`). Otherwise a double press sends the message. It counts from when the text landed, because long prompts take time.
@@ -37,8 +41,16 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The folder inside the zip is called "Prompt Library For Claude Chrome Extension".** That is the name on people's computers, so copying over it updates it.
 - **The toolbar button opens the library even in a tab from before the install.** It reloads the tab and opens once it has loaded (`open:<tab>`).
 
+- **The backup's Save window is never pointed at an old file without reading it first.** Chrome empties a file the moment it is picked there, before any of our code runs. So "I already have a backup" opens the file, keeps what it held (`BackupFile.keep`), and only then asks to save over it.
+- **The settings page opens itself again right after a file is picked.** Only then does Chrome offer "Allow on every visit". Without that, access ends when the page closes, and the background can't save.
+- **The settings page writes the first save, not the background.** When the background did, it held on to the file. Chrome then saw no reason to ask, and access ended with the page.
+- **The file is read before every save.** When it was moved or deleted, Chrome would quietly make a new one, and the person would think their own file was still being updated.
+- **The note about a backup that stopped never shows a time as if it worked.** `at` changes only after the file was written and read back.
+
 ## Known limits
 
+- If someone picks an old backup in the normal Save window and presses Replace, that file is emptied by Chrome. We can only warn about it, next to the button.
+- If Chrome shows only Allow and Don't allow, the backup runs until Settings is closed. The next time, Chrome offers "Allow on every visit" again.
 - The chat about a prompt isn't kept after a refresh. Its text is.
 - If two tabs have the same unfinished prompt on screen, the last one typed in wins.
 - Opening a 2.0.0 library in 1.7.1, restoring a backup there and coming back converts `{{Customer name}}` a second time.

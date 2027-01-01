@@ -20,7 +20,7 @@ A panel over claude.ai, opened with Alt+Q or the toolbar icon. People go back an
 
 ## Capabilities and Constraints
 - Chrome extension, plain JavaScript, no build step, no remote code. Permissions stay: storage, unlimitedStorage, clipboardWrite, claude.ai.
-- Everything is stored in the browser. Saved libraries, voices, versions and backups from 1.x must keep working.
+- Everything is stored in the browser, and, if the person turns it on, in a backup file they pick. Saved libraries, voices, versions and backups from 1.x must keep working.
 - Never sends a message. Claude features use the person's own API key, after they agree once to what gets sent. What gets sent must not grow without asking again.
 - Codes: {{Name}}, {{Name = start}}, {{Name: a | b}}.
 

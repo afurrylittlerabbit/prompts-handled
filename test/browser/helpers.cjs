@@ -42,11 +42,11 @@ function fakeClaude() {
   };
 }
 
-// start({ seed, dark, size, page }) gives { p: the claude.ai page, lib: the library on it, ... }. Call stop() at the end.
-async function start({ seed = null, dark = false, size = [1440, 900], page = null } = {}) {
+// start({ seed, dark, size, page, args }) gives { p: the claude.ai page, lib: the library on it, ... }. Call stop() at the end.
+async function start({ seed = null, dark = false, size = [1440, 900], page = null, args = [] } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'prompts-handled-'));
   const ctx = await chromium.launchPersistentContext(home, { channel: 'chromium', headless: true, viewport: { width: size[0], height: size[1] }, colorScheme: dark ? 'dark' : 'light',
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--host-resolver-rules=MAP * ~NOTFOUND'] });
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--host-resolver-rules=MAP * ~NOTFOUND', ...args] });
   await ctx.route('https://claude.ai/**', (r) => r.fulfill({ contentType: 'text/html', body: page ?? standIn(dark) }));
   const sw = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent('serviceworker'), errors = [];
   if (seed) await sw.evaluate((d) => chrome.storage.local.set(d), seed);

@@ -7,14 +7,16 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | File | Runs in | Does |
 |---|---|---|
 | `library.js` | claude.ai, apart from the page's own scripts | The whole library: every screen, saving, the keyboard |
-| `data.js` | same | Profiles, versions, backups, search, and building the finished text (`PLData`). No screens or storage, so Node can test it |
+| `data.js` | same | Profiles, versions, backups, search, and building the finished text (`PLData`). No screens or storage, so Node can test it. The background and the settings page load it too, for backups |
 | `variables.js` | same | Reads blanks: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Puts text in Claude's message box. It has to be in the page to reach Claude's editor |
 | `background.js` | background | Toolbar button, settings requests, and every request to Claude |
 | `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for a profile. Its `MODELS` is the only list of model names and price marks |
 | `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers |
+| `backup.js` | background and the settings page | Reads and writes the backup file, and keeps Chrome's way into it in its own database (`BackupFile`) |
 | `keystore.js` | background | The API key, encrypted in its own database, the chosen model, and the person's OK (`TERMS`) |
 | `settings.*` | the extension's own page | Adding, testing and removing the key, and picking the model |
+| `settings-backup.js` | same | The backup on the settings page: every screen of it, Chrome's file windows and its question |
 | `theme.js` | same | Light or dark on the settings page, set before the page is drawn |
 
 ## How the parts talk
@@ -56,10 +58,21 @@ In `chrome.storage.local`, on this computer only:
 | `savedBy` | Which tab saved last, so a tab ignores its own saves |
 | `theme` | `light` or `dark`, once the person has picked. Anything else means automatic. Never in a backup. The settings page keeps a copy in its own `localStorage`, so it opens in the right colors |
 | `welcome`, `news` | Notices not seen yet |
+| `backup` | How the automatic backup is doing: `{ on, at, name, problem }`. Nothing until the person was asked. `problem` is `access`, `gone` or `failed`. Never in a backup |
 
 The key, the model and the OK are **not** here, because a script on claude.ai could read this storage. The library can ask for another model, but never reads or writes that place itself.
 
 `library.version` is 2. `PLData.modernize()` converts version 1 once, and the result is saved at once. Backup files have their own number, now 3, and older ones still open.
+
+## The backup file that updates by itself
+
+It is an ordinary backup with two fields more: `saved`, when it was made, and `older`, up to five earlier copies, newest first. Versions before 2.5.0 read it and ignore those two. `PLData.nextBackup()` decides what is kept as an older copy, and `PLData.copies()` lists what can be restored.
+
+1. **Setting it up** happens on the settings page, because Chrome opens its Save window only on a page of ours, after a click. The page writes the file the first time, then opens itself again and asks Chrome's question.
+2. **After that** only `background.js` writes it, one save at a time, 3 seconds after the last change to `library`, `voices` or `versions:<id>`. It also looks when Chrome starts, and when Settings opens or closes.
+3. **Each save** checks that Chrome still allows it, reads the file, writes it, and reads it back. Only then is `at` changed.
+
+The handle, which is Chrome's way into the file, and what an old file held before Chrome emptied it, are in the database `prompts-handled-backup`. A script on claude.ai can't reach that.
 
 ## The finished text
 

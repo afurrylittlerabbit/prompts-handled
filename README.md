@@ -17,7 +17,7 @@ You need Node 22 or newer to make the zip. If someone gave you the zip, start at
 
 **Updating:** press Alt+Q and click **Back up** first. Then copy the new files over the ones in the same folder, click the round arrow on the extension's card, and refresh claude.ai.
 
-> Loading the extension from a different folder, or clicking **Remove**, starts with an empty library. Chrome ties saved prompts to the folder. Use **Back up** and **Restore** to move them.
+> Loading the extension from a different folder, or clicking **Remove**, starts with an empty library. Chrome ties saved prompts to the folder. Use **Back up** and **Restore** to move them. If automatic backup was on, open Settings and press **I already have a backup**.
 
 ## Work on it
 
@@ -43,5 +43,5 @@ Everything that ships is in `extension/`. There is no build step.
 Open this folder in Claude Code and say what you want in plain words, for example:
 
 ```
-Read docs/next.md, then help me test 2.4.0 on the real claude.ai.
+Read docs/next.md, then help me test 2.5.0 on the real claude.ai.
 ```

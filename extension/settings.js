@@ -118,6 +118,9 @@ async function load() {
   const got = await ask('settings-get');
   if (!got.ok) return say(got.message, 'wrong');
   show(got);
-  if (!now.ending) $('key').focus();
+  if (!now.ending && !await backupFirst) $('key').focus();
 }
+// Someone who came here for the backup isn't moved on to the key. settings-backup.js finds out.
+let saidFirst;
+const backupFirst = new Promise((done) => { saidFirst = done; });
 load();

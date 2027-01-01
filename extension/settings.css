@@ -29,7 +29,7 @@ button:disabled{opacity:.6;cursor:default}
 .danger,.danger:hover{background:var(--danger);border-color:var(--danger);color:var(--ondanger);font-weight:600}
 :focus-visible,dialog button:focus{outline:2px solid var(--main);outline-offset:2px}
 .have b{font-family:ui-monospace,Consolas,monospace}
-#result{font-weight:600;margin:0}#result.good{color:var(--good)}#result.wrong{color:var(--bad)}#result small{display:block;font-weight:400;color:var(--soft)}
+#result,#backup-result{font-weight:600;margin:0}#result.good,#backup-result.good{color:var(--good)}#result.wrong,#backup-result.wrong,#backup .wrong{color:var(--bad)}#result small{display:block;font-weight:400;color:var(--soft)}
 .models{display:grid;gap:10px;margin-bottom:12px}
 .models label{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;font-weight:400;cursor:pointer}
 .models label:has(:checked){border-color:var(--main);background:var(--tint);box-shadow:inset 0 0 0 1px var(--main)}
@@ -47,3 +47,5 @@ dialog::backdrop{background:#0e0e0e99}dialog p{color:var(--soft)}
 dialog{border-color:light-dark(var(--line),var(--edge))}
 section,details{scroll-margin-top:16px}
 @media(max-width:560px){header{flex-wrap:wrap}.by{margin-left:0}#saved .line{flex-direction:column;align-items:stretch}section{padding:18px 16px}details{padding-inline:16px}}
+#backup b{overflow-wrap:anywhere}#backup select{display:block;width:100%;max-width:420px;margin:6px 0 14px;font:inherit;padding:9px 12px;border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink)}
+@media(max-width:560px){#backup .line{flex-direction:column;align-items:stretch}}

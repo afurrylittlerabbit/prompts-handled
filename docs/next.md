@@ -2,12 +2,16 @@
 
 Work from the top. Take an item out when it is done, and say so in `CHANGELOG.md` if people will notice.
 
-## 1. Confirm 2.4.0 on the real claude.ai
+## 1. Confirm 2.5.0 on the real claude.ai
 
 The tests use a stand-in page and a fake Claude, so these need a person in Chrome with a real key:
 
 - [ ] Back up, update, and check that every old prompt is still there and reads right.
 - [ ] Put a prompt in an empty box, then below something already typed. Nothing sends by itself, also when Enter is pressed twice.
+- [ ] Set up the automatic backup in regular Chrome, on Windows and on a Mac. Chrome should offer "Allow on every visit". Close Settings, change a prompt, wait ten seconds, and check in Settings that the last backup is from just now. Do it once more after quitting Chrome.
+- [ ] Delete the backup file and change a prompt. The note "Backups stopped" should appear. Press Fix.
+- [ ] On a second computer, or in another Chrome profile, use "I already have a backup" with that file. Check that everything came back and that the file still updates.
+- [ ] Keep the file in a Google Drive folder for a day and check that it keeps updating.
 - [ ] In Settings, test the key with Haiku 5.5, the standard choice. Then have Claude write a prompt with blanks, change it by chat twice, fill it in, change it again, and use it.
 - [ ] Switch to Sonnet 5.6 and Opus 5.6 under the message box and send something with each. Check that it stays on the last one after a refresh.
 - [ ] Turn Dark mode on and off, refresh, then pick Same as Claude in Settings.
@@ -24,7 +28,7 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 
 Turn anything that fails into a test before fixing it.
 
-## 2. Get 2.4.0 ready for the store
+## 2. Get 2.5.0 ready for the store
 
 See `docs/release.md`: privacy policy in both places, listing, privacy answers, screenshots.
 

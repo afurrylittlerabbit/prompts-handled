@@ -21,6 +21,7 @@
   let aiReady = null;             // { ready, model, modelId, models, agreed }: whether a key is saved, which Claude is used and which there are, and whether the person said yes to sending things to it
   let menu = null;                // the open menu
   let capture = null;             // { target, done } while waiting for a new shortcut
+  let safe = null;                // how the automatic backup is doing, from background.js: { on, at, name, problem }. Nothing until the person was asked
   let theme = null;               // 'light' or 'dark' once the person has chosen. Until then the panel matches the page
 
   // ---------- storage ----------
@@ -77,6 +78,7 @@
     voiceId = voiceOf(got.voiceId)?.id ?? (!('voiceId' in got) && voices.length === 1 ? voices[0].id : null);
     used = got.used ?? {};
     theme = themeIn(got.theme);
+    safe = got.backup ?? null;
     for (const [k, x] of Object.entries(got)) if (k.startsWith('draft:') && typeof x?.body === 'string' && lib) { const d = Object.assign(makeDesk(x.id ? promptOf(x.id) : null, x.folder), x, { values: Object.assign(Object.create(null), x.values) }); d.tab = d.body.trim() ? 'fill' : 'chat'; d.doc = d.id ? 'read' : 'edit'; d.away = true; desks.set(d.at, d); kept.set(d.at, JSON.stringify(x)); }
     // Once, and saved at once with the earlier versions, so nothing made later is ever taken for an old prompt.
     if (got.library && (got.library.version ?? 1) < 2) await write({ library: lib, news: true, ...Object.fromEntries(Object.entries(got).filter(([k]) => k.startsWith('versions:')).map(([k, v]) => [k, PLData.cleanVersions(v).map((x) => ({ ...x, body: PLData.modernBody(x.body, voices.length > 0) }))])) });
@@ -92,6 +94,7 @@
       if (x) { Object.assign(d, x, { values: Object.assign(Object.create(null), x.values) }); kept.set(at, JSON.stringify(x)); } else { desks.delete(at); kept.delete(at); }
       if (view === 'home' && !root.querySelector('.rename')) drawList();
     }
+    if (area === 'local' && c.backup) { safe = c.backup.newValue ?? null; if (view === 'home' && !capture && !root.querySelector('.rename')) { drawRail(); drawList(); } }
     if (area !== 'local' || c.savedBy?.newValue?.startsWith(`${tab}:`)) return;    // our own save coming back
     if (c.theme) wear(themeIn(c.theme.newValue));
     const got = {};
@@ -254,7 +257,7 @@
     .folders{flex:0 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:-3px -9px -3px -3px;padding:3px;scrollbar-gutter:stable;scrollbar-color:auto}
     /* Drawn here because a Mac hides its own, and then nothing shows that there are more folders. */
     .folders::-webkit-scrollbar{width:6px}.folders::-webkit-scrollbar-thumb{border-radius:3px;background:var(--edge)}
-    .rail .tools{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;flex:none}.rail .tools button{color:var(--soft);font-size:13px;min-height:30px}
+    .rail .tools{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;flex:none}.rail .tools button{color:var(--soft);font-size:13px;min-height:30px}.rail .tools .bad{color:var(--bad)}.tools u{font-weight:600;text-underline-offset:3px}
     .track{flex:none;width:30px;height:18px;margin-left:auto;padding:2px;border:1px solid var(--edge);border-radius:9px;background:var(--bg)}.track::before{content:"";display:block;width:0;border:6px solid var(--edge);border-radius:50%}
     [aria-checked=true]>.track{background:var(--main);border-color:var(--main)}[aria-checked=true]>.track::before{border-color:var(--on);transform:translateX(12px)}
     @media(prefers-reduced-motion:no-preference){.track::before{transition:transform .12s}}
@@ -337,6 +340,7 @@
 
     .ask{width:min(460px,calc(100vw - 32px));height:fit-content;padding:24px 24px 20px;box-shadow:0 18px 60px #0007}.ask::backdrop{background:#0e0e0e99}
     .ask p{margin:10px 0 20px;color:var(--soft);overflow-wrap:anywhere;white-space:pre-line;max-height:min(60vh,calc(100vh - 220px));overflow:auto}.ask p:focus{outline:none}
+    .ask .hows{margin:-8px -4px 18px;padding:4px;max-height:min(46vh,340px);overflow:auto}
     .ask .acts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
     .ask .danger{background:var(--danger);border-color:var(--danger);color:var(--ondanger);font-weight:600}.ask .danger:hover{filter:brightness(1.1)}
     .ask .acts button:focus{outline:2px solid var(--main);outline-offset:2px}.ask .acts .danger:focus{outline-color:var(--danger)}
@@ -384,13 +388,13 @@
   // ---------- confirm ----------
   // Starts on the safe button, so a stray Enter never deletes anything.
   let answer = null;
-  function ask({ title, more, yes, no = 'Cancel', also = null, look = 'danger', first = 'no' }) {
+  function ask({ title, more, yes, no = 'Cancel', also = null, look = 'danger', first = 'no', body = null }) {
     return new Promise((done) => {
       const back = root.activeElement;
       answer = (ok) => { answer = null; askBox.close(); if (!ok) back?.focus?.(); done(ok); if (missed) setTimeout(refresh, 0); };
       const safe = btn(no, () => answer?.(false)), go = btn(yes, () => answer?.(true), look);
       safe.append(cap('Esc'));
-      askBox.replaceChildren(h('h2', { id: 'pl-ask' }, title), h('p', { id: 'pl-ask-more', tabIndex: more.length > 500 ? 0 : -1 }, more), h('div', { className: 'acts' }, safe, also && btn(also, () => answer?.('also')), go));
+      askBox.replaceChildren(h('h2', { id: 'pl-ask' }, title), h('p', { id: 'pl-ask-more', tabIndex: more.length > 500 ? 0 : -1 }, more), ...(body ? [body] : []), h('div', { className: 'acts' }, safe, also && btn(also, () => answer?.('also')), go));
       askBox.showModal();
       (first === 'text' ? askBox.querySelector('p') : safe).focus();      // 'text': so that typing meant for something else can't press a button
     });
@@ -426,7 +430,7 @@
     let asked;
     try { asked = (await chrome.storage.local.get('welcome')).welcome; } catch { return; }
     if (!asked || answer || view === 'closed') return;
-    const ok = await ask({ title: 'Your prompts, with your profiles in them', look: 'main', first: 'text', yes: 'I agree, start', no: 'Not now', more: "Pick a prompt, fill in what's different today, and it goes into Claude's message box. You press send.\n\nWhat you save stays in this browser, on this computer: your prompts, what you type into them and their earlier versions, and what you put in your profiles, such as names, websites and writing samples. We never receive it.\n\nThe buttons that use Claude are optional. They send some of it to Anthropic, and show you what before the first time.\n\nRemoving the extension erases everything, so click Back up now and then." });
+    const ok = await ask({ title: 'Your prompts, with your profiles in them', look: 'main', first: 'text', yes: 'I agree, start', no: 'Not now', more: `Pick a prompt, fill in what's different today, and it goes into Claude's message box. You press send.\n\nWhat you save stays in this browser, on this computer: your prompts, what you type into them and their earlier versions, and what you put in your profiles, such as names, websites and writing samples. We never receive it.\n\nThe buttons that use Claude are optional. They send some of it to Anthropic, and show you what before the first time.\n\nRemoving the extension erases everything, so ${CAN_BACK_UP ? 'after your first prompt we offer to keep a backup file for you.' : 'so click Back up now and then.'}` });
     if (!ok) { close(); return toast(`Nothing was saved. Press ${comboLabel(lib.openKey)} when you want to start.`); }
     if (view !== 'closed') render();      // puts the cursor back where it belongs
     try { await chrome.storage.local.remove('welcome'); } catch { toast('Refresh this page and try again.'); }
@@ -589,8 +593,8 @@
       dropTarget(x, (kind) => (kind === 'prompt' ? 'drop' : null), (kind, id, after) => (kind === 'prompt' ? movePrompt(id, f.id, null) : moveFolder(id, f.id, after)));
       return x;
     }));
-    rail.replaceChildren(b(null, 'All prompts', allPrompts().length), list, plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn('Back up', backup), btn('Restore', () => root.getElementById('pl-file').click()),
-      listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), dark, btn('Settings', openSettings)));
+    rail.replaceChildren(b(null, 'All prompts', allPrompts().length), list, plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn('Back up', backup), btn('Restore', () => root.getElementById('pl-file').click()), backupNote(),
+      listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), dark, btn('Settings', () => openSettings())));
     list.scrollTop = railTop;
     if (!query && folderId !== railAt) { railAt = folderId; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }
   }
@@ -621,11 +625,13 @@
       b.append(h('span', { className: 'grow' }, h('span', { className: 'title' }, titleOf(d)), h('span', { className: 'sub' }, d.run ? 'Claude is working on it' : d.asked ? 'Claude asked you something' : d.error ? "Claude couldn't finish. Your text is still here" : !dirty(d) ? 'You started a message to Claude' : d.id ? 'You changed it and haven\'t saved it' : 'You haven\'t saved it yet')), h('span', { className: 'tag' }, 'Continue'));
       return row(d.at, b, btn('Discard', () => discard(d), 'quiet small act', { 'aria-label': `Discard the changes to ${titleOf(d)}` }));
     });
+    const offer = !q && CAN_BACK_UP && !safe && ownPrompts();
     const makeB = btn('', () => askNew(q), 'use');
     makeB.append(icon('plus'), h('span', { className: 'grow' }, h('span', { className: 'title' }, `Ask Claude to write this prompt: "${q}"`), h('span', { className: 'sub' }, rows.length ? 'If none of these fit' : 'Nothing saved matches that')));
     pane.replaceChildren(...[
       folder && h('div', { className: 'bar' }, h('h2', {}, folder.name), btn('Rename', () => renameFolder(folder), 'quiet small'), btn('Delete folder', () => deleteFolder(folder), 'quiet small')),
-      !q && !voices.length && h('div', { className: 'setup' }, h('div', {}, h('h2', {}, 'Start with a profile'), h('p', {}, 'Describe your business, a persona or a brand voice once. Chat about it or let Claude interview you, and your prompts carry it from then on.')), btn('Add a profile', () => startVoice(null), 'main')),
+      offer && h('div', { className: 'setup' }, h('div', {}, h('h2', {}, 'Keep your prompts safe'), h('p', {}, 'They are stored only in this browser. Set up a backup file once, and it updates by itself.')), h('span', { className: 'go' }, btn('Not now', noBackup, 'quiet'), btn('Set up backup', () => openSettings(true), 'main'))),
+      !q && !offer && !voices.length && h('div', { className: 'setup' }, h('div', {}, h('h2', {}, 'Start with a profile'), h('p', {}, 'Describe your business, a persona or a brand voice once. Chat about it or let Claude interview you, and your prompts carry it from then on.')), btn('Add a profile', () => startVoice(null), 'main')),
       waits.length > 0 && [h('div', { className: 'group' }, 'Not finished'), waits, many > 0 && btn(`Show ${many} more`, () => { allOpen = true; drawList(); }, 'quiet small'), rows.length > 0 && h('div', { className: 'group' }, 'Saved')],
       rows, q && row(ASK, makeB, null),
       !rows.length && !q && !waits.length && h('div', { className: 'empty' }, folder ? 'This folder is empty. Make a prompt for it, or drag one onto its name.' : 'You have no prompts yet.', btn('New prompt', () => newDesk(), 'main')),
@@ -1734,16 +1740,27 @@
     d.title = f.name.replace(/\.\w+$/, ''); render();
   });
 
-  function openSettings() {
-    try { chrome.runtime.sendMessage({ type: 'open-settings' }).catch(() => toast('To finish the update, open chrome://extensions and click the round arrow on Prompts Handled. Then refresh this page.')); }
+  // ---------- backups ----------
+  // The file is picked and written by the extension's own pages. Here it is only offered, and shown when it is off or stopped.
+  const CAN_BACK_UP = 'showSaveFilePicker' in window;
+  // Something of the person's own: the examples that come with the extension aren't worth a question.
+  const ownPrompts = () => allPrompts().some((p) => ![PLData.EXAMPLE, ...PLData.MORE].some((x) => x.body === p.body));
+  async function noBackup() { safe = { on: false }; drawRail(); drawList(); root.getElementById('pl-find').focus(); await write({ backup: safe }); }
+  function backupNote() {
+    if (!CAN_BACK_UP || !safe || (safe.on && !safe.problem)) return null;
+    const [said, act] = !safe.on ? ['Backups are off', 'Turn on'] : safe.problem === 'access' ? ['Backup paused', 'Continue'] : ['Backups stopped', 'Fix'];
+    const b = btn(said, () => openSettings(true), safe.on ? 'bad' : '', { id: 'pl-safe' }); b.append(h('u', {}, act));
+    return b;
+  }
+  // `backup` is only ever true: a button hands over its click.
+  function openSettings(backup) {
+    try { chrome.runtime.sendMessage({ type: 'open-settings', backup: backup === true }).catch(() => toast('To finish the update, open chrome://extensions and click the round arrow on Prompts Handled. Then refresh this page.')); }
     catch { toast('The extension was updated. Refresh this page and try again.'); }
   }
   async function backup() {
-    let all;
-    try { all = await chrome.storage.local.get(null); all.library = PLData.modernize(PLData.cleanLibrary(all.library), (all.voices ?? []).length > 0); } catch { return toast('Refresh this page and try again.'); }
-    const versions = {};
-    for (const p of all.library.folders.flatMap((f) => f.prompts)) { const v = PLData.cleanVersions(all[pastKey(p.id)]); if (v.length) versions[p.id] = v; }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(PLData.makeBackup(all.library, all.voices ?? [], versions), null, 2)], { type: 'application/json' }));
+    let file;
+    try { file = PLData.backupOf(await chrome.storage.local.get(null), Date.now()); } catch { return toast('Refresh this page and try again.'); }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
     const d = new Date(), name = `Prompts Handled Backup ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
     h('a', { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -1752,11 +1769,20 @@
   }
   async function restore(file) {
     if (!file) return;
-    let got;
-    try { got = PLData.readBackup(JSON.parse(await file.text()), uid, lib.openKey); } catch { return toast("That file isn't a Prompts Handled backup, so nothing was changed."); }
+    let found = [];
+    try { found = PLData.copies(JSON.parse(await file.text()), file.lastModified, uid, lib.openKey); } catch { /* not a backup */ }
+    if (!found.length) return toast("That file isn't a Prompts Handled backup, so nothing was changed.");
+    const inIt = (got) => `${plural(got.folders.flatMap((f) => f.prompts).length, 'prompt')}${got.voices?.length ? ` and ${plural(got.voices.length, 'profile')}` : ''}`;
+    let at = 0;
+    if (found.length > 1) {
+      const pick = (i) => { at = i; list.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-pressed', String(i === j))); };
+      const list = h('div', { className: 'hows' }, found.map((x, i) => { const b = btn('', () => pick(i), 'how pick', { 'aria-pressed': String(!i) }), said = PLData.when(x.at); b.append(h('b', {}, i ? said[0].toUpperCase() + said.slice(1) : `Newest: ${said}`), h('span', { className: 'sub' }, inIt(x.got))); return b; }));
+      if (!await ask({ title: 'Which copy do you want?', more: 'This backup holds copies from different days.', yes: 'Next', look: 'main', body: list })) return;
+    }
+    const { got } = found[at];
     const all = got.folders.flatMap((f) => f.prompts), here = `${plural(allPrompts().length, 'prompt')}${voices.length ? ` and ${plural(voices.length, 'profile')}` : ''}`;
-    if (!all.length && !got.voices?.length) return toast('That file has no prompts in it, so nothing was changed.');
-    let how = await ask({ title: 'Use this backup?', more: `It has ${plural(all.length, 'prompt')}${got.voices?.length ? ` and ${plural(got.voices.length, 'profile')}` : ''}.\n\nAdd puts in what you don't have yet and leaves everything here as it is.\nReplace swaps out the ${here} you have now.`, yes: 'Replace mine', also: 'Add to mine' });
+    if (!all.length && !got.voices?.length) return toast(`That ${found.length > 1 ? 'copy' : 'file'} has no prompts in it, so nothing was changed.`);
+    let how = await ask({ title: 'Use this backup?', more: `It has ${inIt(got)}.\n\nAdd puts in what you don't have yet and leaves everything here as it is.\nReplace swaps out the ${here} you have now.`, yes: 'Replace mine', also: 'Add to mine' });
     if (!how) return;
     if (how === true && allPrompts().length) { how = await ask({ title: 'Replace everything here?', more: `The ${here} you have now will be swapped for what's in the file.`, yes: 'Back up mine, then replace', look: 'main', also: 'Replace without a backup' }); if (!how) return; if (how !== 'also' && !await backup()) return; how = true; }
     try {
@@ -1764,20 +1790,9 @@
       const before = { ...await chrome.storage.local.get(null), library: lib, voices, voiceId };
       let items, gone = [], n = 0;
       if (how === 'also') {
-        const library = structuredClone(lib), ids = new Set(allPrompts().map((p) => p.id)), keys = new Set([lib.openKey, ...allPrompts().map((p) => p.key), ...voices.map((v) => v.key)]), have = new Set(allPrompts().map((p) => p.body)), more = {};
-        // A profile with a name that is here already isn't added again, so prompts that had it attached get the one that is here.
-        const twin = (v) => voices.find((x) => x.name.trim().toLowerCase() === v.name.trim().toLowerCase()), ids2 = new Map((got.voices ?? []).map((v) => [v.id, twin(v)?.id ?? (voiceOf(v.id) ? uid() : v.id)]));
-        const free = (k) => (k && !keys.has(k) ? (keys.add(k), k) : null);
-        for (const f of got.folders) {
-          const fresh = f.prompts.filter((p) => !have.has(p.body));
-          if (!fresh.length) continue;
-          let to = library.folders.find((x) => x.name.toLowerCase() === f.name.toLowerCase());
-          if (!to) library.folders.push(to = { id: library.folders.some((x) => x.id === f.id) ? uid() : f.id, name: f.name, prompts: [] });
-          for (const p of fresh) { const id = ids.has(p.id) ? uid() : p.id; if (got.versions[p.id]) more[pastKey(id)] = got.versions[p.id]; const attach = (p.attach ?? []).map((x) => ids2.get(x)).filter(Boolean); delete p.attach; to.prompts.push({ ...p, id, key: free(p.key), ...(attach.length && { attach }) }); n++; }
-        }
-        const fresh = (got.voices ?? []).filter((v) => !twin(v)).map((v) => ({ ...v, id: ids2.get(v.id), key: free(v.key) }));
-        if (!n && !fresh.length) return toast('You already have everything in that backup.');
-        items = { library, voices: [...voices, ...fresh], voiceId: voiceId ?? (!voices.length && fresh.length === 1 ? fresh[0].id : null), ...more };
+        const more = PLData.addBackup(got, { library: lib, voices, voiceId }, uid);
+        if (!more.prompts && !more.profiles) return toast('You already have everything in that backup.');
+        ({ items } = more); n = more.prompts;
       } else {
         const pastIn = Object.keys(before).filter((k) => k.startsWith('versions:')), kept = Object.fromEntries(pastIn.map((k) => [k.slice(9), PLData.cleanVersions(before[k])]));
         const next = Object.fromEntries(Object.entries(PLData.mergeVersions(got, lib, kept, Date.now())).map(([id, v]) => [pastKey(id), v]));

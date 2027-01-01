@@ -1,4 +1,4 @@
-importScripts('keystore.js', 'claude.js', 'prompter.js');
+importScripts('variables.js', 'data.js', 'keystore.js', 'claude.js', 'prompter.js', 'backup.js');
 
 // Toolbar button: always ends with the library open, whichever tab it was clicked on.
 const HOME = 'https://claude.ai/';
@@ -54,7 +54,31 @@ function keyProblem(key) {
 const tabs = new BroadcastChannel('prompts-handled-settings');
 const tellTabs = () => tabs.postMessage('changed');
 
+// ---------- the backup file ----------
+// One save at a time, so two can't get in each other's way.
+let line = Promise.resolve();
+const inLine = (work) => (line = line.then(work, work));
+// Saves when there is something new. Also finds out whether Chrome still lets us and whether the file is still there, so what people read about it is true.
+const saveBackup = (turnOn = false) => inLine(async () => {
+  const { backup: was = {}, library } = await chrome.storage.local.get(['backup', 'library']);
+  if ((!was.on && !turnOn) || !Array.isArray(library?.folders)) return was;
+  return BackupFile.save(await BackupFile.handle().catch(() => null));
+});
+// Changes that come quickly after each other become one save.
+let soon;
+const saveSoon = (ms = 3000) => { clearTimeout(soon); soon = setTimeout(saveBackup, ms); };
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && Object.keys(c).some((k) => k === 'library' || k === 'voices' || k.startsWith('versions:'))) saveSoon(); });
+// Chrome may have been closed before the last save.
+chrome.runtime.onStartup.addListener(() => saveSoon());
+chrome.runtime.onInstalled.addListener(() => saveSoon());
+
 const SETTINGS_ACTIONS = {
+  // The settings page was opened, or Chrome just let us. `on` turns it on.
+  async 'backup-save'({ on }) { return { ok: true, backup: await saveBackup(on === true) }; },
+  // The file and the way to it stay, so it can be turned on again.
+  'backup-off': () => inLine(async () => { const { backup: was = {} } = await chrome.storage.local.get('backup'), backup = { ...was, on: false, problem: undefined }; await chrome.storage.local.set({ backup }); return { ok: true, backup }; }),
+  // Without "Allow on every visit", Chrome takes access away when this page closes. Looking right after that shows it in the library at once, not at the next change.
+  async 'settings-closed'() { saveSoon(1500); return { ok: true }; },
   'settings-get': state,
   async 'key-save'({ key }) {
     key = String(key ?? '').trim();
@@ -89,7 +113,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     chrome.storage.session.get(at).then(async (got) => { await chrome.storage.session.remove(at); reply({ open: Date.now() - (got[at] ?? 0) < 60000 }); }, () => reply({ open: false }));
     return true;
   }
-  if (m?.type === 'open-settings') { chrome.runtime.openOptionsPage(); reply({ ok: true }); return; }
+  // `backup`: the settings page starts at the backup, also when it is open already.
+  if (m?.type === 'open-settings') { (m.backup ? chrome.storage.session.set({ toBackup: Date.now() }) : Promise.resolve()).finally(() => chrome.runtime.openOptionsPage()); reply({ ok: true }); return; }
   if (m?.type === 'ai-ready') { aiState().then(reply, () => reply({ ok: false })); return true; }
   // Switching the model in a chat. This is the only thing the library can change besides the OK below: one of our own models, and never the key.
   if (m?.type === 'ai-model') {

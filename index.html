@@ -17,11 +17,11 @@ p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)
 <body>
 <main>
 <h1>Prompts Handled privacy policy</h1>
-<p class="soft">Last updated December 31, 2026. Prompts Handled is a browser extension made by Digital Beacon.</p>
+<p class="soft">Last updated January 1, 2027. This describes version 2.5.0. Prompts Handled is a browser extension made by Digital Beacon.</p>
 
 <h2>The short version</h2>
 <ul>
-<li>What you save stays in your own browser. Digital Beacon never receives it.</li>
+<li>What you save stays in your own browser, and in a backup file if you choose to keep one. Digital Beacon never receives it.</li>
 <li>If you use the optional Claude features, the text needed for your request goes straight from your browser to Anthropic, the company that makes Claude, using your own API key.</li>
 <li>There are no ads, no analytics and no tracking, and your data is never sold.</li>
 </ul>
@@ -29,25 +29,34 @@ p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)
 <h2>What is kept in your browser</h2>
 <ul>
 <li>Your prompts, their titles, folders and shortcuts, and earlier versions of each prompt.</li>
-<li>Your customer voices: the customer name, website, what they do, who they sell to, tone, words to use and avoid, and any writing samples you paste in.</li>
-<li>Your settings, such as the voice you used last and which Claude model to use.</li>
+<li>Your profiles. A profile describes a business, a persona (a kind of person), a brand voice, or a mix: names, website, what the business does, who it sells to, why people pick it, facts to get right, tone, words to use and avoid, who signs, any writing samples you paste in, and sections you add yourself.</li>
+<li>Unfinished prompts, the answers you typed into them, and when each prompt was last used.</li>
+<li>Your settings, such as the profile you used last, which Claude model to use, light or dark, and whether automatic backup is on, when it last ran and the name of the file.</li>
 <li>Your Claude API key, if you add one. It is stored encrypted, apart from everything else. Web pages can't read it, it is never shown again in full, and it is never put in a backup.</li>
 </ul>
-<p>This is used only to run the extension. Prompts and voices are kept in the extension's own storage in your browser. They are not separately encrypted, so anyone who can use your browser profile could see them.</p>
+<p>This is used only to run the extension. Prompts and profiles are kept in the extension's own storage in your browser. They are not separately encrypted, so anyone who can use your browser profile could see them.</p>
+
+<h2>Backup files</h2>
+<ul>
+<li>A backup is a file with your prompts, folders, shortcuts, earlier versions and profiles. It is made only when you click <b>Back up</b> or turn on automatic backup.</li>
+<li>If you turn on automatic backup, you pick where the file goes and your browser asks you to allow it. The extension then updates that file when you change something, and keeps a few older copies inside it. So something you deleted can still be in an older copy.</li>
+<li>The extension opens only the files you pick. The Claude API key and unfinished prompts are never put in a backup.</li>
+<li>The file isn't encrypted, so anyone who can open it can read it. It stays where you put it. If that is a folder that syncs, such as Google Drive, that service gets a copy under its own terms.</li>
+<li>Turn automatic backup off in Settings at any time. The file stays until you delete it.</li>
+</ul>
 
 <h2>What is sent, and when</h2>
 <p>None of your content is sent to anyone unless you add an API key, are shown what gets sent, agree to it, and then ask Claude for something. When you do, this goes to Anthropic over an encrypted connection:</p>
 <ul>
-<li><b>Create or improve a prompt:</b> what you typed, the prompt being improved, your answers to Claude's questions, and your folder names.</li>
-<li><b>Chat with a prompt:</b> that prompt, its title and the conversation.</li>
-<li><b>Chat with your library:</b> the conversation, your folder names, and the title, length, variable names and first 400 characters of each prompt. A short prompt is sent whole.</li>
-<li><b>Fill in a voice from writing samples:</b> the samples you pasted.</li>
+<li><b>Write or change a prompt:</b> what you type, the prompt, its title, the conversation about it, your folder names, and the profiles that go with that prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out.</li>
+<li><b>Build a profile with Claude:</b> everything in that profile, including who signs and the writing samples, and the whole conversation about it. Claude may search the web and read pages it finds. Anthropic runs those searches, and they can contain things like the business's name, town, website and kind of work.</li>
+<li><b>Organize with Claude:</b> the conversation, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt. A short prompt is sent whole. Your profiles are not sent.</li>
 <li><b>Test my key</b> in Settings: one tiny message with none of your content in it. This works before you agree, because nothing of yours is in it except the key.</li>
 </ul>
 <p>Your API key goes with each request, so that Anthropic knows whose account it is. If the text includes personal details, such as a customer's name or an email you pasted, those are sent too. Anthropic handles what it receives under its own terms and its <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>.</p>
 
 <h2>What happens on claude.ai</h2>
-<p>The extension runs only on claude.ai. When you pick a prompt, it puts the text in the message box and checks that it arrived. If it can't, it copies the text so you can paste it. It reads your clipboard only when you click Add copied prompt or paste into the library. It doesn't save or send your Claude conversations, and it never sends the message for you. Once you send a message yourself, it is covered by your own agreement with Anthropic.</p>
+<p>The extension runs only on claude.ai. When you pick a prompt, it puts the text in the message box and checks that it arrived. If it can't, it copies the text so you can paste it. It also copies a finished prompt when you press the copy button. It reads the message box only to check that your prompt arrived, and when you press the button that turns what you typed there into a new prompt. It sees what you paste into the library, and doesn't read your clipboard otherwise. It doesn't save or send your Claude conversations, and it never sends the message for you. Once you send a message yourself, it is covered by your own agreement with Anthropic.</p>
 
 <h2>What we don't do</h2>
 <p>Digital Beacon has no server for this extension and doesn't receive, sell or share your data. It isn't used for advertising, for credit decisions, or for anything except the extension's own features. Nobody at Digital Beacon can read it.</p>
@@ -59,7 +68,7 @@ p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)
 <ul>
 <li>Don't add an API key, and nothing is ever sent to Anthropic by the extension. Everything that isn't AI still works.</li>
 <li>Click <b>Remove my key</b> in Settings to erase the key and take back your OK.</li>
-<li>Delete any prompt or voice at any time. Deleting a prompt deletes its earlier versions too.</li>
+<li>Delete any prompt or profile at any time. Deleting a prompt deletes its earlier versions too. If you keep a backup file, an older copy in it can still hold them.</li>
 <li>Removing the extension erases everything it kept in your browser. Backup files you saved stay on your computer until you delete them.</li>
 </ul>
 
