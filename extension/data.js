@@ -1,0 +1,294 @@
+// Voices, earlier versions and backup files. No screens and no storage here, so it is easy to test.
+//
+// What is stored in this browser (chrome.storage.local):
+//   library         { version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key }] }] }   unchanged since 1.2.0
+//   voices          [{ id, name, site, does, sells, tone, use, avoid, samples, key }]
+//   voiceId         the voice picked last
+//   versions:<id>   [{ at, title, body }] earlier versions of one prompt, newest first
+//   savedBy         which tab saved last, so a tab can ignore its own saves coming back
+// The API key and the chosen model are NOT here, because the script on claude.ai can read this storage. See keystore.js.
+const PLData = (() => {
+  const vars = typeof PLVars === 'undefined' ? require('./variables.js') : PLVars;
+  const KEEP = 50;                // earlier versions kept per prompt
+  const VOICE_FIELDS = [
+    ['name', 'Customer name'], ['site', 'Website'], ['does', 'What they do'], ['sells', 'Who they sell to'],
+    ['tone', 'Tone'], ['use', 'Words to use'], ['avoid', 'Words to avoid'], ['samples', 'Writing samples'],
+  ];
+
+  // The "Kind of prompt" menu. What each one means to the AI is in prompter.js.
+  const KINDS = [
+    ['auto', 'Pick for me', 'Claude chooses the kind that fits.'],
+    ['standard', 'Standard', 'One everyday task, kept short.'],
+    ['research', 'Research', 'Finds things out and shows its sources.'],
+    ['writing', 'Writing', 'Emails, posts, pages and other things people read.'],
+    ['planning', 'Planning', 'Turns a goal into steps, dates and owners.'],
+    ['agent', 'Agent', 'Claude does the work itself over many steps.'],
+    ['code', 'Code', 'Writes or fixes software.'],
+    ['automation', 'Automation', 'Runs by itself again and again, with nobody watching.'],
+  ];
+  // The double-brace codes in `before` that are missing from `after`, both variables and other tools' codes.
+  // A variable that lost its list or starting value counts too, and so does one that stopped or started filling in from the voice.
+  function lostCodes(before, after) {
+    const codes = (body) => {
+      const own = new Map(), known = new Map(vars.list(body).map((v) => [v.key, v]));
+      for (const [, slash, code] of body.matchAll(/(\\?)(\{\{[^{}]+\}\})/g)) {
+        const [v] = slash ? [] : vars.list(code);
+        if (!v) own.set(`c:${code}`, { shown: slash + code });
+        else if (!own.has(v.key) || ((v.options || v.start) && !own.get(v.key).rich)) own.set(v.key, { shown: code, rich: !!(v.options || v.start), rule: JSON.stringify([v.options, v.start]), voice: fromVoice(known.get(v.key)) });
+      }
+      return own;
+    };
+    const now = codes(after);
+    return [...codes(before)].filter(([k, was]) => { const is = now.get(k); return !is || (was.rich && was.rule !== is.rule) || was.voice !== is.voice; }).map(([, was]) => was.shown);
+  }
+
+  // ---------- what changed ----------
+  // The longest run of pieces two lists share, as steps: same, gone (only in a) or new (only in b).
+  function compare(a, b) {
+    let s = 0, e = 0;
+    while (s < a.length && s < b.length && a[s] === b[s]) s++;
+    while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
+    const x = a.slice(s, a.length - e), y = b.slice(s, b.length - e), n = x.length, m = y.length, out = [];
+    const put = (kind, text) => { if (text) { const last = out.at(-1); if (last?.kind === kind) last.text += text; else out.push({ kind, text }); } };
+    put('same', a.slice(0, s).join(''));
+    if (n * m > 4e6) { put('gone', x.join('')); put('new', y.join('')); }      // far too much to compare piece by piece
+    else {
+      const w = m + 1, t = new Uint16Array((n + 1) * w);
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i * w + j] = x[i] === y[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1]);
+      let i = 0, j = 0;
+      while (i < n || j < m) {
+        if (i < n && j < m && x[i] === y[j]) { put('same', x[i]); i++; j++; }
+        else if (i < n && (j >= m || t[(i + 1) * w + j] >= t[i * w + j + 1])) put('gone', x[i++]);
+        else put('new', y[j++]);
+      }
+    }
+    put('same', a.slice(a.length - e).join(''));
+    return out;
+  }
+  // What changed between two texts: first line by line, then word by word inside the lines that differ.
+  function changes(before, after) {
+    const lines = (s) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [], words = (s) => s.match(/\{\{[^{}]*\}\}|\s+|[^\s{]+|\{/g) ?? [];
+    const out = [], steps = compare(lines(before), lines(after));
+    for (let i = 0; i < steps.length; i++) {
+      const one = steps[i], two = steps[i + 1];
+      if (one.kind === 'same' || !two || two.kind === 'same') { out.push(one); continue; }
+      i++;
+      const gone = one.kind === 'gone' ? one.text : two.text, fresh = one.kind === 'new' ? one.text : two.text, fine = compare(words(gone), words(fresh));
+      const kept = fine.filter((p) => p.kind === 'same').reduce((n, p) => n + p.text.trim().length, 0);
+      // Two sentences with little in common are easier to read whole than as confetti.
+      if (kept * 3 < Math.min(gone.length, fresh.length)) out.push({ kind: 'gone', text: gone }, { kind: 'new', text: fresh }); else out.push(...fine);
+    }
+    return out;
+  }
+
+  // ---------- chat with the library ----------
+  // Everything Claude may suggest. Nothing outside this list can happen, and each step is checked here against the real library.
+  const ACTIONS = ['make_folder', 'rename_folder', 'move_prompt', 'rename_prompt', 'make_prompt', 'delete_prompt', 'delete_folder'];
+  const oneLine = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  // What Claude is told about the library: short names instead of ids, and only the start of each prompt.
+  function catalog(lib) {
+    const refs = {}, all = lib.folders.flatMap((f) => f.prompts), room = Math.max(60, Math.min(400, Math.floor(60000 / (all.length || 1))));
+    let n = 0;
+    const folders = lib.folders.map((f, i) => { refs[`F${i + 1}`] = f.id; return { ref: `F${i + 1}`, name: f.name }; });
+    const prompts = lib.folders.flatMap((f, i) => f.prompts.map((p) => {
+      refs[`P${++n}`] = p.id;
+      return { ref: `P${n}`, folder: `F${i + 1}`, title: p.title, starts: p.body.slice(0, room), characters: p.body.length, variables: vars.list(p.body).map((v) => v.name).slice(0, 20) };
+    }));
+    return { refs, folders, prompts };
+  }
+  // Goes through the suggested steps in a safe order on a copy of the library.
+  // Gives back the copy, each step in plain words, and why a step can't be done.
+  // Prompts and folders are always called by the names they have now, so no step can disguise another.
+  const NAME_MAX = 100;
+  function plan(lib, actions, refs, uid) {
+    const next = structuredClone(lib), gone = [], renamed = [], same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    const steps = actions.map((a) => ({ a, ok: false, say: '', why: '' }));
+    const name = (v) => oneLine(v, 400), badName = (v) => (!v ? 'It has no name.' : v.length > NAME_MAX ? `That name is too long. Keep it under ${NAME_MAX} characters.` : '');
+    const folderBy = (v) => next.folders.find((f) => f.id === refs[v]) ?? next.folders.find((f) => same(f.name, name(v)));
+    const find = (v) => { const id = refs[v], folder = next.folders.find((f) => f.prompts.some((p) => p.id === id)); return folder ? { folder, prompt: folder.prompts.find((p) => p.id === id) } : null; };
+    // What everything is called in the library as it is saved.
+    const now = new Map(lib.folders.flatMap((f) => [[f.id, `"${f.name}"`], ...f.prompts.map((p) => {
+      const twins = f.prompts.filter((x) => same(x.title, p.title));
+      return [p.id, `"${p.title}"${twins.length > 1 ? ` (number ${twins.indexOf(p) + 1} of ${twins.length} with that name, it starts "${oneLine(p.body, 40)}")` : ''}`];
+    })]));
+    const home = new Map(lib.folders.flatMap((f) => f.prompts.map((p) => [p.id, `"${f.name}"`])));
+    const called = (x) => now.get(x.id) ?? `"${x.name ?? x.title}"`;
+    const doomed = new Set(actions.flatMap((a) => (a.do === 'delete_prompt' ? [refs[a.prompt]] : a.do === 'delete_folder' ? [folderBy(a.folder)?.id] : [])).filter(Boolean));
+    const ENDED = 'It would be deleted by another step.', FULL = 'That folder would be deleted by another step.';
+    const doers = {
+      make_folder(a) {
+        const title = name(a.name), bad = badName(title), say = `Make the folder "${title.slice(0, NAME_MAX)}"`;
+        if (bad) return [say, bad];
+        if (next.folders.some((f) => same(f.name, title))) return [say, 'You already have it.'];
+        next.folders.push({ id: uid(), name: title, prompts: [] });
+        return [say];
+      },
+      rename_folder(a) {
+        const f = folderBy(a.folder), title = name(a.name), bad = badName(title);
+        if (!f) return ['Rename a folder', "That folder isn't there."];
+        const say = `Rename the folder ${called(f)} to "${title.slice(0, NAME_MAX)}"`;
+        if (doomed.has(f.id)) return [say, ENDED];
+        if (bad) return [say, bad];
+        if (f.name === title) return [say, 'The name would stay the same.'];
+        if (next.folders.some((x) => x !== f && same(x.name, title))) return [say, `You already have a folder called "${title}".`];
+        f.name = title;
+        return [say];
+      },
+      rename_prompt(a) {
+        const at = find(a.prompt), title = name(a.name), bad = badName(title);
+        if (!at) return ['Rename a prompt', "That prompt isn't there."];
+        const say = `Rename ${called(at.prompt)} to "${title.slice(0, NAME_MAX)}"`;
+        if (doomed.has(at.prompt.id) || doomed.has(at.folder.id)) return [say, ENDED];
+        if (bad) return [say, bad];
+        if (at.prompt.title === title) return [say, 'The title would stay the same.'];
+        renamed.push(at.prompt.id);
+        at.prompt.title = title;
+        return [say];
+      },
+      move_prompt(a) {
+        const at = find(a.prompt), to = folderBy(a.folder);
+        if (!at) return ['Move a prompt', "That prompt isn't there."];
+        const say = `Move ${called(at.prompt)} from ${called(at.folder)} to ${to ? called(to) : `"${refs[a.folder] ? 'a folder' : name(a.folder).slice(0, NAME_MAX)}"`}`;
+        if (!to) return [say, "That folder isn't there."];
+        if (doomed.has(at.prompt.id)) return [say, ENDED];
+        if (doomed.has(to.id)) return [say, FULL];
+        if (to === at.folder) return [say, "It's already there."];
+        at.folder.prompts = at.folder.prompts.filter((p) => p !== at.prompt);
+        to.prompts.push(at.prompt);
+        return [say];
+      },
+      make_prompt(a) {
+        const to = folderBy(a.folder), body = typeof a.text === 'string' ? a.text.replace(/\r\n?/g, '\n').trim() : '', title = name(a.name) || body.split('\n')[0].slice(0, 60), bad = badName(title);
+        const say = `Make the prompt "${(title || 'Untitled').slice(0, NAME_MAX)}" in ${to ? called(to) : `"${name(a.folder).slice(0, NAME_MAX)}"`}${to?.prompts.some((p) => same(p.title, title)) ? ', where you already have one with that name' : ''}`;
+        if (!body) return [say, 'It has no text.'];
+        if (!to) return [say, "That folder isn't there."];
+        if (doomed.has(to.id)) return [say, FULL];
+        if (bad) return [say, bad];
+        to.prompts.push({ id: uid(), title, body, key: null });
+        return [say];
+      },
+      delete_prompt(a) {
+        const at = find(a.prompt);
+        if (!at) return ['Delete a prompt', "That prompt isn't there."];
+        at.folder.prompts = at.folder.prompts.filter((p) => p !== at.prompt);
+        gone.push(at.prompt.id);
+        return [`Delete ${called(at.prompt)} from ${home.get(at.prompt.id)}`];
+      },
+      delete_folder(a) {
+        const f = folderBy(a.folder), n = f?.prompts.length;
+        if (!f) return ['Delete a folder', "That folder isn't there."];
+        next.folders = next.folders.filter((x) => x !== f);
+        gone.push(...f.prompts.map((p) => p.id));
+        return [`Delete the folder ${called(f)}${n ? ` and the ${n === 1 ? 'prompt' : `${n} prompts`} in it: ${f.prompts.map(called).join(', ')}` : ', which is empty'}`];
+      },
+    };
+    for (const kind of ACTIONS) for (const s of steps) if (s.a.do === kind) { const [say, why = ''] = doers[kind](s.a); Object.assign(s, { say, why, ok: !why, deletes: kind.startsWith('delete') }); }
+    return { lib: next, steps, gone, renamed };
+  }
+
+  // ---------- whose writing is it ----------
+  // 'same', 'maybe' (worth a look) or 'other'. Used to keep one customer's samples out of another's voice.
+  const SHARED = /^(facebook|instagram|linkedin|twitter|x|youtube|tiktok|threads|google|yelp|etsy|wix|wixsite|wordpress|squarespace|weebly|blogspot|myshopify|github|medium|substack|godaddysites|linktr)$/;
+  function compareBusiness(name1, site1, name2, site2) {
+    // The part of an address that belongs to the business: acme for blog.acme.co.uk, and the whole page for facebook.com/acme.
+    const owner = (v) => {
+      const [host, path = ''] = v.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[?#]/)[0].split(/\/(.*)/), parts = host.split(':')[0].split('.');
+      if (parts.length < 2) return '';
+      parts.pop();
+      if (parts.length > 1 && /^(co|com|org|net|gov|ac|edu)$/.test(parts.at(-1))) parts.pop();
+      return SHARED.test(parts.at(-1)) ? `${host}/${path.split('/')[0]}` : parts.at(-1);
+    };
+    const words = (v) => new Set(v.toLowerCase().replace(/&/g, ' ').replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(the|and|of|ltd|limited|llc|inc|co|corp|company|plc|gmbh)$/.test(w)));
+    const a = words(name1), b = words(name2), x = owner(site1), y = owner(site2), sites = x && y ? (x === y ? 'same' : 'other') : null;
+    if (!a.size || !b.size) return sites ?? 'same';
+    const shared = [...a].filter((w) => b.has(w)).length, names = [...a].join('') === [...b].join('') || (shared === a.size && shared === b.size) ? 'same' : shared === a.size || shared === b.size ? 'maybe' : 'other';
+    if (names === 'same') return sites === 'other' ? 'maybe' : 'same';
+    if (sites === 'same') return 'maybe';
+    return sites === 'other' ? 'other' : names;
+  }
+
+  // What {{Voice}} turns into. Boxes left empty are left out.
+  function voiceText(voice) {
+    const lines = VOICE_FIELDS.filter(([k]) => k !== 'samples' && voice[k]?.trim())
+      .map(([k, label]) => { const v = voice[k].trim(); return `${label}:${v.includes('\n') ? '\n' : ' '}${v}`; });
+    if (voice.samples?.trim()) lines.push(`<writing_samples>\n${voice.samples.trim()}\n</writing_samples>`);
+    return `<customer_voice>\n${lines.join('\n')}\n</customer_voice>`;
+  }
+
+  // Variables that fill in from the selected voice. {{Client name}} is here because the 1.2.0 example prompt used it.
+  // {{Voice: a | b}} is an ordinary pick list.
+  const FROM_VOICE = { voice: voiceText, 'customer name': (v) => v.name, 'client name': (v) => v.name, website: (v) => v.site };
+  const fromVoice = (v) => !v.options && Object.hasOwn(FROM_VOICE, v.key);
+  const valueFrom = (v, voice) => (voice && fromVoice(v) ? FROM_VOICE[v.key](voice) || null : null);
+  const needsVoice = (body) => vars.list(body).some((v) => v.key === 'voice' && !v.options && !v.start);
+  const usesVoice = (body) => vars.list(body).some(fromVoice);
+
+  // Drops anything that isn't a real folder or prompt, so one bad entry can't stop the library from opening.
+  const cleanLibrary = (lib) => ({ ...lib, folders: lib.folders.filter((f) => Array.isArray(f?.prompts)).map((f) => (f.prompts.every((p) => typeof p?.body === 'string') ? f : { ...f, prompts: f.prompts.filter((p) => typeof p?.body === 'string') })) });
+
+  const same = (a, b) => a.title === b.title && a.body === b.body;
+  // Puts `old` on top of the earlier versions. `now` is what replaces it, and is never listed as an earlier version of itself.
+  function addVersion(list, old, now, at) {
+    if (same(old, now)) return list;
+    return [{ at, title: old.title, body: old.body }, ...list.filter((v) => !same(v, old) && !same(v, now))].slice(0, KEEP);
+  }
+
+  const text = (v, or = '') => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : or);
+  const key = (v) => (typeof v === 'string' && v ? v : null);
+
+  function cleanVersions(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter((v) => v && typeof v.body === 'string' && Number.isFinite(v.at))
+      .map((v) => ({ at: v.at, title: text(v.title, 'Prompt'), body: v.body })).sort((a, b) => b.at - a.at).slice(0, KEEP);
+  }
+
+  function makeBackup(lib, voices, versions) {
+    return { app: 'Prompts Handled', version: 2, openKey: lib.openKey, folders: lib.folders, voices, versions };
+  }
+
+  // Reads a backup from any version. Throws when the file isn't one. `voices` is null when the file is from before voices.
+  function readBackup(data, uid, hereKey) {
+    if (!data || !Array.isArray(data.folders)) throw new Error('no folders');
+    const ids = new Set(), keys = new Set();
+    const newId = (v) => { let id = text(v) || uid(); while (ids.has(id)) id = uid(); ids.add(id); return id; };
+    const newKey = (v) => { const k = key(v); if (!k || keys.has(k)) return null; keys.add(k); return k; };
+    const openKey = newKey(data.openKey);
+    if (!openKey && hereKey) keys.add(hereKey);        // the opening shortcut stays as it is, so nothing else may use it
+    const versions = {};
+    const folders = data.folders.map((f) => ({
+      id: newId(f.id), name: text(f.name) || 'Folder',
+      prompts: (f.prompts ?? []).map((p) => {
+        if (typeof p.body !== 'string') throw new Error('prompt without text');
+        const id = newId(p.id);
+        const past = id === p.id ? cleanVersions(data.versions?.[id]) : [];
+        if (past.length) versions[id] = past;
+        return { id, title: text(p.title) || 'Prompt', body: p.body, key: newKey(p.key) };
+      }),
+    }));
+    const voices = Array.isArray(data.voices) ? data.voices.map((v) => {
+      const out = { id: newId(v.id) };
+      for (const [k] of VOICE_FIELDS) out[k] = text(v[k]);
+      out.name = out.name.trim() || 'Customer';
+      out.key = newKey(v.key);
+      return out;
+    }) : null;
+    return { openKey, folders, voices, versions };
+  }
+
+  // Earlier versions after a restore: the file's and this browser's together, plus any prompt text the file is about to replace.
+  function mergeVersions(restored, hereLib, hereVersions, at) {
+    const here = new Map(hereLib.folders.flatMap((f) => f.prompts).map((p) => [p.id, p]));
+    const out = {};
+    for (const p of restored.folders.flatMap((f) => f.prompts)) {
+      const all = [];
+      for (const v of cleanVersions([...(restored.versions[p.id] ?? []), ...(hereVersions[p.id] ?? [])])) if (!same(v, p) && !all.some((x) => same(x, v))) all.push(v);
+      const now = here.get(p.id);
+      const list = now ? addVersion(all, now, p, at) : all;
+      if (list.length) out[p.id] = list;
+    }
+    return out;
+  }
+
+  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, fromVoice, valueFrom, needsVoice, usesVoice, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+})();
+if (typeof module !== 'undefined') module.exports = PLData;

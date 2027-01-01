@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Prompts Handled",
+  "short_name": "Prompts Handled",
+  "version": "1.7.1",
+  "description": "Your own prompts, filled in for each customer and one shortcut away. Works with Claude. Stored only in this browser.",
+  "minimum_chrome_version": "123",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://claude.ai/*"
+  ],
+  "action": {
+    "default_title": "Open Prompts Handled"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "insert.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "variables.js",
+        "data.js",
+        "library.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

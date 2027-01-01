@@ -1,0 +1,119 @@
+importScripts('keystore.js', 'claude.js', 'prompter.js');
+
+// Toolbar button: open the library on a Claude tab, or open Claude from anywhere else.
+chrome.action.onClicked.addListener(async (tab) => {
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'open-library' });
+  } catch {
+    // On a Claude tab that was open before the extension was installed, a refresh loads it.
+    if (tab.url?.startsWith('https://claude.ai/')) chrome.tabs.reload(tab.id);
+    else chrome.tabs.create({ url: 'https://claude.ai/new' });
+  }
+});
+
+const SETTINGS = chrome.runtime.getURL('settings.html');
+// Only the extension's own settings page may do anything with the key. Requests from a web page are refused.
+const fromSettings = (s) => s.id === chrome.runtime.id && s.origin === new URL(SETTINGS).origin && s.url?.split(/[?#]/)[0] === SETTINGS;
+
+async function currentModel() {
+  const model = await KeyStore.model();
+  return Object.hasOwn(Claude.MODELS, model) ? model : Claude.DEFAULT_MODEL;
+}
+// The whole key never goes into an answer, only its last four characters.
+const state = async () => ({ ok: true, ending: await KeyStore.ending(), model: await currentModel() });
+
+function keyProblem(key) {
+  if (!key) return 'Paste your key first.';
+  if (/^sk-ant-oat/.test(key)) return "That's a Claude sign-in token, not an API key. Follow the steps below to make a key.";
+  if (/^sk-ant-admin/.test(key)) return "That's an admin key, which can't be used here. Make an ordinary API key with the steps below.";
+  if (!/^sk-ant-[\w-]{20,490}$/.test(key)) return "That doesn't look like a whole Claude API key. They start with sk-ant-. Copy it again and paste it here. If you can't see it anymore, make a new one with the steps below.";
+  return null;
+}
+
+// Lets every open settings tab know, so they never disagree.
+const tabs = new BroadcastChannel('prompts-handled-settings');
+const tellTabs = () => tabs.postMessage('changed');
+
+const SETTINGS_ACTIONS = {
+  'settings-get': state,
+  async 'key-save'({ key }) {
+    key = String(key ?? '').trim();
+    const problem = keyProblem(key);
+    if (problem) return { ok: false, message: problem };
+    await KeyStore.save(key);
+    tellTabs();
+    return { ok: true, ending: key.slice(-4), model: await currentModel().catch(() => Claude.DEFAULT_MODEL) };
+  },
+  async 'key-remove'() { await KeyStore.remove(); tellTabs(); return state(); },
+  async 'model-set'({ model }) {
+    if (!Object.hasOwn(Claude.MODELS, model)) return { ok: false, message: 'Pick one of the models shown.' };
+    await KeyStore.setModel(model);
+    tellTabs();
+    return state();
+  },
+  async 'key-test'() {
+    let key;
+    try { key = await KeyStore.read(); }
+    catch (e) { if (e.message !== 'damaged') throw e; return { ok: false, code: 'lost', message: "Your saved key can't be read anymore. Paste it again, or make a new one." }; }
+    if (!key) return { ok: false, code: 'none', message: 'There is no key saved. Paste one first.' };
+    const model = await currentModel();
+    const got = await Claude.test({ key, model, signal: AbortSignal.timeout(25000) });
+    return got.ok ? { ok: true, message: `Your key works with ${Claude.MODELS[model]}. You're all set.` } : got;
+  },
+};
+
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (sender.id !== chrome.runtime.id) return;
+  if (m?.type === 'open-settings') { chrome.runtime.openOptionsPage(); reply({ ok: true }); return; }
+  // The library may ask whether the AI features can be used, and nothing more about the key.
+  if (m?.type === 'ai-ready') { Promise.all([KeyStore.ending(), currentModel(), KeyStore.agreed()]).then(([ending, model, agreed]) => reply({ ok: true, ready: !!ending, model: Claude.MODELS[model], agreed }), () => reply({ ok: false })); return true; }
+  // The person read what gets sent to Claude and said yes.
+  if (m?.type === 'ai-agree') { KeyStore.agree().then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
+  if (!Object.hasOwn(SETTINGS_ACTIONS, m?.type)) return;
+  if (!fromSettings(sender)) { reply({ ok: false, message: 'Not allowed.' }); return; }
+  SETTINGS_ACTIONS[m.type](m).then(reply, () => reply({ ok: false, message: "Chrome couldn't open the place where your key is kept. Close Chrome completely, open it again and try once more." }));
+  return true;
+});
+
+// Everything that asks Claude something: Create, Improve, the two chats and drafting a voice. The library opens a connection for each request. Closing it stops the request.
+// It can only send the fields that Prompter.readJob() lets through: the instructions, the model and the limits are decided here.
+const busyTabs = new Set();       // one request at a time for each tab, so nothing can run up a bill
+chrome.runtime.onConnect.addListener((port) => {
+  const s = port.sender;
+  if (port.name !== 'ai' || s?.id !== chrome.runtime.id || s.origin !== 'https://claude.ai' || s.frameId !== 0) return port.disconnect();
+  const stop = new AbortController();
+  let begun = false, sent = 0, beat;
+  const tell = (m) => { if (!stop.signal.aborted) try { port.postMessage(m); } catch { stop.abort(); } };
+  const free = () => { clearInterval(beat); if (begun === 'mine') { begun = true; busyTabs.delete(s.tab.id); } };
+  port.onDisconnect.addListener(() => { free(); stop.abort(); });
+  port.onMessage.addListener(async (raw) => {
+    if (begun) return;
+    begun = true;
+    const end = (m) => { free(); tell(m); };
+    const job = Prompter.readJob(raw);
+    if (!job) return end({ type: 'failed', code: 'other', message: 'There is nothing to send yet, or it is too long.' });
+    if (busyTabs.has(s.tab?.id)) return end({ type: 'failed', code: 'other', message: 'Claude is still busy with something else in this tab. Wait a moment and try again.' });
+    begun = 'mine'; busyTabs.add(s.tab.id);
+    // Chrome stops a background script that looks idle, so show a sign of life while waiting.
+    beat = setInterval(() => tell({ type: 'beat' }), 15000);
+    try {
+      let key;
+      try { key = await KeyStore.read(); }
+      catch (e) { if (e.message !== 'damaged') throw e; return end({ type: 'failed', code: 'no-key', message: "Your saved key can't be read anymore. Open Settings and paste it again." }); }
+      if (!key) return end({ type: 'failed', code: 'no-key', message: 'Add your Claude API key in Settings first.' });
+      if (!await KeyStore.agreed()) return end({ type: 'failed', code: 'ask-first', message: 'Nothing was sent. Try again, and you will first see what gets sent to Claude.' });
+      const got = await Claude.run({
+        key, model: await currentModel(), ...Prompter.build(job), signal: stop.signal,
+        onText(text) {
+          const now = Date.now();
+          if (text && now - sent < 120) return;
+          sent = now;
+          tell({ type: 'progress', text: Prompter.soFar(text, job.mode) });
+        },
+      });
+      if (!got.ok) return end({ type: 'failed', code: got.code, message: got.message, ref: got.ref });
+      const answer = Prompter.readAnswer(got.text, job);
+      end(answer ? { type: 'done', answer } : { type: 'failed', code: 'other', message: "Claude's answer couldn't be used. Try again." });
+    } catch { end({ type: 'failed', code: 'other', message: 'Something went wrong in the extension. Try again.' }); }
+  });
+});
