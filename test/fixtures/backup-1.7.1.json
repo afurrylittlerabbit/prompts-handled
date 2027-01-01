@@ -1,0 +1,113 @@
+{
+  "app": "Prompts Handled",
+  "version": 2,
+  "openKey": "Alt+KeyQ",
+  "folders": [
+    {
+      "id": "30502795",
+      "name": "Getting started",
+      "prompts": [
+        {
+          "body": "Write a follow-up email to {{Customer name}} about {{Topic}}.\n\nTone: {{Tone: friendly | formal | direct}}\nLength: {{Length = under 150 words}}\n\nEnd with one clear next step for {{Customer name}}.",
+          "id": "96775f25",
+          "key": "Alt+Digit1",
+          "title": "Example: follow-up email"
+        }
+      ]
+    },
+    {
+      "id": "80b9ac03",
+      "name": "Marketing",
+      "prompts": [
+        {
+          "body": "{{Voice}}\n\nWrite a Google post about {{Topic}} for {{Customer name}}, {{Website}}.\n\nTone: {{Tone: warm | blunt | funny}}",
+          "id": "b2aa97ce",
+          "key": null,
+          "title": "Google post"
+        },
+        {
+          "body": "Email {{ customer  NAME }} about {{Renewal = the March renewal}}. Sign off for {{Client name}}. Be brief. Ask for a call.",
+          "id": "fba66de7",
+          "key": null,
+          "title": "Renewal email"
+        },
+        {
+          "body": "Write a cold email from {{Customer name}} to the owner of {{Business name}}. Sign it {{Your name}}.",
+          "id": "d362d524",
+          "key": null,
+          "title": "Cold email"
+        }
+      ]
+    },
+    {
+      "id": "7d288d3b",
+      "name": "Dev",
+      "prompts": [
+        {
+          "body": "Keep \\{{title}} and {{#posts}}{{include:card}}{{/posts}} as they are. In the docs say \\{{Customer name}} fills itself in. Subject: {{Subject}}",
+          "id": "19bfe50f",
+          "key": null,
+          "title": "Template code"
+        },
+        {
+          "body": "Write to {{Customer name = Acme}} about {{Topic}}.",
+          "id": "2dfb2088",
+          "key": null,
+          "title": "Name with a start"
+        },
+        {
+          "body": "Write the announcement in a {{Voice: calm | loud}} voice.",
+          "id": "45f92018",
+          "key": null,
+          "title": "Pick a voice"
+        },
+        {
+          "body": "Give me ten headlines.",
+          "id": "6211ed5e",
+          "key": null,
+          "title": "No blanks"
+        }
+      ]
+    }
+  ],
+  "voices": [
+    {
+      "avoid": "",
+      "does": "",
+      "id": "2a9df0b5",
+      "key": null,
+      "name": "Ridgeline Roofing",
+      "samples": "We fix roofs.\nFast.",
+      "sells": "",
+      "site": "ridgeline.com",
+      "tone": "Plain",
+      "use": ""
+    },
+    {
+      "avoid": "",
+      "does": "",
+      "id": "06c629b2",
+      "key": null,
+      "name": "Bella Nails",
+      "samples": "We fix roofs.\nFast.",
+      "sells": "",
+      "site": "",
+      "tone": "Plain",
+      "use": ""
+    }
+  ],
+  "versions": {
+    "fba66de7": [
+      {
+        "at": 1798781740535,
+        "title": "Renewal email",
+        "body": "Email {{ customer  NAME }} about {{Renewal = the March renewal}}. Sign off for {{Client name}}. Be brief."
+      },
+      {
+        "at": 1798781739542,
+        "title": "Renewal email",
+        "body": "Email {{ customer  NAME }} about {{Renewal = the March renewal}}. Sign off for {{Client name}}."
+      }
+    ]
+  }
+}

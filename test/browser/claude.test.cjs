@@ -1,0 +1,65 @@
+// Going back and forth with Claude. A fake Claude answers, so nothing is sent or paid for.
+const { test } = require('node:test'), assert = require('assert/strict'), { withLibrary, BUSINESS } = require('./helpers.cjs');
+const own = { seed: { voices: [BUSINESS], voiceId: 'v1' } };
+const FIRST = { kind: 'writing', title: 'Quiet quote', folder: 'Sales', business: true, prompt: 'Email {{First name}} about {{Job}}.\n\nHow firm: {{Firmness: gentle | firm}}', note: 'Kept it short.' };
+const change = (prompt, reply = 'Done.') => ({ reply, changed: true, title: '', prompt });
+// From the first screen to a prompt Claude just wrote.
+async function written(r) {
+  await r.open(); await r.claude(FIRST);
+  await r.p.keyboard.type('email to a quiet lead'); await r.wait(); await r.p.keyboard.press('Enter'); await r.wait(800);
+  assert.equal((await r.calls()).length, 0, 'the first Enter only fills the box');
+  await r.p.keyboard.press('Enter'); await r.button('I agree, send it').click(); await r.button('Fill in the blanks').waitFor();
+}
+const ask = async (r, text, answer) => { await r.answer(answer); await r.p.locator('#pl-say').fill(text); await r.p.keyboard.press('Enter'); await r.wait(600); };
+
+test('Claude writes a prompt with blanks, and answers stay while it is changed by chat', withLibrary(own, async (r) => {
+  const { p } = r;
+  await written(r);
+  await r.button('Fill in the blanks').click(); await r.wait();
+  await p.keyboard.type('Dana'); await p.keyboard.press('Enter'); await p.keyboard.type('gutters');
+  await p.getByRole('tab', { name: 'Change with Claude' }).click(); await r.wait();
+  await ask(r, 'ask what is holding them up', change(`${FIRST.prompt}\n\nAsk what is holding them up.`, 'Added.'));
+  assert.ok((await p.locator('.log').innerText()).includes('email to a quiet lead'), 'the chat is still there');
+  await p.getByRole('tab', { name: 'Fill in' }).click(); await r.wait();
+  assert.deepEqual(await r.blanks(), ['Dana', 'gutters', 'gentle']);
+  await p.keyboard.press('Control+Enter'); await r.wait(900);
+  assert.match(await r.box(), /Email Dana about gutters\. How firm: gentle Ask what is holding them up\.$/);
+  assert.equal(await r.sent(), 0);
+  assert.ok((await r.store()).library.folders.some((f) => f.name === 'Sales'));
+}));
+
+test('Undo goes all the way back, and Redo comes forward again', withLibrary(own, async (r) => {
+  await written(r);
+  for (const n of [1, 2, 3]) await ask(r, `add ${n}`, change(`${FIRST.prompt}\n\nLine ${n}.`));
+  for (let i = 0; i < 3; i++) { await r.button('Undo').click(); await r.wait(150); }
+  assert.ok(!(await r.p.locator('.doc').innerText()).includes('Line'));
+  await r.button('Redo').click(); await r.wait(150);
+  assert.ok((await r.p.locator('.doc').innerText()).includes('Line 1.'));
+}));
+
+test('what the business said is never sent to Claude', withLibrary(own, async (r) => {
+  await written(r);
+  await ask(r, 'shorter', change('Email {{First name}}.'));
+  await ask(r, '<business>\nBusiness name: Rivera Plumbing\nWhat the business does: Water heaters, drains and leaks\n</business>\n\nmake it like this', change('Email {{First name}} now.'));
+  const all = JSON.stringify(await r.calls());
+  assert.equal((await r.calls()).length, 3);
+  for (const x of [BUSINESS.name, BUSINESS.does, BUSINESS.why, BUSINESS.signer]) assert.ok(!all.includes(x), x);
+}));
+
+test('a failed request explains itself and gives the message back', withLibrary(own, async (r) => {
+  await written(r);
+  for (const [kind, say] of [['bad-key', /didn't accept this key/], ['no-credit', /no API credit left/], ['offline', /Couldn't reach Claude/], ['nonsense', /couldn't be used/]]) {
+    await r.answer({}, { kind }); await r.p.locator('#pl-say').fill('make it warmer'); await r.p.keyboard.press('Enter'); await r.wait(600);
+    assert.match(await r.p.locator('.notice.wrong').innerText(), say);
+    assert.equal(await r.p.locator('#pl-say').inputValue(), 'make it warmer');
+  }
+}));
+
+test('leaving while Claude works keeps the work', withLibrary(own, async (r) => {
+  await written(r);
+  await r.answer(change('Email {{First name}}. Slow but done.'), { delay: 400 }); await r.p.locator('#pl-say').fill('slowly'); await r.p.keyboard.press('Enter'); await r.wait(200);
+  await r.p.keyboard.press('Escape'); await r.wait();
+  assert.ok((await r.p.locator('.pane').innerText()).includes('Claude is working on it'));
+  await r.button('Show it').click({ timeout: 8000 }); await r.wait();
+  assert.ok((await r.p.locator('.doc').innerText()).includes('Slow but done.'));
+}));
