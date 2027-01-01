@@ -1,0 +1,34 @@
+# Why it is the way it is
+
+Read this before removing something that looks unnecessary. Most of it was learned from a real failure.
+
+## The product
+
+- **One screen for each prompt.** In 1.7.1, using, editing, improving and chatting were separate screens, and moving between them lost work. There were six ways to ask Claude for help with a prompt. Don't add a second place to do the same thing.
+- **The business is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
+- **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.
+- **Leaving never asks.** Unfinished prompts wait on the first screen. Only a half-filled business asks, because it isn't kept.
+- **Empty blanks stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
+- **Selected words become today's answer, not the default.** If "Dana" became the starting value, the next customer's email could go out with her name in it. Answers are cleared after use for the same reason, with "Use your last answers" to bring them back.
+- **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.
+
+## The code
+
+- **Enter is swallowed for half a second after a prompt goes in** (`closedBy`, `closedAt`). Otherwise a double press sends the message. It counts from when the text landed, because long prompts take time.
+- **Warnings ignore a second press for 600 ms** (`warnedAt`), so a double click can't skip them.
+- **`insert.js` uses the editor first, typing second.** The second way runs only if the first changed nothing, so text is never doubled. Deleting text with a divider in the box could count as Enter and send, so in that case it adds below instead.
+- **The next prompt replaces the last only while that is all there is in the box.** It remembers the exact text it put in, not the box.
+- **After typed words, the prompt goes below the last block,** never inside a list, quote or code block.
+- **Drafts are saved every 1.5 seconds and when the page closes.** Another tab can hold a copy (`away`), and it must give way to what was saved.
+- **Undo puts back only what was deleted,** so it still works after another tab has saved.
+- **Claude's view of a prompt never includes the business.** `withoutBusiness()` also removes it from text pasted back in.
+- **Blanks are named by what they ask for (`pl-fill-...`), not by position.** With positions, a blank added by Claude moved what was being typed into the wrong box.
+- **The folder inside the zip is called "Prompt Library For Claude Chrome Extension".** That is the name on people's computers, so copying over it updates it.
+- **The toolbar button opens the library even in a tab from before the install.** It reloads the tab and opens once it has loaded (`open:<tab>`).
+
+## Known limits
+
+- The chat about a prompt isn't kept after a refresh. Its text is.
+- If two tabs have the same unfinished prompt on screen, the last one typed in wins.
+- Opening a 2.0.0 library in 1.7.1, restoring a backup there and coming back converts `{{Customer name}}` a second time.
+- `KINDS` in `data.js` was for a menu that is gone, and nothing uses it now. The `KINDS` in `prompter.js` is a different list, and it is used.

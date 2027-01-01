@@ -1,0 +1,60 @@
+# Prompts Handled
+
+A Chrome extension for claude.ai by Digital Beacon. People save their own prompts, each one carries their business (voice, facts, why customers pick them), and Alt+Q puts the finished prompt in Claude's message box. Plain JavaScript, no build step: `extension/` is exactly what ships.
+
+## Commands
+
+```
+npm run setup          once: installs the test tools and a browser
+npm run test:unit      about a second
+npm run test:browser   about a minute: the real extension in a real browser
+npm test               both
+npm run shots          pictures of the main screens in shots/, light, dark and narrow
+npm run pack           makes both zips in dist/
+```
+
+## Read before you change things
+
+| Changing | Read |
+|---|---|
+| Anything a person sees or does | `PRODUCT.md`, then `DESIGN.md` |
+| Any code in `extension/` | `docs/architecture.md` |
+| Something that looks odd or unnecessary | `docs/decisions.md`. It is probably there for a reason |
+| A test, or adding one | `docs/testing.md` |
+| A release, the store, the privacy policy | `docs/release.md` |
+| What to work on | `docs/next.md` |
+
+## Never
+
+1. **Never send a message for the person.** The extension fills the message box. Pressing send is theirs. A held or doubled Enter must not reach Claude's page.
+2. **Never lose what someone typed or saved.** Libraries, businesses, versions and backups from every 1.x version must keep working. Storage changes need a one-time conversion and a test.
+3. **Never send more to Anthropic than the consent screen lists.** What a person told it about their business is never sent by the Claude features. If the list has to grow: change the consent text, raise `TERMS` in `keystore.js`, and update the privacy policy.
+4. **Never let the API key reach claude.ai's page or `chrome.storage`.** It lives in `keystore.js`, and only the settings page may save it.
+5. **Never add a permission, a remote script, analytics or another server.** The store listing and privacy policy promise this.
+6. **Never move, rename or delete `index.html` or `.nojekyll`.** They are the live privacy page (see `docs/release.md`).
+7. **Never put keys, customer names or real prompts in this repository.** It is public. Use made-up businesses such as Rivera Plumbing.
+
+## How to work here
+
+- **Reproduce first.** For a bug, write the test that fails, then fix it. For a screen, try it with the keyboard and the mouse, and go back and forth the way a busy owner would.
+- **Look at it.** After any change to a screen, run `npm run shots` and open the pictures. Check light, dark and narrow.
+- **Keep it small.** No frameworks and no new packages in `extension/`. Ten plain lines beat a dependency. Match the style around you: short functions, and comments that say why.
+- **Test on the real site before a release.** The tests use a stand-in for claude.ai and a fake Claude. Say clearly what was only tested there.
+- **Finish properly.** `npm test` passes, `CHANGELOG.md` says what changed for the person using it, and docs that are no longer true are corrected.
+
+## Words people see
+
+- Write for a business owner who isn't technical. Short, plain and specific.
+- Say: blank, business, prompt, put in chat, fill in. Don't say: variable, voice, token, insert, modal. (In the code, a business is still called a `voice`.)
+- Never show `{{ }}` outside the text editor.
+- An error says what happened and what to do next. Nothing typed is lost.
+- No em dashes. Use commas, colons, periods or parentheses.
+
+## Git
+
+- Work on a branch and open a pull request. `main` is also what the public privacy page is served from.
+- A version number changes in three places together: `extension/manifest.json`, `package.json` and the top of `CHANGELOG.md`. A test checks this.
+
+## Reporting back
+
+Digital Beacon decides what the product does. Explain results in plain words, without code talk. Lead with what works and what doesn't, and give steps that can be followed one at a time. To try a build by hand, copy the new files over the installed folder (see "Updating" in `README.md`).
