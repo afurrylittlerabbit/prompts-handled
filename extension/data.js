@@ -215,6 +215,12 @@ const PLData = (() => {
     return `<business>\n${lines.join('\n')}\n</business>`;
   }
 
+  // What Claude gets to know about the business when it writes or changes a prompt. Who signs and the writing samples stay here: a prompt can be written without them.
+  function aboutBusiness(voice) {
+    const known = VOICE_FIELDS.filter(([k]) => !['signer', 'samples'].includes(k) && voice?.[k]?.trim()).map(([k]) => [k, voice[k].trim()]);
+    return known.length ? Object.fromEntries(known) : null;
+  }
+
   // Variables that fill in from the selected business.
   // {{Voice: a | b}} is an ordinary pick list.
   const FROM_VOICE = { voice: voiceText, 'business name': (v) => v.name, website: (v) => v.site, 'your name': (v) => v.signer, 'my name': (v) => v.signer };
@@ -340,6 +346,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
+  return { VOICE_FIELDS, KINDS, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, readBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

@@ -36,7 +36,8 @@ const KeyStore = (() => {
   // Removing the key also takes back the OK to send things to Claude.
   const remove = () => run('readwrite', (s) => { s.delete('claude'); s.delete('agreed'); });
   // What the person agreed to may be sent. If that list ever grows, raise TERMS and everyone is asked again.
-  const TERMS = 1;
+  // 2: what the person saved about their business, and searching the web for it.
+  const TERMS = 2;
   const agreed = async () => (await run('readonly', (s) => s.get('agreed')))?.terms === TERMS;
   const agree = () => run('readwrite', (s) => s.put({ terms: TERMS, at: Date.now() }, 'agreed'));
   const model = () => run('readonly', (s) => s.get('model'));
