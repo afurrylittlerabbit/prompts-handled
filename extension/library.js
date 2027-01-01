@@ -21,6 +21,7 @@
   let aiReady = null;             // { ready, model, agreed }: whether a key is saved, which Claude is used, and whether the person said yes to sending things to it
   let menu = null;                // the open menu
   let capture = null;             // { target, done } while waiting for a new shortcut
+  let theme = null;               // 'light' or 'dark' once the person has chosen. Until then the panel matches the page
 
   // ---------- storage ----------
   const tab = uid();
@@ -66,11 +67,16 @@
   }
   setInterval(() => { if (view !== 'closed' || kept.size) keepDrafts(); }, 1500);
   addEventListener('pagehide', keepDrafts);
+  const themeIn = (x) => (x === 'light' || x === 'dark' ? x : null);
+  // Only the colors change, so nothing being typed is touched.
+  function wear(next) { if (next === theme) return; theme = next; if (host.isConnected) look(); }
+  async function setDark(dark) { const was = theme, next = dark ? 'dark' : 'light'; wear(next); if (!await write({ theme: next }) && theme === next) wear(was); }
   const ready = chrome.storage.local.get(null).then(async (got) => {
     take(got);
     // The profile picked last is where a new tab starts. After that, each tab keeps its own, so another tab can't swap it.
     voiceId = voiceOf(got.voiceId)?.id ?? (!('voiceId' in got) && voices.length === 1 ? voices[0].id : null);
     used = got.used ?? {};
+    theme = themeIn(got.theme);
     for (const [k, x] of Object.entries(got)) if (k.startsWith('draft:') && typeof x?.body === 'string' && lib) { const d = Object.assign(makeDesk(x.id ? promptOf(x.id) : null, x.folder), x, { values: Object.assign(Object.create(null), x.values) }); d.tab = d.body.trim() ? 'fill' : 'chat'; d.doc = d.id ? 'read' : 'edit'; d.away = true; desks.set(d.at, d); kept.set(d.at, JSON.stringify(x)); }
     // Once, and saved at once with the earlier versions, so nothing made later is ever taken for an old prompt.
     if (got.library && (got.library.version ?? 1) < 2) await write({ library: lib, news: true, ...Object.fromEntries(Object.entries(got).filter(([k]) => k.startsWith('versions:')).map(([k, v]) => [k, PLData.cleanVersions(v).map((x) => ({ ...x, body: PLData.modernBody(x.body, voices.length > 0) }))])) });
@@ -87,6 +93,7 @@
       if (view === 'home' && !root.querySelector('.rename')) drawList();
     }
     if (area !== 'local' || c.savedBy?.newValue?.startsWith(`${tab}:`)) return;    // our own save coming back
+    if (c.theme) wear(themeIn(c.theme.newValue));
     const got = {};
     for (const k of ['library', 'voices']) if (c[k] && 'newValue' in c[k]) got[k] = c[k].newValue;
     if (!Object.keys(got).length || !lib) return;
@@ -98,7 +105,8 @@
     await ready;
     const before = saves;
     try {
-      const got = await chrome.storage.local.get(['library', 'voices']);
+      const got = await chrome.storage.local.get(['library', 'voices', 'theme']);
+      if (saves === before) wear(themeIn(got.theme));
       if (saves !== before || JSON.stringify([got.library ? PLData.modernize(PLData.cleanLibrary(got.library), (got.voices ?? voices).length > 0) : lib, got.voices ?? voices]) === JSON.stringify([lib, voices])) return;
       take(got);
       refresh();
@@ -238,7 +246,10 @@
     /* Drawn here because a Mac hides its own, and then nothing shows that there are more folders. */
     .folders::-webkit-scrollbar{width:6px}.folders::-webkit-scrollbar-thumb{border-radius:3px;background:var(--edge)}
     .rail .tools{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;flex:none}.rail .tools button{color:var(--soft);font-size:13px;min-height:30px}
-    @media(max-height:560px){.folders{min-height:78px}}
+    .track{flex:none;width:30px;height:18px;margin-left:auto;padding:2px;border:1px solid var(--edge);border-radius:9px;background:var(--bg)}.track::before{content:"";display:block;width:0;border:6px solid var(--edge);border-radius:50%}
+    [aria-checked=true]>.track{background:var(--main);border-color:var(--main)}[aria-checked=true]>.track::before{border-color:var(--on);transform:translateX(12px)}
+    @media(prefers-reduced-motion:no-preference){.track::before{transition:transform .12s}}
+    @media(max-height:560px){.folders{min-height:78px}.rail .tools button{min-height:26px;padding-block:2px}}
     .drop{box-shadow:inset 0 0 0 2px var(--main)}
     .pane{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:6px 14px 18px;scrollbar-gutter:stable}
     .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 6px 6px 10px}.bar h2{flex:1 1 140px}
@@ -342,14 +353,17 @@
 
   function mount() {
     if (!host.isConnected) document.documentElement.append(host);
-    let dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    for (const el of [document.body, document.documentElement]) {
+    look();
+  }
+  // Light or dark: what the person chose, or else the same as the page underneath.
+  function look() {
+    let dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    if (!theme) for (const el of [document.body, document.documentElement]) {
       const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
       if (getComputedStyle(el).backgroundColor.startsWith('rgb') && c && (c[3] ?? 1) > 0.5) { dark = c[0] * .3 + c[1] * .59 + c[2] * .11 < 128; break; }
     }
-    dialog.classList.toggle('dark', dark);
-    toastEl.classList.toggle('dark', dark);
-    askBox.classList.toggle('dark', dark);
+    for (const el of [dialog, toastEl, askBox]) el.classList.toggle('dark', dark);
+    root.getElementById('pl-dark')?.setAttribute('aria-checked', String(dark));
   }
 
   // ---------- confirm ----------
@@ -543,6 +557,9 @@
     const pick = (id) => { folderId = id; query = ''; selected = null; render(); };
     const b = (id, name, n) => { const on = !query && folderId === id, x = btn('', () => pick(id), '', { title: name, 'aria-current': on ? 'true' : null }); x.append(h('span', { className: 'name' }, name), h('span', { className: 'count' }, String(n))); return x; };
     const opens = `Opens with ${comboLabel(lib.openKey)}`, plus = btn('', addFolder, 'quiet newfolder'); plus.append(icon('plus'), 'New folder');
+    const isDark = () => dialog.classList.contains('dark');
+    // Like the key hints, a click leaves the cursor where it was.
+    const dark = h('button', { type: 'button', id: 'pl-dark', role: 'switch', 'aria-checked': String(isDark()), on: { mousedown: (e) => e.preventDefault(), click: () => setDark(!isDark()) } }, 'Dark mode', h('span', { className: 'track' }));
     // Only the folders scroll. Everything else in this column stays where it is, however many there are.
     const list = h('div', { className: 'folders', on: { scroll: () => { if (list.clientHeight) railTop = list.scrollTop; } } }, lib.folders.map((f) => {
       const x = b(f.id, f.name, f.prompts.length);
@@ -552,7 +569,7 @@
       return x;
     }));
     rail.replaceChildren(b(null, 'All prompts', allPrompts().length), list, plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn('Back up', backup), btn('Restore', () => root.getElementById('pl-file').click()),
-      listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), btn('Settings', openSettings)));
+      listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), dark, btn('Settings', openSettings)));
     list.scrollTop = railTop;
     if (!query && folderId !== railAt) { railAt = folderId; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }
   }
@@ -1778,6 +1795,7 @@
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); moveSelection(e.key === 'ArrowDown' ? 1 : -1); return find.focus(); }
       if (active === find && (e.key === 'PageDown' || e.key === 'PageUp')) { stop(); return moveSelection(e.key === 'PageDown' ? 8 : -8); }
       if (active === find && e.key === 'Enter') { stop(); if (!e.repeat) useSelected(); return; }
+      if (active?.id === 'pl-dark' && e.key === 'Enter' && e.repeat) return stop();      // held down, it would flicker
       // Typing anywhere looks for a prompt. It never runs one.
       if (active !== find && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) find.focus();
       return;

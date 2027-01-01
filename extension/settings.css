@@ -1,5 +1,6 @@
-:root{--bg:#fff;--page:#f7f5f1;--ink:#1a1917;--soft:#5f5d57;--line:rgba(26,25,23,.14);--edge:#827f78;--hover:#ebe8e1;--main:#0e0e0e;--lift:#33322f;--on:#f4f2ed;--tint:#f1eee8;--good:#0e0e0e;--bad:#a92f1e;--danger:#b3321f;--ondanger:#fff;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#131313;--page:#0e0e0e;--ink:#e8e6e1;--soft:#a19f99;--line:rgba(232,230,225,.12);--edge:#7a7872;--hover:#262522;--main:#f4f2ed;--lift:#fff;--on:#0e0e0e;--tint:#1c1b19;--good:#f4f2ed;--bad:#ff9d8c;--danger:#ff9d8c;--ondanger:#3a0d05;color-scheme:dark}}
+/* Light, then dark. theme.js sets data-theme once the person has chosen. Until then the computer decides. */
+:root{--bg:light-dark(#fff,#131313);--page:light-dark(#f7f5f1,#0e0e0e);--ink:light-dark(#1a1917,#e8e6e1);--soft:light-dark(#5f5d57,#a19f99);--line:light-dark(rgba(26,25,23,.14),rgba(232,230,225,.12));--edge:light-dark(#827f78,#7a7872);--hover:light-dark(#ebe8e1,#262522);--main:light-dark(#0e0e0e,#f4f2ed);--lift:light-dark(#33322f,#fff);--on:light-dark(#f4f2ed,#0e0e0e);--tint:light-dark(#f1eee8,#1c1b19);--good:light-dark(#0e0e0e,#f4f2ed);--bad:light-dark(#a92f1e,#ff9d8c);--danger:light-dark(#b3321f,#ff9d8c);--ondanger:light-dark(#fff,#3a0d05);color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
 [hidden],.old section:not(#finish),.old details,.old .end{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -34,6 +35,7 @@ button:disabled{opacity:.6;cursor:default}
 .models label:has(:checked){border-color:var(--main);background:var(--tint);box-shadow:inset 0 0 0 1px var(--main)}
 .models input{appearance:none;flex:none;width:18px;height:18px;margin:3px 0 0;border:1px solid var(--edge);border-radius:50%;background:var(--bg)}.models input:checked{border:6px solid var(--main)}
 .models small{display:block;font-size:14px;color:var(--soft)}
+.looks{grid-template-columns:1.3fr 1fr 1fr}@media(max-width:560px){.looks{grid-template-columns:1fr}}
 .models i{font-style:normal;font-size:13px;color:var(--soft);margin-left:4px}
 ol,ul{margin:0 0 12px;padding-left:22px}li{margin:0 0 7px}
 table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:15px}
@@ -41,6 +43,6 @@ th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1p
 dialog{width:min(420px,calc(100vw - 32px));border:1px solid var(--line);border-radius:14px;padding:22px;background:var(--bg);color:var(--ink);box-shadow:0 18px 60px #0007}
 dialog::backdrop{background:#0e0e0e99}dialog p{color:var(--soft)}
 /* A shadow doesn't show on black, so the question gets a clear edge there. */
-@media(prefers-color-scheme:dark){dialog{border-color:var(--edge)}}
+dialog{border-color:light-dark(var(--line),var(--edge))}
 section,details{scroll-margin-top:16px}
 @media(max-width:560px){header{flex-wrap:wrap}.by{margin-left:0}#saved .line{flex-direction:column;align-items:stretch}section{padding:18px 16px}details{padding-inline:16px}}

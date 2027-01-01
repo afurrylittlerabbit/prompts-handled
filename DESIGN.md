@@ -87,7 +87,7 @@ components:
 ## Overview
 A quiet panel over someone else's page. The person is in the middle of a task in Claude, so the panel stays calm, shows the prompt as a document they can read, and always offers one next step.
 
-**Key Characteristics:** the black and warm off-white of digitalbeacon.one, color used only for meaning, light and dark. The panel follows the page underneath, the settings page follows the computer.
+**Key Characteristics:** the black and warm off-white of digitalbeacon.one, color used only for meaning, light and dark. Until the person picks light or dark, the panel follows the page underneath and the settings page follows the computer. Once picked, both wear it.
 
 ## Colors
 Black and off-white do the work. Every color says something about the text it sits on. The dark colors are the website's own, and light is the same set turned around.
@@ -130,6 +130,7 @@ The icon is a near-black tile with off-white lines. Its one red piece is a fille
 - **Rows:** title, then what the prompt asks for. The selected row is tinted, with a thin edge, and Enter uses it.
 - **Document:** the finished prompt as it goes into the chat. Codes are never shown outside the text editor.
 - **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words.
+- **Switch:** Dark mode, among the options below the folders. Off is an outlined track with an edge-colored thumb, on is filled near-black, off-white in dark. It shows the look on screen, also when nobody picked it. The way back to following Claude is in Settings.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts

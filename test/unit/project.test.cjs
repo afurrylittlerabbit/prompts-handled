@@ -36,9 +36,12 @@ test('Settings offers exactly the models the extension can use, and marks the st
   assert.deepEqual(Object.fromEntries(shown.map((m) => [m[1], m[2]])), Claude.MODELS);
   assert.deepEqual(shown.filter((m) => m[3]).map((m) => m[1]), [Claude.DEFAULT_MODEL]);
 });
-// Each screen has a list of named colors for light and one for dark. Everything a person reads or aims at is measured from those.
-const palettes = [['library.js', /dialog,\.toast\{(--[^}]+)\}/, /\.dark\{(--[^}]+)\}/], ['settings.css', /^:root\{(--[^}]+)\}/m, /dark\)\{:root\{(--[^}]+)\}/]].flatMap(([f, ...both]) =>
-  both.map((re, i) => [`${f} ${['light', 'dark'][i]}`, Object.fromEntries([...read(`extension/${f}`).match(re)[1].matchAll(/--(\w+):(#\w+)/g)].map((m) => [m[1], m[2].length === 4 ? m[2].replace(/\w/g, '$&$&') : m[2]]))]));
+// library.js has a list of named colors for light and one for dark. settings.css has one list, with both colors in each. Everything a person reads or aims at is measured from those.
+const hex6 = (c) => (c.length === 4 ? c.replace(/\w/g, '$&$&') : c), named = (pairs) => Object.fromEntries(pairs.map(([k, c]) => [k, hex6(c)]));
+const inLibrary = (re) => named([...read('extension/library.js').match(re)[1].matchAll(/--(\w+):(#\w+)/g)].map((m) => [m[1], m[2]]));
+const inSettings = [...read('extension/settings.css').match(/^:root\{(--[^}]+)\}/m)[1].matchAll(/--(\w+):light-dark\((#\w+),(#\w+)\)/g)];
+const palettes = [['library.js light', inLibrary(/dialog,\.toast\{(--[^}]+)\}/)], ['library.js dark', inLibrary(/\.dark\{(--[^}]+)\}/)],
+  ['settings.css light', named(inSettings.map((m) => [m[1], m[2]]))], ['settings.css dark', named(inSettings.map((m) => [m[1], m[3]]))]];
 const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 test('text, focus outlines and the edges of controls are easy to see, in light and in dark', () => {
@@ -48,6 +51,7 @@ test('text, focus outlines and the edges of controls are easy to see, in light a
       ['bad', 'cutbg', 4.5], ['on', 'main', 4.5], ['on', 'lift', 4.5], ['ondanger', 'danger', 4.5], ['ink', 'add', 4.5], ['ink', 'cutbg', 4.5], ['soft', 'cutbg', 4.5], ['cut', 'cutbg', 4.5], ['markink', 'mark', 4.5], ['soft', 'add', 3]];
     for (const [a, b, least] of pairs) if (c[a] && c[b]) assert.ok(contrast(c[a], c[b]) >= least, `${name}: ${a} on ${b} is ${contrast(c[a], c[b]).toFixed(2)}, and needs ${least}`);
     assert.ok(c.ink && c.edge && c.lift, `${name}: the colors could not be read`);
+    assert.equal(light(c.bg) < light(c.ink), name.endsWith('dark'), `${name}: light and dark are swapped`);
   }
 });
 test('the accent red is only in the icon, and Settings links to Digital Beacon', () => {
