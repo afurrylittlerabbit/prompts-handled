@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompts Handled: privacy policy</title>
+<meta name="description" content="What the Prompts Handled browser extension stores, what it sends, and when.">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--text:#16262c;--soft:#51646b;--line:#dbe3e5;--link:#1f5468}
+@media(prefers-color-scheme:dark){:root{--bg:#141d20;--text:#e8eff1;--soft:#a5b7bd;--line:#33444a;--link:#8fcfe0}}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,sans-serif}
+main{max-width:42rem;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px}h2{font-size:1.2rem;margin:36px 0 8px}
+p,ul{margin:0 0 14px}li{margin:6px 0}.soft{color:var(--soft)}a{color:var(--link)}hr{border:0;border-top:1px solid var(--line);margin:36px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Prompts Handled privacy policy</h1>
+<p class="soft">Last updated December 31, 2026. Prompts Handled is a browser extension made by Digital Beacon.</p>
+
+<h2>The short version</h2>
+<ul>
+<li>What you save stays in your own browser. Digital Beacon never receives it.</li>
+<li>If you use the optional Claude features, the text needed for your request goes straight from your browser to Anthropic, the company that makes Claude, using your own API key.</li>
+<li>There are no ads, no analytics and no tracking, and your data is never sold.</li>
+</ul>
+
+<h2>What is kept in your browser</h2>
+<ul>
+<li>Your prompts, their titles, folders and shortcuts, and earlier versions of each prompt.</li>
+<li>Your customer voices: the customer name, website, what they do, who they sell to, tone, words to use and avoid, and any writing samples you paste in.</li>
+<li>Your settings, such as the voice you used last and which Claude model to use.</li>
+<li>Your Claude API key, if you add one. It is stored encrypted, apart from everything else. Web pages can't read it, it is never shown again in full, and it is never put in a backup.</li>
+</ul>
+<p>This is used only to run the extension. Prompts and voices are kept in the extension's own storage in your browser. They are not separately encrypted, so anyone who can use your browser profile could see them.</p>
+
+<h2>What is sent, and when</h2>
+<p>None of your content is sent to anyone unless you add an API key, are shown what gets sent, agree to it, and then ask Claude for something. When you do, this goes to Anthropic over an encrypted connection:</p>
+<ul>
+<li><b>Create or improve a prompt:</b> what you typed, the prompt being improved, your answers to Claude's questions, and your folder names.</li>
+<li><b>Chat with a prompt:</b> that prompt, its title and the conversation.</li>
+<li><b>Chat with your library:</b> the conversation, your folder names, and the titles, first lines, lengths and variable names of your prompts.</li>
+<li><b>Fill in a voice from writing samples:</b> the samples you pasted.</li>
+<li><b>Test my key</b> in Settings: one tiny message with none of your content in it. This works before you agree, because nothing of yours is in it except the key.</li>
+</ul>
+<p>Your API key goes with each request, so that Anthropic knows whose account it is. If the text includes personal details, such as a customer's name or an email you pasted, those are sent too. Anthropic handles what it receives under its own terms and its <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>.</p>
+
+<h2>What happens on claude.ai</h2>
+<p>The extension runs only on claude.ai. When you pick a prompt, it puts the text in the message box and checks that it arrived. It doesn't save or send your Claude conversations, and it never sends the message for you. Once you send a message yourself, it is covered by your own agreement with Anthropic.</p>
+
+<h2>What we don't do</h2>
+<p>Digital Beacon has no server for this extension and doesn't receive, sell or share your data. It isn't used for advertising, for credit decisions, or for anything except the extension's own features. Nobody at Digital Beacon can read it.</p>
+
+<h2>Limited use</h2>
+<p>The use of information received from Google APIs will adhere to the <a href="https://developer.chrome.com/docs/webstore/program-policies/">Chrome Web Store User Data Policy</a>, including the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Limited Use requirements</a>. The same goes for everything else described on this page.</p>
+
+<h2>Your choices</h2>
+<ul>
+<li>Don't add an API key, and nothing is ever sent to Anthropic by the extension. Everything that isn't AI still works.</li>
+<li>Click <b>Remove my key</b> in Settings to erase the key and take back your OK.</li>
+<li>Delete any prompt or voice at any time. Deleting a prompt deletes its earlier versions too.</li>
+<li>Removing the extension erases everything it kept in your browser. Backup files you saved stay on your computer until you delete them.</li>
+</ul>
+
+<h2>Changes</h2>
+<p>If what the extension keeps or sends ever changes, this page will change, and the extension will tell you and ask again before sending anything new.</p>
+
+<h2>Contact</h2>
+<p>Questions: <a href="mailto:chris@digitalbeacon.one">chris@digitalbeacon.one</a></p>
+<hr>
+<p class="soft">Prompts Handled works with Claude. It is an independent product. It isn't made, endorsed or sponsored by Anthropic. Claude is a trademark of Anthropic.</p>
+</main>
+</body>
+</html>
