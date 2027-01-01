@@ -1,0 +1,78 @@
+# Releasing
+
+## Where things stand
+
+- **1.7.1** was handed in to the Chrome Web Store on December 31, 2026: Unlisted, and set to publish by itself once approved. Check the dashboard for where it is now.
+- **2.0.0** has not been handed in. The list below comes first.
+
+## Before 2.0.0 goes to the store
+
+1. **Try it on the real claude.ai** with a real key. The steps are in `docs/next.md`.
+2. **Update the privacy policy.** It still describes 1.7.1. The changes are listed below.
+3. **Update the store listing and its privacy answers.** They use the word "voice" and describe screens that are gone. New answers are below.
+4. **New screenshots,** because every screen changed.
+
+Hand in 2.0.0 only when the policy is already live. The policy promises that it changes when the extension does.
+
+## Each release
+
+1. Change the version in `extension/manifest.json`, `package.json` and `CHANGELOG.md`.
+2. `npm test`, then `npm run shots` and look at the pictures.
+3. Try it on the real claude.ai: open, use a prompt, have Claude write one, change it, put it in. Nothing may send by itself.
+4. `npm run pack`. Upload `dist/Prompts Handled Store <version>.zip` in the dashboard.
+5. Merge to `main`.
+
+The owner fills in the dashboard himself. Chrome doesn't let other extensions work on that page.
+
+## The privacy policy lives in two places
+
+| Where | Used by |
+|---|---|
+| https://digitalbeacon.one/prompts-handled/privacy/ | The store listing and the extension's Settings page |
+| `index.html` here, shown at https://afurrylittlerabbit.github.io/prompts-handled/ | The first address that was used |
+
+Keep the two the same. `.nojekyll` switches off GitHub's page builder, which would read the `{{ }}` in these documents as its own commands and could stop the page from updating.
+
+**What 2.0.0 changes in the policy:**
+- "Customer voices" become businesses. They also hold who signs, why people pick the business, and facts to get right.
+- Also kept in the browser: unfinished prompts and the answers typed into them, and when each prompt was last used.
+- "Chat with a prompt" also sends the folder names when Claude is asked to make a prompt better.
+- "Chat with your library" is now "Organize with Claude". "Fill in a voice from writing samples" is now "Fill in the empty boxes with Claude".
+- The message box is read in two cases: to check that a prompt arrived, and when the person presses "Use what's in Claude's message box".
+- The clipboard is no longer read by a button. The extension only sees what the person pastes.
+
+## Store privacy answers for 2.0.0 (draft, not handed in)
+
+**Single purpose**
+
+```
+Save reusable prompts, fill in what changes each time, and put the finished prompt in the message box on claude.ai. The optional AI features write, change and organize those same saved prompts.
+```
+
+**storage**
+
+```
+Saves the user's prompts, folders, shortcuts, earlier versions, unfinished prompts, and the details they add about their business, so they are there the next time. This is kept in the browser.
+```
+
+**unlimitedStorage**
+
+```
+Prompts can be longer than 10,000 characters, and earlier versions of each prompt are kept. This stops a large library from hitting the normal storage limit and losing work.
+```
+
+**clipboardWrite**
+
+```
+If the finished prompt can't be put in the message box, it is copied to the clipboard so the user can paste it. This happens only after the user picks a prompt.
+```
+
+**Host permission (claude.ai)**
+
+```
+The extension works only on claude.ai. It shows the prompt library there and puts the prompt the user picked into the message box. It reads the message box to check that the prompt arrived, and when the user presses a button to turn what they typed there into a saved prompt. It doesn't collect conversations.
+```
+
+**Remote code:** No.
+
+**Data usage:** personally identifiable information, authentication information, personal communications, website content. These were ticked for 1.7.1 and still fit.

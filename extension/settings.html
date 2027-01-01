@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Prompts Handled settings</title>
+<link rel="icon" href="icon48.png">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<main>
+  <header><img src="icon48.png" alt="" width="36" height="36"><h1>Prompts Handled settings</h1></header>
+
+  <section id="finish" aria-labelledby="finish-title" hidden>
+    <h2 id="finish-title">One more step to finish the update</h2>
+    <p>Chrome is still running the old version. Your prompts stay as they are.</p>
+    <ol><li>Click <b>Finish the update</b>. This page will close.</li><li>Refresh your Claude tabs.</li><li>Open Settings again.</li></ol>
+    <div class="line"><button id="finish-now" class="main" type="button">Finish the update</button></div>
+  </section>
+
+  <section aria-labelledby="key-title">
+    <h2 id="key-title">Your Claude API key</h2>
+    <p class="soft">You only need this if you want Claude to write, change or organize your prompts. Saving and using your own prompts works without it. An API key is like a password, and Anthropic bills you for what you use.</p>
+    <form id="add" hidden>
+      <label for="key">API key</label>
+      <div class="line">
+        <input id="key" class="secret" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key here" aria-describedby="result">
+        <button class="main" type="submit">Save key</button>
+        <button id="cancel" type="button" class="plain" hidden>Cancel</button>
+      </div>
+    </form>
+    <div id="saved" hidden>
+      <p class="have">Key saved, ending in <b id="ending"></b></p>
+      <div class="line">
+        <button id="test" class="main" type="button">Test my key</button>
+        <button id="replace" type="button">Use a different key</button>
+        <button id="remove" type="button" class="bad">Remove my key</button>
+      </div>
+      <p class="soft small">The test sends Claude one tiny message. It costs well under one cent.</p>
+    </div>
+    <p id="result" role="status"></p>
+    <p id="next" hidden>Go back to your Claude tab and carry on where you were.</p>
+  </section>
+
+  <details id="get">
+    <summary><h2>How to get a key</h2></summary>
+    <ol>
+      <li>Open the <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener noreferrer">API keys page in the Claude Console</a>. Sign in, or make an account if you don't have one there.</li>
+      <li>Click <b>Create key</b>. If it first asks how you want to connect, click <b>Somewhere else</b>.</li>
+      <li>Name it <b>Prompts Handled</b>. For <b>Linked account</b>, pick your own name.</li>
+      <li>For <b>Scope</b>, pick one workspace. Don't pick Organization, because that kind of key won't work here.</li>
+      <li>Copy the key and paste it at the top of this page. The Console shows the whole key only once.</li>
+    </ol>
+  </details>
+  <section id="model" aria-labelledby="model-title">
+    <h2 id="model-title">Which Claude to use</h2>
+    <div class="models" role="radiogroup" aria-labelledby="model-title">
+      <label><input type="radio" name="model" value="claude-sonnet-5-6"><span><b>Sonnet 5.6</b> <i>Standard choice</i><small>Fast, and good for most prompts.</small></span></label>
+      <label><input type="radio" name="model" value="claude-opus-5-6"><span><b>Opus 5.6</b><small>For harder prompts. Slower, and costs twice as much (checked December 2026).</small></span></label>
+    </div>
+    <p class="soft small">Your choice is saved right away. <a href="https://platform.claude.com/docs/en/about-claude/models/overview" target="_blank" rel="noopener noreferrer">See current prices</a></p>
+  </section>
+  <details id="credit">
+    <summary><h2>API credits included with some Claude plans</h2></summary>
+    <p>The API is billed separately from your Claude plan, but some plans include credits for it each month.</p>
+    <table>
+      <thead><tr><th scope="col">Your Claude plan</th><th scope="col">Credits each month</th></tr></thead>
+      <tbody>
+        <tr><td>Max</td><td>$100</td></tr>
+        <tr><td>Ultra</td><td>$200</td></tr>
+        <tr><td>Team</td><td>$20 for each Standard seat and $100 for each Premium seat, shared, up to $500</td></tr>
+        <tr><td>Free, Pro, Enterprise</td><td>None. You add credit in the Claude Console instead.</td></tr>
+      </tbody>
+    </table>
+    <p>You have to claim them once, after 7 days on the plan:</p>
+    <ol>
+      <li>On claude.ai, open <b>Settings</b>, then <b>Billing</b>. On a Team plan, an owner opens <b>Organization settings</b>, then <b>Billing</b>.</li>
+      <li>Under <b>API credits</b>, click <b>Link organization</b>.</li>
+      <li>Pick the Console organization your key belongs to, or make a new one. You can link only one, and changing it later means contacting Claude support.</li>
+      <li>Read the terms and click <b>Link organization</b>.</li>
+    </ol>
+    <p>Credits you don't use expire at the end of each billing month. When they run out, requests stop unless you've added your own credit.</p>
+    <p class="soft small">Checked December 31, 2026. <a href="https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans" target="_blank" rel="noopener noreferrer">See Anthropic's current page</a></p>
+  </details>
+  <details id="safe">
+    <summary><h2>How your key is kept</h2></summary>
+    <ul>
+      <li>It's stored encrypted in this browser, and is sent only to Anthropic.</li>
+      <li>Web pages, including claude.ai, can't read it. It's never shown again in full and never goes into a backup.</li>
+      <li>Someone using this Chrome profile could still use it, so treat this computer as you would for any saved password.</li>
+    </ul>
+  </details>
+  <details id="privacy">
+    <summary><h2>Your privacy</h2></summary>
+    <ul>
+      <li>Your prompts, their earlier versions and what you save about your business are kept in this browser. We never see them.</li>
+      <li>When you ask Claude for something, what you type or paste goes to Anthropic, along with the prompt you're working on and your folder names. Organize with Claude also sends the title, length, variable names and first 400 characters of each prompt.</li>
+      <li>None of that is sent until you've seen the list and agreed. Removing your key takes back your OK.</li>
+      <li>What's in Claude's message box is read only to check that your prompt arrived, and when you press the button that copies it into a new prompt.</li>
+    </ul>
+  </details>
+  <p class="soft small end"><a href="https://digitalbeacon.one/prompts-handled/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a>. Prompts Handled is made by Digital Beacon. It isn't made or endorsed by Anthropic.</p>
+</main>
+<dialog id="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-more">
+  <h2 id="ask-title">Remove your key?</h2>
+  <p id="ask-more">Prompts Handled will stop using it. Your prompts and businesses stay. To be sure nobody can ever use this key, delete it in the Claude Console too.</p>
+  <div class="line end"><button id="keep" type="button" autofocus>Cancel</button><button id="really" type="button" class="danger">Remove my key</button></div>
+</dialog>
+<script src="settings.js"></script>
+</body>
+</html>

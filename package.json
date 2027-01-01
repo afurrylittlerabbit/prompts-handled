@@ -1,0 +1,22 @@
+{
+  "name": "prompts-handled",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Chrome extension for claude.ai: your own prompts, with your business in them, one shortcut away.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "npm install && playwright install chromium",
+    "test": "node --test --test-concurrency=2 \"test/**/*.test.cjs\"",
+    "test:unit": "node --test \"test/unit/*.test.cjs\"",
+    "test:browser": "node --test --test-concurrency=2 \"test/browser/*.test.cjs\"",
+    "shots": "node scripts/shots.cjs",
+    "pack": "npm run test:unit && node scripts/pack.cjs"
+  },
+  "devDependencies": {
+    "@tiptap/core": "3.35.4",
+    "@tiptap/pm": "3.35.4",
+    "@tiptap/starter-kit": "3.35.4",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0"
+  }
+}
