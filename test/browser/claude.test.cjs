@@ -55,6 +55,19 @@ test('a failed request explains itself and gives the message back', withLibrary(
   }
 }));
 
+test('Haiku is used until another model is picked, and that choice is kept', withLibrary(own, async (r) => {
+  await written(r);
+  assert.equal((await r.calls()).at(-1).model, 'claude-haiku-5-5');
+  const s = await r.ctx.newPage(), picked = () => s.locator('[name=model]:checked').getAttribute('value');
+  await s.goto(`chrome-extension://${r.sw.url().split('/')[2]}/settings.html`); await s.locator('#model').waitFor();
+  assert.equal(await picked(), 'claude-haiku-5-5');
+  await s.getByText('Sonnet 5.6').click(); await s.waitForTimeout(300);
+  await s.reload(); await s.locator('#model').waitFor();
+  assert.equal(await picked(), 'claude-sonnet-5-6');
+  await r.p.bringToFront(); await ask(r, 'shorter', change('Email {{First name}}.'));
+  assert.equal((await r.calls()).at(-1).model, 'claude-sonnet-5-6');
+}));
+
 test('leaving while Claude works keeps the work', withLibrary(own, async (r) => {
   await written(r);
   await r.answer(change('Email {{First name}}. Slow but done.'), { delay: 400 }); await r.p.locator('#pl-say').fill('slowly'); await r.p.keyboard.press('Enter'); await r.wait(200);

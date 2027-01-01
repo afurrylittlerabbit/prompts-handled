@@ -8,11 +8,12 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 
 - [ ] Back up, update, and check that every old prompt is still there and reads right.
 - [ ] Put a prompt in an empty box, then below something already typed. Nothing sends by itself, also when Enter is pressed twice.
-- [ ] Have Claude write a prompt with blanks, change it by chat twice, fill it in, change it again, and use it.
+- [ ] In Settings, test the key with Haiku 5.5, the standard choice. Then have Claude write a prompt with blanks, change it by chat twice, fill it in, change it again, and use it.
 - [ ] Make it better, including answering Claude's questions.
 - [ ] Add a business, and let Claude fill in its boxes from a writing sample.
 - [ ] Organize with Claude: agree to a few steps, then Undo.
 - [ ] Refresh halfway through a prompt and carry on.
+- [ ] With more folders than fit, scroll them with the wheel. New folder, Settings and the other options stay in place.
 
 Turn anything that fails into a test before fixing it.
 

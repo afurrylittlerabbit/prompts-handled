@@ -19,15 +19,20 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - A search box is ready as soon as it opens. Typing never runs a prompt anymore.
 - It stops once at empty blanks, and when you typed another business's name.
 - The next prompt replaces the last one in Claude's box, as long as you haven't added anything to it.
+- However many folders you have, only the folders scroll. New folder, Settings and the other options stay in place, and the list stays where you left it.
 
 **Making prompts**
 - Select words and press Make a blank. No codes to learn.
 - Paste, drop a text file, or take what's in Claude's message box.
 
+**Which Claude does the work**
+- Haiku 5.5 is now one of the choices in Settings, and the standard one. It's fast and costs the least. If you picked another model yourself, that choice stays.
+
 **Fixed**
 - The example prompt wrote to your own business instead of your customer.
 - Enter pressed twice could send the message.
 - Changing a prompt erased the answers you had typed.
+- Organize with Claude could send you to a button that isn't there anymore.
 
 Prompts from 1.x are converted once. `{{Customer name}}` used to mean the business itself. In older prompts it becomes `{{Business name}}` if a voice was saved, and from now on it is an ordinary blank.
 

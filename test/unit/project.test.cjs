@@ -31,4 +31,12 @@ test('every answer format sent to Claude is strict: all fields required, no othe
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
   for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, { mode: 'voice', text: 'x'.repeat(200) }]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
+test('Settings offers exactly the models the extension can use, and marks the standard one', () => {
+  const Claude = require(path.join(ext, 'claude.js')), shown = [...read('extension/settings.html').matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b>( <i>Standard choice<\/i>)?/g)];
+  assert.deepEqual(Object.fromEntries(shown.map((m) => [m[1], m[2]])), Claude.MODELS);
+  assert.deepEqual(shown.filter((m) => m[3]).map((m) => m[1]), [Claude.DEFAULT_MODEL]);
+});
+test('nothing tells a person about a button or a word from before 2.0.0', () => {
+  for (const f of [...scripts, 'settings.html']) assert.doesNotMatch(read(`extension/${f}`), /Chat with (Claude|a prompt|your library)|library chat|variable names/, f);
+});
 test("GitHub's page builder stays off, so {{ }} in the docs can't break the privacy page", () => assert.ok(fs.existsSync(path.join(root, '.nojekyll')) && fs.existsSync(path.join(root, 'index.html'))));

@@ -10,6 +10,9 @@ const { start, BUSINESS } = require('../test/browser/helpers.cjs');
     await r.answer({ reply: 'Added.', changed: true, title: '', prompt: 'Email {{First name}} about {{Job}}.\n\nAsk what is holding them up.' }); await p.locator('#pl-say').fill('ask what is holding them up'); await p.keyboard.press('Enter'); await r.wait(700); await shot('6-changed');
     await r.button('Edit the text').click(); await r.wait(); await shot('7-edit'); await p.keyboard.press('Alt+KeyV'); await r.wait(); await r.button('Edit Rivera Plumbing').click(); await r.wait(); await shot('8-business');
     await r.stop();
+    const folders = ['Estimates', 'Follow-ups', 'Reviews', 'Social posts', 'Newsletters', 'Hiring', 'Suppliers', 'Invoices', 'Complaints', 'Website', 'Ads', 'Holiday hours', 'Warranty', 'Training', 'Permits', 'Referrals', 'Partners', 'Events'].map((name, i) => ({ id: `f${i}`, name, prompts: [{ id: `p${i}`, title: `${name} email`, body: 'Email {{Customer}} about {{Job}}.', key: null }] }));
+    const m = await start({ ...options, seed: { voices: [BUSINESS], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders } } });
+    await m.open(); await m.shot(`${tag}-9-many-folders`); await m.stop();
   }
   console.log('Pictures are in shots/');
 })();

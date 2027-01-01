@@ -95,7 +95,7 @@ One accent. Every other color says something about the text it sits on.
 The system face, so the panel feels native on every computer. In the panel: 18 for titles, 16 in the search box, 15 for everything read or pressed, 13 for notes, 12 for key names. The settings page reads at 16, with a 24 heading.
 
 ## Layout
-Home: 216px of folders, then the list. A prompt: 42% for filling in or chatting, 58% for the document. Panel at most 1080 by 740. At 760px and below the folders become a wrapping row and the two halves stack.
+Home: 216px of folders, then the list. Only the folders scroll, with a bar that always shows when there are more. All prompts, New folder and the options below them never move. A prompt: 42% for filling in or chatting, 58% for the document. Panel at most 1080 by 740. At 760px and below the folders become a wrapping row and the two halves stack.
 
 ## Elevation & Depth
 Flat inside. Only things that float cast a shadow: the panel, menus, questions and messages.

@@ -1,7 +1,7 @@
 // The only file that knows how to talk to Claude. Another AI could be added later as a file with the same parts: MODELS, DEFAULT_MODEL, test() and run().
 const Claude = (() => {
-  const MODELS = { 'claude-sonnet-5-6': 'Sonnet 5.6', 'claude-opus-5-6': 'Opus 5.6' };
-  const DEFAULT_MODEL = 'claude-sonnet-5-6';
+  const MODELS = { 'claude-haiku-5-5': 'Haiku 5.5', 'claude-sonnet-5-6': 'Sonnet 5.6', 'claude-opus-5-6': 'Opus 5.6' };
+  const DEFAULT_MODEL = 'claude-haiku-5-5';      // for anyone who hasn't picked one in Settings
 
   function howLong(seconds) {
     const [n, unit] = seconds < 90 ? [seconds, 'second'] : seconds < 5400 ? [seconds / 60, 'minute'] : seconds < 172800 ? [seconds / 3600, 'hour'] : [seconds / 86400, 'day'];
@@ -18,8 +18,8 @@ const Claude = (() => {
     if ([400, 401, 403].includes(status) && /workspace[-_ ]id/i.test(text)) return ['workspace', "This key covers a whole organization, which won't work here. Make a new key and set its Scope to one workspace."];
     if (status === 401 && /CORS/i.test(text)) return ['blocked', "Your Claude organization doesn't allow keys to be used from a browser. Ask its admin, or make a key in a different organization."];
     if (status === 401) return ['bad-key', "Claude didn't accept this key. It may be mistyped, turned off or expired. Copy it again, or make a new key."];
-    if (status === 403) return ['not-allowed', `This key isn't allowed to use ${name}. Try the other model, or make a new key.`];
-    if (status === 404) return ['no-model', `This key can't use ${name}. Try the other model.`];
+    if (status === 403) return ['not-allowed', `This key isn't allowed to use ${name}. Try another model, or make a new key.`];
+    if (status === 404) return ['no-model', `This key can't use ${name}. Try another model.`];
     if (status === 413) return ['too-long', 'That was too long for Claude. Shorten it and try again.'];
     if (status === 529 || type === 'overloaded_error') return ['busy', 'Claude is very busy right now. Wait a minute and try again.'];
     if (status === 504 || type === 'timeout_error') return ['slow', 'Claude took too long to answer. Try again.'];
