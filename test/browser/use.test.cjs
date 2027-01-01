@@ -125,6 +125,15 @@ const handed = (p) => p.evaluate(() => { window.handed = []; document.addEventLi
 const pasted = async (r) => { const t = await r.ctx.newPage(); await t.setContent('<textarea></textarea>'); await t.locator('textarea').focus(); await t.keyboard.press('Control+v'); const text = await t.locator('textarea').inputValue(); await t.close(); await r.p.bringToFront(); return text; };
 const copyIcon = (r) => r.button('Copy the prompt', { exact: true });
 
+test('the logo is read out once, and the home footer stays on one line in the narrowest window that shows it', withLibrary({ ...own, size: [761, 860] }, async (r) => {
+  await r.open();
+  const foot = r.p.locator('.foot'), logo = foot.getByRole('img', { name: 'Prompts Handled', exact: true });
+  assert.equal(await logo.count(), 1);
+  assert.equal((await foot.ariaSnapshot()).match(/Prompts Handled/g).length, 1);
+  const [f, l, hint] = await Promise.all([foot, logo, foot.locator('.hint').last()].map((x) => x.boundingBox()));
+  assert.ok(f.height < 60, `the footer is ${f.height} high`); assert.ok(l.x > hint.x + hint.width, 'nothing touches the logo');
+}));
+
 test('the copy icon copies exactly what Put in chat sends, and changes nothing else', withLibrary(own, async (r) => {
   const { p } = r;
   await handed(p); await r.open(); await p.keyboard.press('Enter'); await r.wait();

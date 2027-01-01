@@ -31,14 +31,20 @@ test('every answer format sent to Claude is strict: all fields required, no othe
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
   for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
-test('Settings offers exactly the models the extension can use, and marks the standard one', () => {
-  const Claude = require(path.join(ext, 'claude.js')), shown = [...read('extension/settings.html').matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b>( <i>Standard choice<\/i>)?/g)];
-  assert.deepEqual(Object.fromEntries(shown.map((m) => [m[1], m[2]])), Claude.MODELS);
-  assert.deepEqual(shown.filter((m) => m[3]).map((m) => m[1]), [Claude.DEFAULT_MODEL]);
+test('Settings offers exactly the models the extension can use, with the same price marks, and marks the standard one', () => {
+  const Claude = require(path.join(ext, 'claude.js')), page = read('extension/settings.html'), shown = [...page.matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b> <span class="price" aria-hidden="true">(\$+)<\/span>( <i>Standard choice<\/i>)?/g)];
+  assert.equal(shown.length, page.match(/name="model"/g).length, 'every model on the page was read');
+  assert.deepEqual(shown.map((m) => [m[1], m[2], m[3]]), Object.entries(Claude.MODELS).map(([id, m]) => [id, m.name, m.price]));
+  assert.deepEqual(shown.filter((m) => m[4]).map((m) => m[1]), [Claude.DEFAULT_MODEL]);
+  assert.deepEqual(Object.values(Claude.MODELS).map((m) => m.price), ['$', '$$', '$$$'], 'marks that compare, never an amount');
+  for (const f of scripts.filter((f) => f !== 'claude.js')) assert.doesNotMatch(read(`extension/${f}`), /(Haiku|Sonnet|Opus) \d|claude-(haiku|sonnet|opus)/, `${f}: models are named in claude.js only`);
 });
-// Each screen has a list of named colors for light and one for dark. Everything a person reads or aims at is measured from those.
-const palettes = [['library.js', /dialog,\.toast\{(--[^}]+)\}/, /\.dark\{(--[^}]+)\}/], ['settings.css', /^:root\{(--[^}]+)\}/m, /dark\)\{:root\{(--[^}]+)\}/]].flatMap(([f, ...both]) =>
-  both.map((re, i) => [`${f} ${['light', 'dark'][i]}`, Object.fromEntries([...read(`extension/${f}`).match(re)[1].matchAll(/--(\w+):(#\w+)/g)].map((m) => [m[1], m[2].length === 4 ? m[2].replace(/\w/g, '$&$&') : m[2]]))]));
+// library.js has a list of named colors for light and one for dark. settings.css has one list, with both colors in each. Everything a person reads or aims at is measured from those.
+const hex6 = (c) => (c.length === 4 ? c.replace(/\w/g, '$&$&') : c), named = (pairs) => Object.fromEntries(pairs.map(([k, c]) => [k, hex6(c)]));
+const inLibrary = (re) => named([...read('extension/library.js').match(re)[1].matchAll(/--(\w+):(#\w+)/g)].map((m) => [m[1], m[2]]));
+const inSettings = [...read('extension/settings.css').match(/^:root\{(--[^}]+)\}/m)[1].matchAll(/--(\w+):light-dark\((#\w+),(#\w+)\)/g)];
+const palettes = [['library.js light', inLibrary(/dialog,\.toast\{(--[^}]+)\}/)], ['library.js dark', inLibrary(/\.dark\{(--[^}]+)\}/)],
+  ['settings.css light', named(inSettings.map((m) => [m[1], m[2]]))], ['settings.css dark', named(inSettings.map((m) => [m[1], m[3]]))]];
 const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 test('text, focus outlines and the edges of controls are easy to see, in light and in dark', () => {
@@ -48,10 +54,13 @@ test('text, focus outlines and the edges of controls are easy to see, in light a
       ['bad', 'cutbg', 4.5], ['on', 'main', 4.5], ['on', 'lift', 4.5], ['ondanger', 'danger', 4.5], ['ink', 'add', 4.5], ['ink', 'cutbg', 4.5], ['soft', 'cutbg', 4.5], ['cut', 'cutbg', 4.5], ['markink', 'mark', 4.5], ['soft', 'add', 3]];
     for (const [a, b, least] of pairs) if (c[a] && c[b]) assert.ok(contrast(c[a], c[b]) >= least, `${name}: ${a} on ${b} is ${contrast(c[a], c[b]).toFixed(2)}, and needs ${least}`);
     assert.ok(c.ink && c.edge && c.lift, `${name}: the colors could not be read`);
+    assert.equal(light(c.bg) < light(c.ink), name.endsWith('dark'), `${name}: light and dark are swapped`);
   }
 });
-test('the accent red is only in the icon, and Settings links to Digital Beacon', () => {
-  for (const f of fs.readdirSync(ext).filter((f) => /\.(js|css|html)$/.test(f))) assert.doesNotMatch(read(`extension/${f}`), /#ff2d3f/i, f);
+test("the accent red is only in the icon and once in the logo's mark, and Settings links to Digital Beacon", () => {
+  const library = read('extension/library.js'), logo = library.match(/\n  function logo\(\) \{\n[^]*?\n  \}\n/)[0];
+  assert.match(logo, /draw\('rect', \{[^}]*fill: '#ff2d3f' \}\)/); assert.equal(logo.match(/#ff2d3f/gi).length, 1, 'once in the logo');
+  for (const f of fs.readdirSync(ext).filter((f) => /\.(js|css|html)$/.test(f))) assert.doesNotMatch(f === 'library.js' ? library.replace(logo, '') : read(`extension/${f}`), /#ff2d3f/i, f);
   assert.match(read('extension/settings.html'), /<p class="by"><a href="https:\/\/digitalbeacon\.one\/" target="_blank" rel="noopener noreferrer">By Digital Beacon<\/a>/);
 });
 test('nothing tells a person about a button or a word from before 2.0.0', () => {

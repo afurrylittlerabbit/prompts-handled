@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width">
 <title>Prompts Handled settings</title>
 <link rel="icon" href="icon48.png">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="settings.css">
 </head>
 <body>
@@ -55,11 +56,11 @@
   <section id="model" aria-labelledby="model-title">
     <h2 id="model-title">Which Claude to use</h2>
     <div class="models" role="radiogroup" aria-labelledby="model-title">
-      <label><input type="radio" name="model" value="claude-haiku-5-5"><span><b>Haiku 5.5</b> <i>Standard choice</i><small>Fast, and costs the least.</small></span></label>
-      <label><input type="radio" name="model" value="claude-sonnet-5-6"><span><b>Sonnet 5.6</b><small>A step up for harder prompts. Costs up to 20 times as much as Haiku (checked January 2027).</small></span></label>
-      <label><input type="radio" name="model" value="claude-opus-5-6"><span><b>Opus 5.6</b><small>For the hardest prompts. Costs twice as much as Sonnet (checked January 2027).</small></span></label>
+      <label><input type="radio" name="model" value="claude-haiku-5-5"><span><b>Haiku 5.5</b> <span class="price" aria-hidden="true">$</span> <i>Standard choice</i><small>Fast, and costs the least.</small></span></label>
+      <label><input type="radio" name="model" value="claude-sonnet-5-6"><span><b>Sonnet 5.6</b> <span class="price" aria-hidden="true">$$</span><small>A step up for harder prompts. Costs up to 20 times as much as Haiku (checked January 2027).</small></span></label>
+      <label><input type="radio" name="model" value="claude-opus-5-6"><span><b>Opus 5.6</b> <span class="price" aria-hidden="true">$$$</span><small>For the hardest prompts. Costs twice as much as Sonnet (checked January 2027).</small></span></label>
     </div>
-    <p class="soft small">Your choice is saved right away. <a href="https://platform.claude.com/docs/en/about-claude/models/overview" target="_blank" rel="noopener noreferrer">See current prices</a></p>
+    <p class="soft small">Saved right away. You can also switch in any chat with Claude. It stays on the last one you picked, here or there. <a href="https://platform.claude.com/docs/en/about-claude/models/overview" target="_blank" rel="noopener noreferrer">See current prices</a></p>
   </section>
   <details id="credit">
     <summary><h2>API credits included with some Claude plans</h2></summary>
@@ -102,6 +103,16 @@
       <li>What's in Claude's message box is read only to check that your prompt arrived, and when you press the button that copies it into a new prompt.</li>
     </ul>
   </details>
+  <section id="theme" aria-labelledby="theme-title">
+    <h2 id="theme-title">Light or dark</h2>
+    <div class="models looks" role="radiogroup" aria-labelledby="theme-title" aria-describedby="theme-more">
+      <label><input type="radio" name="theme" value=""><span>Same as Claude</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    </div>
+    <p id="theme-result" class="bad" role="status"></p>
+    <p id="theme-more" class="soft small">Same as Claude is the standard choice. It matches the Claude page you open your prompts on, and here in Settings it matches your computer. Your choice is saved right away.</p>
+  </section>
   <p class="soft small end"><a href="https://digitalbeacon.one/prompts-handled/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a>. Prompts Handled is made by Digital Beacon. It isn't made or endorsed by Anthropic.</p>
 </main>
 <dialog id="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-more">

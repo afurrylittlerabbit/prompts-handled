@@ -87,7 +87,7 @@ components:
 ## Overview
 A quiet panel over someone else's page. The person is in the middle of a task in Claude, so the panel stays calm, shows the prompt as a document they can read, and always offers one next step.
 
-**Key Characteristics:** the black and warm off-white of digitalbeacon.one, color used only for meaning, light and dark. The panel follows the page underneath, the settings page follows the computer.
+**Key Characteristics:** the black and warm off-white of digitalbeacon.one, color used only for meaning, light and dark. Until the person picks light or dark, the panel follows the page underneath and the settings page follows the computer. Once picked, both wear it.
 
 ## Colors
 Black and off-white do the work. Every color says something about the text it sits on. The dark colors are the website's own, and light is the same set turned around.
@@ -107,7 +107,7 @@ Black and off-white do the work. Every color says something about the text it si
 ### Named Rules
 **The Three Marks Rule.** Amber is the person's answer. A stone highlight with a solid underline is what Claude just changed. A dashed outline is still blank. None of them is used for anything else.
 
-**The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
+**The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. The logo at the bottom right of home contains the icon, so the red is in the code exactly once, in the logo's mark in `library.js`, and nowhere else. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
 
 **The Contrast Rule.** Text at least 4.5:1 on every ground. Focus rings and the edges of controls at least 3:1. A test measures this in both modes.
 
@@ -125,11 +125,15 @@ Controls 8px, rows 10px, the panel 14px, marks 4px.
 
 The icon is a near-black tile with off-white lines. Its one red piece is a filled-in blank.
 
+The logo is the icon redrawn at 23px, then the name in the system face at 15, set tight: Prompts bold in ink, Handled regular in stone. In dark the tile turns off-white and its lines near-black, like the main button. The red stays. It is not a button or a link.
+
 ## Components
 - **Main button:** filled near-black, off-white in dark, named for the next step. On a prompt it is always at the bottom right. Elsewhere it sits with what it acts on.
 - **Rows:** title, then what the prompt asks for. The selected row is tinted, with a thin edge, and Enter uses it.
 - **Document:** the finished prompt as it goes into the chat. Codes are never shown outside the text editor.
 - **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words.
+- **Switch:** Dark mode, among the options below the folders. Off is an outlined track with an edge-colored thumb, on is filled near-black, off-white in dark. It shows the look on screen, also when nobody picked it. The way back to following Claude is in Settings.
+- **Model button:** small and quiet, under the message box, so the box and Send stay as they are. On a new prompt it sits beside Write it for me. Its menu opens upward with three short rows: the name, its price mark and a check on the picked one.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts

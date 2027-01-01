@@ -10,6 +10,8 @@
 | `test/browser/claude.test.cjs` | Going back and forth with Claude, with a fake one answering |
 | `test/browser/business.test.cjs` | Filling in a profile by hand, by chat, and both at once. The web searches are fake too |
 | `test/browser/profile.test.cjs` | The three ways to build a profile, its own sections, and attaching profiles to a prompt |
+| `test/browser/theme.test.cjs` | Light and dark: the switch, Settings, other tabs, and following the page |
+| `test/browser/model.test.cjs` | Switching between the Claude models in every chat and in Settings |
 | `test/browser/insert.test.cjs` | The message box, on the same kind of editor claude.ai uses |
 
 **Writing one:** `withLibrary({ seed, page, dark, size }, async (r) => { ... })` in `test/browser/helpers.cjs` opens the real extension. `r.p` is the page, `r.open()` opens the library, `r.box()` reads Claude's message box, `r.sent()` counts sends, `r.claude(answer)` adds a key and the fake Claude, and `r.calls()` shows exactly what would have been sent. Any error on the page fails the test.

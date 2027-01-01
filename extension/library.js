@@ -18,9 +18,10 @@
   let voiceEdit = null;           // the profile being edited
   let past = null;                // { id, list, at } earlier versions being looked at
   let talk = null;                // the chat that organizes the library
-  let aiReady = null;             // { ready, model, agreed }: whether a key is saved, which Claude is used, and whether the person said yes to sending things to it
+  let aiReady = null;             // { ready, model, modelId, models, agreed }: whether a key is saved, which Claude is used and which there are, and whether the person said yes to sending things to it
   let menu = null;                // the open menu
   let capture = null;             // { target, done } while waiting for a new shortcut
+  let theme = null;               // 'light' or 'dark' once the person has chosen. Until then the panel matches the page
 
   // ---------- storage ----------
   const tab = uid();
@@ -66,11 +67,16 @@
   }
   setInterval(() => { if (view !== 'closed' || kept.size) keepDrafts(); }, 1500);
   addEventListener('pagehide', keepDrafts);
+  const themeIn = (x) => (x === 'light' || x === 'dark' ? x : null);
+  // Only the colors change, so nothing being typed is touched.
+  function wear(next) { if (next === theme) return; theme = next; if (host.isConnected) look(); }
+  async function setDark(dark) { const was = theme, next = dark ? 'dark' : 'light'; wear(next); if (!await write({ theme: next }) && theme === next) wear(was); }
   const ready = chrome.storage.local.get(null).then(async (got) => {
     take(got);
     // The profile picked last is where a new tab starts. After that, each tab keeps its own, so another tab can't swap it.
     voiceId = voiceOf(got.voiceId)?.id ?? (!('voiceId' in got) && voices.length === 1 ? voices[0].id : null);
     used = got.used ?? {};
+    theme = themeIn(got.theme);
     for (const [k, x] of Object.entries(got)) if (k.startsWith('draft:') && typeof x?.body === 'string' && lib) { const d = Object.assign(makeDesk(x.id ? promptOf(x.id) : null, x.folder), x, { values: Object.assign(Object.create(null), x.values) }); d.tab = d.body.trim() ? 'fill' : 'chat'; d.doc = d.id ? 'read' : 'edit'; d.away = true; desks.set(d.at, d); kept.set(d.at, JSON.stringify(x)); }
     // Once, and saved at once with the earlier versions, so nothing made later is ever taken for an old prompt.
     if (got.library && (got.library.version ?? 1) < 2) await write({ library: lib, news: true, ...Object.fromEntries(Object.entries(got).filter(([k]) => k.startsWith('versions:')).map(([k, v]) => [k, PLData.cleanVersions(v).map((x) => ({ ...x, body: PLData.modernBody(x.body, voices.length > 0) }))])) });
@@ -87,6 +93,7 @@
       if (view === 'home' && !root.querySelector('.rename')) drawList();
     }
     if (area !== 'local' || c.savedBy?.newValue?.startsWith(`${tab}:`)) return;    // our own save coming back
+    if (c.theme) wear(themeIn(c.theme.newValue));
     const got = {};
     for (const k of ['library', 'voices']) if (c[k] && 'newValue' in c[k]) got[k] = c[k].newValue;
     if (!Object.keys(got).length || !lib) return;
@@ -98,7 +105,8 @@
     await ready;
     const before = saves;
     try {
-      const got = await chrome.storage.local.get(['library', 'voices']);
+      const got = await chrome.storage.local.get(['library', 'voices', 'theme']);
+      if (saves === before) wear(themeIn(got.theme));
       if (saves !== before || JSON.stringify([got.library ? PLData.modernize(PLData.cleanLibrary(got.library), (got.voices ?? voices).length > 0) : lib, got.voices ?? voices]) === JSON.stringify([lib, voices])) return;
       take(got);
       refresh();
@@ -172,6 +180,15 @@
     path.setAttribute('d', ICONS[name]); svg.append(path);
     return svg;
   }
+  // The icon redrawn on a 23px grid, so its lines land on whole pixels, and the name beside it. In dark the tile turns off-white, or it would vanish into the footer.
+  function logo() {
+    const draw = (tag, props, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) el.setAttribute(k, v); el.append(...kids); return el; };
+    return h('span', { className: 'push logo', role: 'img', 'aria-label': 'Prompts Handled' },
+      draw('svg', { viewBox: '0 0 23 23', width: 23, height: 23, 'aria-hidden': 'true' },
+        draw('rect', { class: 'tile', width: 23, height: 23, rx: 5.2 }), draw('path', { class: 'lines', d: 'M5.5 6.5h12M5.5 11.5h3.4M5.5 16.5h8' }),
+        draw('rect', { x: 11.8, y: 9.2, width: 7.2, height: 4.6, rx: 1.5, fill: '#ff2d3f' })),
+      h('span', {}, h('b', {}, 'Prompts'), ' Handled'));
+  }
   const cap = (t) => h('kbd', {}, t);
   // A key hint that also works as a button. It never steals focus from the box being typed in.
   const hint = (key, label, run) => h('button', { type: 'button', className: 'hint', on: { mousedown: (e) => e.preventDefault(), click: run } }, cap(key), label);
@@ -238,7 +255,10 @@
     /* Drawn here because a Mac hides its own, and then nothing shows that there are more folders. */
     .folders::-webkit-scrollbar{width:6px}.folders::-webkit-scrollbar-thumb{border-radius:3px;background:var(--edge)}
     .rail .tools{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;flex:none}.rail .tools button{color:var(--soft);font-size:13px;min-height:30px}
-    @media(max-height:560px){.folders{min-height:78px}}
+    .track{flex:none;width:30px;height:18px;margin-left:auto;padding:2px;border:1px solid var(--edge);border-radius:9px;background:var(--bg)}.track::before{content:"";display:block;width:0;border:6px solid var(--edge);border-radius:50%}
+    [aria-checked=true]>.track{background:var(--main);border-color:var(--main)}[aria-checked=true]>.track::before{border-color:var(--on);transform:translateX(12px)}
+    @media(prefers-reduced-motion:no-preference){.track::before{transition:transform .12s}}
+    @media(max-height:560px){.folders{min-height:78px}.rail .tools button{min-height:26px;padding-block:2px}}
     .drop{box-shadow:inset 0 0 0 2px var(--main)}
     .pane{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:6px 14px 18px;scrollbar-gutter:stable}
     .bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 6px 6px 10px}.bar h2{flex:1 1 140px}
@@ -262,7 +282,12 @@
     .form textarea,.biz textarea{field-sizing:content;min-height:40px;max-height:190px;resize:none;display:block}
 .form textarea.big{min-height:130px;max-height:300px;margin:0}.form .ideas .sub{flex:1 0 100%}
     .form .miss{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
-    .say{display:flex;gap:8px;align-items:flex-end;padding:12px 16px;border-top:1px solid var(--line)}.say textarea{margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say button{min-height:42px;flex:none}
+    .say{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-end;padding:12px 16px 7px;border-top:1px solid var(--line)}.say textarea{flex:1 1 0;margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say>button{min-height:42px;flex:none}
+    .which{position:relative}.say .which{flex:1 0 100%}.which>button{gap:5px;padding-inline:11px 8px}.price{letter-spacing:.04em}
+    /* A low window has no room for another row. */
+    @media(max-height:560px){.say{padding-bottom:12px}.say .which{flex:none}.say .which>button{min-height:42px}.say .which .menu{left:auto;right:0;bottom:calc(100% - 18px)}}
+    .which .menu{top:auto;bottom:calc(100% + 4px);right:auto;left:0;width:210px}.which .item{min-height:34px;padding-block:4px}.which .end{display:flex;gap:8px;color:var(--soft)}.which .on{width:16px;color:var(--ink);display:grid;place-items:center}
+    .go{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .log{flex:1;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}.log>*{flex:none}
     .turn{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}.turn.person{align-self:flex-end;background:var(--hover);border-radius:12px;padding:8px 13px}.turn.note{color:var(--soft);font-size:13px}
     .ideas{display:flex;flex-wrap:wrap;gap:6px}
@@ -285,6 +310,7 @@
     .foot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);color:var(--soft);font-size:13px;min-height:58px}
     .foot .push{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}.foot .push button{font-size:15px}.foot .push .main{white-space:normal}.foot .push button:not(.main):not(.quiet){color:var(--ink)}
     .foot .hint{border-color:transparent;background:transparent;padding:4px 6px;min-height:30px;font-size:13px}.foot .hint:hover{background:var(--hover);color:var(--ink)}
+    .foot .logo{flex-wrap:nowrap;white-space:nowrap;font-size:15px;line-height:1;letter-spacing:-.03em}.logo svg{flex:none}.logo b{font-weight:700;color:var(--ink)}.logo .tile{fill:var(--main)}.logo .lines{stroke:var(--on);stroke-width:3;stroke-linecap:round}
     .foot .warn{color:var(--bad);font-weight:600;font-size:15px}
     .notice{border:1px solid var(--line);background:var(--tint);border-radius:10px;padding:11px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.notice p{flex:1 1 220px;overflow-wrap:anywhere}.notice.wrong{background:var(--cutbg)}.notice.wrong button{border-color:var(--soft)}.notice small{display:block;color:var(--soft);font-size:13px}.notice .warn{color:var(--bad);flex-basis:100%}
     .right>.notice{margin:0 20px 12px}
@@ -342,14 +368,17 @@
 
   function mount() {
     if (!host.isConnected) document.documentElement.append(host);
-    let dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    for (const el of [document.body, document.documentElement]) {
+    look();
+  }
+  // Light or dark: what the person chose, or else the same as the page underneath.
+  function look() {
+    let dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    if (!theme) for (const el of [document.body, document.documentElement]) {
       const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
       if (getComputedStyle(el).backgroundColor.startsWith('rgb') && c && (c[3] ?? 1) > 0.5) { dark = c[0] * .3 + c[1] * .59 + c[2] * .11 < 128; break; }
     }
-    dialog.classList.toggle('dark', dark);
-    toastEl.classList.toggle('dark', dark);
-    askBox.classList.toggle('dark', dark);
+    for (const el of [dialog, toastEl, askBox]) el.classList.toggle('dark', dark);
+    root.getElementById('pl-dark')?.setAttribute('aria-checked', String(dark));
   }
 
   // ---------- confirm ----------
@@ -462,15 +491,19 @@
   }
   // Redraws without losing the cursor.
   function keepPlace(draw) {
-    const was = root.activeElement, id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
+    const was = root.activeElement, models = menu?.opener.id === 'pl-model' ? [...menu.querySelectorAll('button')].indexOf(was) : null, id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
     draw();
     for (const [s, top] of tops) { const el = root.querySelector(s); if (el && top && s !== '.log') el.scrollTop = top; }
     const now = id && root.getElementById(id);
     if (now) { now.focus({ preventScroll: true }); if (at != null) try { now.setSelectionRange(at, to); } catch { /* a menu has no cursor */ } }
+    // Nobody pressed anything, so the models stay open. Otherwise the Enter meant for one would send the message.
+    const b = models !== null && root.getElementById('pl-model');
+    if (b && !b.disabled) { modelMenu(b); menu.querySelectorAll('button')[models]?.focus(); }
   }
   const toHome = () => { if (desk) { selected = desk.at; desk.parked = true; } const via = view === 'desk' && desk?.via; leaveDesk(); past = null; if (via === 'organize' && talk) return showOrganize(); view = 'home'; render(); root.getElementById('pl-find').select(); };
 
   // ---------- menus ----------
+  let chosenAt = -1e9;            // when Enter was last pressed in a menu
   function openMenu(opener, items, place = root.querySelector('.top')) {
     if (menu) { const same = menu.opener === opener; closeMenu(); if (same) return; }
     menu = h('div', { className: 'menu', role: 'group' }, items);
@@ -485,6 +518,8 @@
     opener?.setAttribute('aria-expanded', 'false');
     if (focus) opener?.focus();
   }
+  // Moving on with Tab closes it, because an open menu takes the keys.
+  dialog.addEventListener('focusin', (e) => { if (menu && !menu.contains(e.target) && e.target !== menu.opener) closeMenu(false); });
   const item = (label, run, cls = '', more = null) => { const b = btn('', () => { closeMenu(false); run(); }, `item ${cls}`); b.append(h('span', { className: 'grow' }, label), more ?? ''); return b; };
 
   // ---------- which profile ----------
@@ -533,7 +568,7 @@
     const make = btn('', () => newDesk(), 'main'); make.append(icon('plus'), 'New prompt');
     return [h('div', { className: 'top' }, h('div', { className: 'find' }, icon('search'), find), chip(), make),
       h('div', { className: 'home area' }, h('nav', { className: 'rail', 'aria-label': 'Folders' }), h('section', { className: 'pane', id: 'pl-list', 'aria-label': 'Prompts' })),
-      h('div', { className: 'foot typing' }, hint('Esc', 'Close', escHome), h('span', {}, cap('Up'), ' ', cap('Down'), ' choose'), hint('Enter', 'Use', () => useSelected()), h('span', { className: 'push' }, 'Prompts Handled'), h('span', { id: 'pl-live', className: 'vh', role: 'status' }), picker)];
+      h('div', { className: 'foot typing' }, hint('Esc', 'Close', escHome), h('span', {}, cap('Up'), ' ', cap('Down'), ' choose'), hint('Enter', 'Use', () => useSelected()), logo(), h('span', { id: 'pl-live', className: 'vh', role: 'status' }), picker)];
   }
   let railTop = 0, railAt = null;      // how far the folders are scrolled, and the folder that was last brought into view
   function escHome() { if (!query) return close(); query = ''; selected = null; render(); }
@@ -543,6 +578,9 @@
     const pick = (id) => { folderId = id; query = ''; selected = null; render(); };
     const b = (id, name, n) => { const on = !query && folderId === id, x = btn('', () => pick(id), '', { title: name, 'aria-current': on ? 'true' : null }); x.append(h('span', { className: 'name' }, name), h('span', { className: 'count' }, String(n))); return x; };
     const opens = `Opens with ${comboLabel(lib.openKey)}`, plus = btn('', addFolder, 'quiet newfolder'); plus.append(icon('plus'), 'New folder');
+    const isDark = () => dialog.classList.contains('dark');
+    // Like the key hints, a click leaves the cursor where it was.
+    const dark = h('button', { type: 'button', id: 'pl-dark', role: 'switch', 'aria-checked': String(isDark()), on: { mousedown: (e) => e.preventDefault(), click: () => setDark(!isDark()) } }, 'Dark mode', h('span', { className: 'track' }));
     // Only the folders scroll. Everything else in this column stays where it is, however many there are.
     const list = h('div', { className: 'folders', on: { scroll: () => { if (list.clientHeight) railTop = list.scrollTop; } } }, lib.folders.map((f) => {
       const x = b(f.id, f.name, f.prompts.length);
@@ -552,7 +590,7 @@
       return x;
     }));
     rail.replaceChildren(b(null, 'All prompts', allPrompts().length), list, plus, h('div', { className: 'tools' }, btn('Organize with Claude', () => showOrganize()), btn('Back up', backup), btn('Restore', () => root.getElementById('pl-file').click()),
-      listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), btn('Settings', openSettings)));
+      listenBtn('open', opens, `${opens}. Change it`, '', (combo) => { commit((l) => { l.openKey = combo; }); render(); }, { title: 'Change the shortcut that opens this' }), dark, btn('Settings', openSettings)));
     list.scrollTop = railTop;
     if (!query && folderId !== railAt) { railAt = folderId; list.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }
   }
@@ -761,7 +799,7 @@
     const keep = side.querySelector('.doc')?.scrollTop ?? 0, showBiz = side.querySelector('.doc details')?.open, editing = d.doc === 'edit';
     if (editing && side.querySelector('#pl-body') && now !== 'again') { drawBlankbar(d); return; }
     const voice = voiceNow(), places = PLData.needsVoice(d.body), swap = btn(editing ? 'Done' : 'Edit the text', () => { d.doc = editing ? 'read' : 'edit'; d.naming = null; d.before = null; render(); if (!editing) root.getElementById('pl-body')?.focus(); }, 'small');
-    const also = attachedTo(d).filter((v) => v !== voice || (!d.business && !places)), again = (id) => { d.warned = null; paint(); const uses = d.tab === 'chat' && d.body.trim() && root.querySelector('.uses'); if (uses) uses.textContent = usesDesk(d, 'this prompt', 'this chat', 'your folder names'); root.getElementById(id)?.focus(); };
+    const also = attachedTo(d).filter((v) => v !== voice || (!d.business && !places)), again = (id) => { d.warned = null; paint(); const uses = d.tab === 'chat' && d.body.trim() && root.querySelector('.uses'); if (uses) uses.replaceWith(h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names'))); root.getElementById(id)?.focus(); };
     const include = h('input', { type: 'checkbox', id: 'pl-include', checked: d.business, on: { change: (e) => { d.business = e.target.checked; again('pl-include'); } } });
     const attach = btn('', () => attachMenu(d, attach, again), 'small', { id: 'pl-attach', 'aria-haspopup': 'true', 'aria-expanded': 'false' }); attach.append(icon('plus'), 'Attach a profile');
     const off = (v) => { const b = btn('\u00d7', () => { d.attach = d.attach.filter((id) => id !== v.id); again('pl-attach'); }, 'quiet small', { 'aria-label': `Take off ${v.name}`, title: 'Take it off this prompt' }); return b; };
@@ -974,7 +1012,7 @@
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [input, h('div', {}, go), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [input, h('div', { className: 'go' }, go, modelButton(d.run)), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
@@ -983,9 +1021,9 @@
       trouble(d.error), ideas,
       h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names')));
     setTimeout(() => toEnd(), 0);
-    return [log, h('div', { className: 'say' }, input, go)];
+    return [log, h('div', { className: 'say' }, input, go, modelButton(d.run))];
   }
-  const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : `Sends ${what} to Claude, using your API key${aiReady?.model ? ` and ${aiReady.model}` : ''}. ${more}`);
+  const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : [`Sends ${what} to Claude, using your API key`, aiReady?.model && [' and ', h('span', { className: 'using' }, running()?.model ?? aiReady.model)], `. ${more}`]);
   const NOT_BUSINESS = "No profile is sent.";
   // Claude knows the profiles that go with a prompt while it works on it, and no others.
   const whoFor = (d) => [...new Set([d.business && voiceNow(), ...attachedTo(d)].filter(Boolean))];
@@ -1074,21 +1112,78 @@
   }
 
   function checkReady() {
+    const at = picks;
+    if (saving) return;      // the answer to the switch says the same
     Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-ready' })).then((got) => {
-      if (!got?.ok) return;
-      const same = aiReady?.ready === got.ready && aiReady?.model === got.model, quiet = !aiReady && got.ready;
-      aiReady = got;
+      if (!got?.ok || at !== picks) return;      // an answer from before the last switch is old
+      const same = aiReady?.ready === got.ready && aiReady?.model === got.model, quiet = !aiReady && got.ready, switched = aiReady?.ready && got.ready;
+      aiReady = savedAI = got;
       if (same) return;
+      if (switched) return showModel();      // picked in Settings or another tab. Nothing else is redrawn, because someone may be typing
       for (const x of [...desks.values(), talk, voiceEdit]) { if (got.ready && x?.error?.code === 'no-key') x.error = null; if (got.ready && x?.trouble?.code === 'no-key') x.trouble = null; }
       if (quiet) { const el = root.querySelector('.uses'); if (el && !desk?.run && !talk?.run && !voiceEdit?.run) keepPlace(render); return; }
       if (view === 'desk' && !desk.run && !desk.body.trim()) { render(); return; }      // the box for asking Claude has just appeared
       if (view === 'desk' ? !desk.run : view === 'organize' ? !talk.run : view === 'business' && !voiceEdit.run) keepPlace(render);
     }, () => {});
   }
+
+  // ---------- which Claude ----------
+  // One choice for every chat and for Settings. It is kept beside the key, so the background script saves it.
+  let savedAI = null, saving = null, picks = 0;      // the last answer from the background script, and a switch on its way there
+  let pickedAt = -1e9;
+  // What is running keeps its model, so that is the one to show until it is done.
+  const running = () => ({ desk, business: voiceEdit, organize: talk }[view]?.run);
+  function modelButton(busy) {
+    const now = aiReady?.ready && aiReady.models?.find((m) => m.id === (running()?.modelId ?? aiReady.modelId));
+    if (!now) return null;      // no key, or the old background script is still running
+    const b = btn('', () => modelMenu(b), 'quiet small', { id: 'pl-model', disabled: !!busy, 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Switch model' });
+    nameModel(b, now);
+    return h('div', { className: 'which' }, b);
+  }
+  const priceOf = (m) => h('span', { className: 'price' }, m.price);
+  const nameModel = (b, m) => { b.replaceChildren(m.name, priceOf(m), icon('down')); b.setAttribute('aria-label', `Claude model: ${m.name}, ${m.cost}`); };
+  function modelMenu(opener) {
+    openMenu(opener, aiReady.models.map((m) => {
+      const on = m.id === aiReady.modelId, row = item(m.name, () => pickModel(m), '', h('span', { className: 'end' }, priceOf(m), h('span', { className: 'on' }, on && icon('check'))));
+      row.setAttribute('aria-label', `${m.name}, ${m.cost}`);
+      if (on) row.setAttribute('aria-current', 'true');
+      return h('div', { className: 'vrow', 'data-on': on }, row);
+    }), opener.parentElement);
+  }
+  // Changes only the button and the line that says what is used, so nothing typed or scrolled moves.
+  function showModel() {
+    if (running()) return;      // it shows what is running now. The new one appears when that is done
+    const b = root.getElementById('pl-model'), now = aiReady.models?.find((m) => m.id === aiReady.modelId), uses = root.querySelector('.using');
+    if (b && now) nameModel(b, now);
+    if (uses) uses.textContent = aiReady.model;
+    if (b && menu?.opener === b) { closeMenu(); modelMenu(b); }
+  }
+  function pickModel(m) {
+    pickedAt = performance.now();
+    root.getElementById('pl-say')?.focus();
+    if (m.id === aiReady.modelId) return;
+    const mine = ++picks, before = saving;
+    aiReady = { ...aiReady, modelId: m.id, model: m.name };
+    showModel();
+    // Sending waits for this, so a message never goes to the model that was just switched away from.
+    saving = Promise.resolve(before).then(() => chrome.runtime.sendMessage({ type: 'ai-model', model: m.id })).catch(() => null).then((got) => {
+      if (got?.ok) savedAI = got;
+      if (mine !== picks) return !!got?.ok;
+      saving = null;
+      aiReady = { ...aiReady, modelId: savedAI.modelId, model: savedAI.model };
+      showModel();
+      if (!got?.ok) toast(`Couldn't switch to ${m.name}. ${savedAI.model} is still used. Try again, or refresh this page first.`);
+      return !!got?.ok;
+    });
+  }
+  // The second half of a double click on a model must not press what was under the menu, because that could send something.
+  dialog.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - pickedAt < 500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
   // What went wrong, or that a key is needed, with the way to fix it.
   function trouble(error) {
-    const needKey = aiReady && !aiReady.ready, fix = needKey || ['no-key', 'bad-key', 'no-credit', 'workspace', 'not-allowed', 'no-model', 'limit', 'blocked'].includes(error?.code);
-    if (error) return h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, error.code && h('b', {}, "Claude couldn't do this. "), error.message, error.ref && h('small', {}, `Reference for Claude support: ${error.ref}`)), fix && btn('Open Settings', openSettings, needKey ? 'main' : ''));
+    const needKey = aiReady && !aiReady.ready, swap = !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
+    const fix = needKey || ['no-key', 'bad-key', 'no-credit', 'workspace', 'not-allowed', !swap && 'no-model', 'limit', 'blocked'].includes(error?.code);
+    if (error) return h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, error.code && h('b', {}, "Claude couldn't do this. "), error.message, error.ref && h('small', {}, `Reference for Claude support: ${error.ref}`)), swap && btn('Switch model', () => root.getElementById('pl-model')?.click()), fix && btn('Open Settings', openSettings, needKey ? 'main' : ''));
     return needKey && h('div', { className: 'notice' }, h('p', {}, h('b', {}, 'This part needs your own Claude API key. '), 'Add one in Settings, then come back to this tab. Everything else works without it.'), btn('Open Settings', openSettings, 'main'));
   }
   const OLD = 'To finish the update, open chrome://extensions and click the round arrow on Prompts Handled. Copy what you typed here first, then refresh this page.';
@@ -1107,24 +1202,29 @@
   }
   // Sends one request to Claude through the background script. `on` has text(), tick(), done() and failed(), and only one of the last two is called, once.
   function askClaude(job, on) {
-    const run = { since: Date.now() };
+    const run = { since: Date.now(), modelId: aiReady?.modelId, model: aiReady?.model };
     let port, open = true;
-    try { port = chrome.runtime.connect({ name: 'ai' }); } catch { setTimeout(() => on.failed({ message: 'The extension was updated. Copy anything you typed, then refresh this page and try again.' })); return null; }
-    run.stop = () => { if (!open) return false; open = false; clearInterval(run.clock); try { port.disconnect(); } catch { /* already closed */ } return true; };
+    run.stop = () => { if (!open) return false; open = false; clearInterval(run.clock); try { port?.disconnect(); } catch { /* already closed */ } return true; };
     run.clock = setInterval(() => on.tick?.(), 1000);
     const failed = (error) => { if (error.code === 'ask-first') { aiReady = { ...aiReady, ready: true, agreed: false }; if (run.stop()) { on.failed(null); agreedFirst(on.again); } return; } if (run.stop()) on.failed(error); };
-    port.onMessage.addListener((m) => {
-      if (!open) return;
-      if (m.type === 'progress') on.text?.(m.text);
-      if (m.type === 'step') on.step?.(m.step);
-      if (m.type === 'failed') failed(m);
-      if (m.type === 'done' && run.stop()) on.done(m.answer);
-    });
-    port.onDisconnect.addListener(() => {
-      const old = /Receiving end does not exist/.test(chrome.runtime.lastError?.message);
-      failed({ message: old ? OLD : 'That was interrupted. Nothing you typed was lost. Try again.' });
-    });
-    port.postMessage(job);
+    const begin = () => {
+      if (!open) return;      // stopped before it began
+      try { port = chrome.runtime.connect({ name: 'ai' }); } catch { setTimeout(() => failed({ message: 'The extension was updated. Copy anything you typed, then refresh this page and try again.' })); return; }
+      port.onMessage.addListener((m) => {
+        if (!open) return;
+        if (m.type === 'progress') on.text?.(m.text);
+        if (m.type === 'step') on.step?.(m.step);
+        if (m.type === 'failed') failed(m);
+        if (m.type === 'done' && run.stop()) on.done(m.answer);
+      });
+      port.onDisconnect.addListener(() => {
+        const old = /Receiving end does not exist/.test(chrome.runtime.lastError?.message);
+        failed({ message: old ? OLD : 'That was interrupted. Nothing you typed was lost. Try again.' });
+      });
+      port.postMessage(job);
+    };
+    // A model picked a moment ago is saved first. If that fails nothing is sent, because it would go to a model the person didn't pick.
+    if (saving) saving.then((ok) => (ok ? begin() : failed({ message: "The model couldn't be switched, so nothing was sent. Look at which model is picked, then send it again." }))); else begin();
     return run;
   }
 
@@ -1214,7 +1314,7 @@
       h('p', { className: 'sub uses' }, usesText('this chat and everything in this profile', 'It can search the web for a business, at 1 cent a search.')));
     setTimeout(toEnd, 0);
     return [begun && !needKey && h('div', { className: 'modes', role: 'group', 'aria-label': 'How to build it' }, HOW.map(([id, label, more]) => btn(label, () => pickHow(id), 'pick small', { 'aria-pressed': String((c.how ?? 'chat') === id), title: more, disabled: !!c.run }))),
-      log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }))];
+      log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }), modelButton(c.run))];
   }
   function fromSamples() {
     const c = voiceEdit;
@@ -1482,7 +1582,7 @@
       trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt', NOT_BUSINESS)));
     setTimeout(toEnd, 0);
     return [h('div', { className: 'top' }, back, h('h2', { className: 'grow' }, 'Organize with Claude')),
-      h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }))),
+      h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }), modelButton(c.run))),
       h('div', { className: 'foot' }, hint('Esc', 'Your prompts', () => toHome()), h('span', { className: 'typing' }, hint('Enter', 'Send', sayOrganize), ' ', hint('Shift+Enter', 'New line', newLine)), h('span', { className: 'push' }, c.talk.length > 0 && !c.run && btn('Start over', startOver, 'quiet')))];
   }
 
@@ -1759,11 +1859,14 @@
       const all = [...menu.querySelectorAll('button')], i = all.indexOf(active);
       if (e.key === 'Escape' || combo === MENU_KEY) { stop(); return closeMenu(); }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); return all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1 + (i < 0))) % all.length]?.focus(); }
+      if (e.key === 'Enter') chosenAt = performance.now();
       if (['Tab', 'Enter', ' '].includes(e.key)) return;
       stop();
       if (/^[a-z]$/i.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) menu.querySelectorAll('.vpick')[LETTERS.indexOf(e.key.toLowerCase())]?.click();
       return;
     }
+    // Enter pressed twice in a menu: the second one lands in the message box, and must not send what is half written there.
+    if (e.key === 'Enter' && performance.now() - chosenAt < 500) return stop();
     if (view === 'home' || view === 'desk') {
       if (combo === MENU_KEY) { stop(); return businessMenu(); }
       const v = combo && voices.find((x) => x.key === combo);
@@ -1778,6 +1881,7 @@
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); moveSelection(e.key === 'ArrowDown' ? 1 : -1); return find.focus(); }
       if (active === find && (e.key === 'PageDown' || e.key === 'PageUp')) { stop(); return moveSelection(e.key === 'PageDown' ? 8 : -8); }
       if (active === find && e.key === 'Enter') { stop(); if (!e.repeat) useSelected(); return; }
+      if (active?.id === 'pl-dark' && e.key === 'Enter' && e.repeat) return stop();      // held down, it would flicker
       // Typing anywhere looks for a prompt. It never runs one.
       if (active !== find && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) find.focus();
       return;
@@ -1800,7 +1904,7 @@
       return;
     }
     if (view === 'business') {
-      if (e.key === 'Escape') { stop(); leave(fromVoiceForm); }
+      if (e.key === 'Escape') { stop(); if (!e.repeat) leave(fromVoiceForm); }
       else if (e.key === 'Enter' && !e.shiftKey && active?.id === 'pl-say') { stop(); if (!e.repeat) sayBusiness(); }
       else if (mainMod && (e.code === 'KeyS' || e.key === 'Enter')) { stop(); if (!e.repeat) saveVoice(); }
       return;
