@@ -25,6 +25,9 @@ January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claud
 - Select words and press Make a blank. No codes to learn.
 - Paste, drop a text file, or take what's in Claude's message box.
 
+**Which Claude does the work**
+- Haiku 5.5 is now one of the choices in Settings, and the standard one. It's fast and costs the least. If you picked another model yourself, that choice stays.
+
 **Fixed**
 - The example prompt wrote to your own business instead of your customer.
 - Enter pressed twice could send the message.
