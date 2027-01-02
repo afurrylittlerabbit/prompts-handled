@@ -812,7 +812,7 @@
     const keep = side.querySelector('.doc')?.scrollTop ?? 0, showBiz = side.querySelector('.doc details')?.open, editing = d.doc === 'edit';
     if (editing && side.querySelector('#pl-body') && now !== 'again') { drawBlankbar(d); return; }
     const voice = voiceNow(), places = PLData.needsVoice(d.body), swap = btn(editing ? 'Done' : 'Edit the text', () => { d.doc = editing ? 'read' : 'edit'; d.naming = null; d.before = null; render(); if (!editing) root.getElementById('pl-body')?.focus(); }, 'small');
-    const also = attachedTo(d).filter((v) => v !== voice || (!d.business && !places)), again = (id) => { d.warned = null; paint(); const uses = d.tab === 'chat' && d.body.trim() && root.querySelector('.uses'); if (uses) uses.replaceWith(h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names'))); root.getElementById(id)?.focus(); };
+    const also = attachedTo(d).filter((v) => v !== voice || (!d.business && !places)), again = (id) => { d.warned = null; paint(); const uses = d.tab === 'chat' && d.body.trim() && root.querySelector('.uses'); if (uses) uses.replaceWith(h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat'))); root.getElementById(id)?.focus(); };
     const include = h('input', { type: 'checkbox', id: 'pl-include', checked: d.business, on: { change: (e) => { d.business = e.target.checked; again('pl-include'); } } });
     const attach = btn('', () => attachMenu(d, attach, again), 'small', { id: 'pl-attach', 'aria-haspopup': 'true', 'aria-expanded': 'false' }); attach.append(icon('plus'), 'Attach a profile');
     const off = (v) => { const b = btn('\u00d7', () => { d.attach = d.attach.filter((id) => id !== v.id); again('pl-attach'); }, 'quiet small', { 'aria-label': `Take off ${v.name}`, title: 'Take it off this prompt' }); return b; };
@@ -1024,14 +1024,14 @@
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds variables. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds variables. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
       d.talk.map((t) => h('div', { className: `turn ${t.from}` }, t.text)),
       d.run && [h('div', { className: 'turn claude live', hidden: !d.text || d.writing }, d.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(d)), btn('Stop', () => stop(d), 'small')), h('p', { className: 'sub' }, "You can carry on with something else. It'll be waiting here.")],
       trouble(d.error), ideas,
-      h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names')));
+      h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat')));
     setTimeout(() => toEnd(), 0);
     return [log, h('div', { className: 'say' }, input, go, modelButton(d.run))];
   }
@@ -1067,7 +1067,7 @@
   const NOT_BUSINESS = "No profile is sent.";
   // Claude knows the profiles that go with a prompt while it works on it, and no others.
   const whoFor = (d) => [...new Set([d.business && voiceNow(), ...attachedTo(d)].filter(Boolean))];
-  const usesDesk = (d, ...what) => { const about = whoFor(d).length > 0, all = about ? [...what, `what you told it about ${listed(whoFor(d).map((v) => v.name))}`] : what; return usesText(`${all.slice(0, -1).join(', ')} and ${all.at(-1)}`, about ? 'Who signs and your writing samples stay here.' : NOT_BUSINESS); };
+  const usesDesk = (d, ...what) => { const about = whoFor(d).length > 0, all = about ? [...what, `what you told it about ${listed(whoFor(d).map((v) => v.name))}`] : what; return usesText(listed(all), about ? 'Who signs and your writing samples stay here.' : NOT_BUSINESS); };
   // Shows the end of the chat, but never scrolls past the newest question and the start of its answer.
   let stay = null;
   const toEnd = () => {
@@ -1092,10 +1092,9 @@
     const asked = d.asked, was = { title: d.title, body: d.body };
     d.talk.push({ from: 'person', text });
     Object.assign(d, { input: '', error: null, text: '', since: Date.now(), asked: null, tab: 'chat' });
-    const folders = lib.folders.map((f) => f.name);
-    const job = making ? { mode: 'create', kind: typeOf(d)[0], text: [...d.talk].filter((t) => t.from === 'person').map((t) => t.text).join('\n\n'), folders }
-      : asked ? { mode: 'improve', kind: 'auto', text: d.body, wish: asked.wish, folders, mayAsk: false, answers: [{ question: asked.questions.join(' ').slice(0, 500), answer: text }] }
-        : mode === 'improve' ? { mode: 'improve', kind: 'auto', text: d.body, wish: '', folders, mayAsk: true }
+    const job = making ? { mode: 'create', kind: typeOf(d)[0], text: [...d.talk].filter((t) => t.from === 'person').map((t) => t.text).join('\n\n') }
+      : asked ? { mode: 'improve', kind: 'auto', text: d.body, wish: asked.wish, mayAsk: false, answers: [{ question: asked.questions.join(' ').slice(0, 500), answer: text }] }
+        : mode === 'improve' ? { mode: 'improve', kind: 'auto', text: d.body, wish: '', mayAsk: true }
           : { mode: 'chat', title: d.title, text: d.body, talk: sentTalk(d) };
     const about = whoFor(d).map(PLData.aboutBusiness);
     if (about.length) job.profiles = about;
@@ -1122,11 +1121,8 @@
         if (d.body !== was.body && changed) d.talk.push({ from: 'note', text: 'You edited the text while Claude was working. Undo brings your text back.' });
         if (changed || (a.title && a.title !== was.title)) { if (d.body.trim()) d.undo.push({ title: d.title, body: d.body }); d.redo = []; }
         if (changed) { d.before = making ? null : d.body; d.body = body; d.doc = 'read'; d.cuts = false; d.warned = null; d.look = true; }
-        if (making) {
-          d.title ||= a.title; d.business = a.business;
-          const match = lib.folders.find((f) => f.name.toLowerCase() === (a.folder ?? '').toLowerCase());
-          if (match) d.folder = match.id; else if (a.folder) { d.newFolder = a.folder; d.folder = NEW_FOLDER; }
-        } else if (job.mode === 'chat' && a.title) d.title = a.title;
+        if (making) { d.title ||= a.title; d.business = a.business; }      // the folder is the person's to pick
+        else if (job.mode === 'chat' && a.title) d.title = a.title;
         const names = making ? blanksOf(d).map((v) => v.name) : [];
         d.talk.push({ from: 'claude', text: [making ? `Here it is${names.length ? `, with variables for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making ? null : 'Done.')].filter(Boolean).join(' ') });
         if (lost.length) d.talk.push({ from: 'note', text: `These variables were removed or changed: ${lost.map((x) => x.replace(/^\\?\{\{|\}\}$/g, '').split(/[:=]/)[0].trim()).join(', ')}` });
@@ -1231,7 +1227,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you press Optimize above Claude's message box, what is typed in that box. A profile in it is left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you press Optimize above Claude's message box, what is typed in that box. A profile in it is left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, your folder names, and the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");

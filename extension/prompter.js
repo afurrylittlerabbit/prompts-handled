@@ -26,7 +26,7 @@ const Prompter = (() => {
     automation: `Runs by itself, again and again, with nobody there to answer questions. Everything needed must be in the prompt. Its variables are filled in once, when it is set up. When it covers several businesses, use one variable for the whole list, not {{Website}}, and set "business" to false. In the note, say that the schedule has to be set up separately. Say what comes in on each run and exactly what must come out, in the same shape every time, with one example of it. Say what to do when the input is missing, odd or empty, and when there is nothing to do. Set limits on what it may touch and when it must stop. Say who gets told when something goes wrong.`,
   };
   // `person` messages are requests, `app` notes only report what was clicked.
-  const LIMITS = { text: 60000, wish: 4000, answer: 4000, folders: 100, say: 4000, talk: 12, told: 20000, box: 4000, catalog: 200000, actions: 100, turns: 200, chat: 120000, profiles: 10, more: 30 };      // turns and chat: how much of a long interview goes along, so nothing is asked twice
+  const LIMITS = { text: 60000, wish: 4000, answer: 4000, say: 4000, talk: 12, told: 20000, box: 4000, catalog: 200000, actions: 100, turns: 200, chat: 120000, profiles: 10, more: 30 };      // turns and chat: how much of a long interview goes along, so nothing is asked twice
   const MODES = ['create', 'improve', 'chat', 'library', 'business'];
   const BOXES = ['name', 'site', 'signer', 'does', 'sells', 'why', 'facts', 'who', 'wants', 'worries', 'talks', 'role', 'tone', 'use', 'avoid', 'samples'];      // the boxes of a profile, as in data.js
   const PROFILE_KINDS = ['business', 'persona', 'voice', 'custom'];
@@ -99,6 +99,7 @@ You change nothing yourself. You suggest steps in "actions", the person sees the
 In "prompt" use a ref such as P3. In "folder" use a ref such as F2, or the exact name of a folder you are making in the same answer.
 
 - Suggest only what the newest message asks for. Suggest deleting only when it clearly asks for that.
+- Make a folder only when the message asks for one, or asks to organize or tidy up. Otherwise put a new prompt in the folder that fits best among those they have. Only when they have no folders at all, make one called "My prompts" for it.
 - When it asks to tidy up, suggest a few clear moves and names that make things easier to find. Leave alone what is fine already. Folders may belong to different customers. Never move a prompt out of a folder that is named after a customer, and never combine customers' folders.
 - You aren't told when anything was made or used. When the names don't make clear which prompts are meant, such as "the old ones", suggest no steps. Ask which ones, and put the likely ones in "found".
 - When it asks to find something, put the refs that fit in "found", best first, and suggest no steps.
@@ -204,7 +205,6 @@ Write in the language the person uses.`;
     questions: { type: 'array', items: { type: 'string' }, description: 'Up to three short questions, or an empty list.' },
     kind: { type: 'string', enum: Object.keys(KINDS), description: 'The kind of prompt this is.' },
     title: { type: 'string', description: 'A plain title of two to six words, saying what the prompt is for.' },
-    folder: { type: 'string', description: "One of the person's folders when one fits, otherwise a short new folder name." },
     prompt: { type: 'string', description: 'The complete finished prompt, ready to use, with nothing before or after it.' },
     business: { type: 'boolean', description: "True when knowing the person's business would make the answer better. False for code, personal and general tasks." },
     note: { type: 'string', description: 'One or two short sentences to the person, in plain words.' },
@@ -235,12 +235,12 @@ Write in the language the person uses.`;
       ? `Write a new prompt that does what the person describes in "need". Where something is unclear, choose the most sensible option, or make it a variable. In the note, say what you assumed.`
       : `Improve the prompt in "prompt" so it gets a better result from Claude, keeping what the person means and wants. Keep every variable and code exactly as it is, including its list, its starting value and any backslash in front. Remove one only when the wish asks for that, and say so in the note. Keep what already works. If it is good already, change little and say so. "wish" is what the person wants to be better, if they said. In the note, say what you changed and why.${asking ? `
 
-If an answer only the person knows would change the prompt a lot, ask for it first: put one to three short, plain questions in "questions", one thing in each, and leave title, folder, prompt and note empty, and "business" true. Most prompts need no questions. When you ask nothing, leave "questions" empty and write the improved prompt.` : `
+If an answer only the person knows would change the prompt a lot, ask for it first: put one to three short, plain questions in "questions", one thing in each, and leave title, prompt and note empty, and "business" true. Most prompts need no questions. When you ask nothing, leave "questions" empty and write the improved prompt.` : `
 
 Any questions have already been asked. "answers" holds what the person said. Where an answer is missing, choose sensibly and say so in the note.`}`;
     const names = asking ? Object.keys(FIELDS) : Object.keys(FIELDS).filter((k) => k !== 'questions');
-    const input = job.mode === 'create' ? { need: job.text, ...known, folders: job.folders }
-      : { prompt: job.text, wish: job.wish, ...known, folders: job.folders, ...(asking ? {} : { answers: job.answers }) };
+    const input = job.mode === 'create' ? { need: job.text, ...known }
+      : { prompt: job.text, wish: job.wish, ...known, ...(asking ? {} : { answers: job.answers }) };
     return {
       system: `${BASICS}\n\n${MATERIAL}\n\nThe kind of prompt decides how you write it. ${job.mode === 'create' ? typeRules(job.kind) : kindRules(job.kind)}\n\nYour task: ${task}`,
       input: JSON.stringify(input, null, 1),
@@ -278,7 +278,6 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     if (raw.mode === 'improve' && raw.once === true) return { mode: 'improve', once: true, text: raw.text.trim(), folders: [] };
     return {
       mode: raw.mode, text: raw.text.trim(), ...known, kind: Object.hasOwn(raw.mode === 'create' ? TYPES : KINDS, raw.kind) ? raw.kind : 'auto', wish: str(raw.wish, LIMITS.wish).trim(), mayAsk: raw.mayAsk === true,
-      folders: (Array.isArray(raw.folders) ? raw.folders : []).slice(0, LIMITS.folders).map((f) => str(f, 200)).filter(Boolean),
       answers: (Array.isArray(raw.answers) ? raw.answers : []).slice(0, 3).map((a) => ({ question: str(a?.question, 500), answer: str(a?.answer, LIMITS.answer).trim() })),
     };
   }
@@ -286,7 +285,7 @@ Any questions have already been asked. "answers" holds what the person said. Whe
   // A variable that slips into a message for the chat becomes its starting value, or a gap that can be seen. Codes the person typed themselves stay.
   const filledIn = (text, was) => text.replace(/\\?\{\{([^{}]*)\}\}/g, (code, inside) => { const [, name, sign, rest] = inside.match(/^([^:=]*)([:=]?)([^]*)$/); return was.includes(code) ? code : sign ? rest.split('|')[0].trim() : name.trim() && `[${name.trim()}]`; });
 
-  // Checks the finished answer. Gives back { questions } or { prompt, title, folder, note, kind }, or null when it can't be used.
+  // Checks the finished answer. Gives back { questions } or { prompt, title, note, kind }, or null when it can't be used.
   // `pages` are the addresses Claude really found or opened.
   function readAnswer(text, job, pages = []) {
     let a;
@@ -327,7 +326,7 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     }
     const whole = typeof a.prompt === 'string' ? a.prompt.replace(/\r\n?/g, '\n').trim() : '', prompt = job.once ? filledIn(whole, job.text) : whole;
     if (!prompt) return null;
-    return { prompt, title: line(a.title, 80), folder: job.folders.find((f) => f.toLowerCase() === line(a.folder, 200).toLowerCase()) ?? line(a.folder, 100), business: a.business !== false, note: line(a.note, 600), kind: Object.hasOwn(job.mode === 'create' ? TYPES : KINDS, a.kind) ? a.kind : null };
+    return { prompt, title: line(a.title, 80), business: a.business !== false, note: line(a.note, 600), kind: Object.hasOwn(job.mode === 'create' ? TYPES : KINDS, a.kind) ? a.kind : null };
   }
 
   // The part worth showing of an answer that is still arriving: the prompt, or Claude's reply in a chat.

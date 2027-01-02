@@ -1,6 +1,7 @@
 // Going back and forth with Claude. A fake Claude answers, so nothing is sent or paid for.
 const { test } = require('node:test'), assert = require('assert/strict'), { withLibrary, BUSINESS } = require('./helpers.cjs');
 const own = { seed: { voices: [BUSINESS], voiceId: 'v1' } };
+// It still names a folder, as older answers did. Nothing may be done with that.
 const FIRST = { kind: 'writing', title: 'Quiet quote', folder: 'Sales', business: true, prompt: 'Email {{First name}} about {{Job}}.\n\nHow firm: {{Firmness: gentle | firm}}', note: 'Kept it short.' };
 const change = (prompt, reply = 'Done.') => ({ reply, changed: true, title: '', prompt });
 // From the first screen to a prompt Claude just wrote.
@@ -25,7 +26,42 @@ test('Claude writes a prompt with blanks, and answers stay while it is changed b
   await p.keyboard.press('Control+Enter'); await r.wait(900);
   assert.match(await r.box(), /Email Dana about gutters\. How firm: gentle Ask what is holding them up\.$/);
   assert.equal(await r.sent(), 0);
-  assert.ok((await r.store()).library.folders.some((f) => f.name === 'Sales'));
+  assert.ok(!(await r.store()).library.folders.some((f) => f.name === 'Sales'));
+}));
+
+// Claude answers with a folder in each of these, one that is new or one that exists. The person's own folder must win.
+const two = { seed: { ...own.seed, library: { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f1', name: 'Invoices', prompts: [{ id: 'p1', title: 'Late one', body: 'Say hi.', key: null }] }, { id: 'f2', name: 'Mail', prompts: [] }, { id: 'f3', name: 'Oak Street', prompts: [] }] } } };
+const place = (r) => r.p.getByRole('combobox', { name: 'Folder' }), shownIn = (r) => place(r).evaluate((s) => [s.selectedOptions[0].text, s.options.length]);
+const where = async (r) => (await r.store()).library.folders.map((f) => [f.name, f.prompts.map((p) => p.title)]);
+// A new prompt from the folder `from`, already agreed.
+async function fresh(r, from, answer = FIRST) { await r.open(); await r.claude(answer); await r.sw.evaluate(() => KeyStore.agree()); await r.p.evaluate(() => dispatchEvent(new Event('focus'))); if (from) await r.p.getByRole('navigation', { name: 'Folders' }).getByRole('button', { name: from }).click(); await r.button('New prompt').first().click(); await r.wait(); }
+const write = async (r) => { await r.p.locator('#pl-say').fill('email to a quiet lead'); await r.wait(550); await r.p.keyboard.press('Enter'); await r.button('Fill in the variables').waitFor(); };
+
+test('a new prompt stays in the folder the person was in, and Claude never hears the folder names', withLibrary(two, async (r) => {
+  await fresh(r, 'Mail'); await write(r);
+  assert.deepEqual(await shownIn(r), ['Mail', 3], 'no folder was picked or added to the menu');
+  assert.match(await r.p.locator('.uses').innerText(), /^Sends this prompt, this chat and what you told it about Rivera Plumbing to Claude/);
+  await r.p.locator('#pl-include').uncheck(); assert.match(await r.p.locator('.uses').innerText(), /^Sends this prompt and this chat to Claude/); await r.p.locator('#pl-include').check();
+  await r.answer({ ...FIRST, folder: 'Oak Street', questions: ['Who is it for?'], prompt: '' }); await r.button('Make it better').click(); await r.wait(600);
+  await ask(r, 'homeowners', { ...FIRST, folder: 'Oak Street', kind: 'standard', prompt: 'Email {{First name}} warmly.' });
+  assert.ok((await r.p.locator('.doc').innerText()).includes('warmly')); assert.deepEqual(await shownIn(r), ['Mail', 3]);
+  const calls = await r.calls(); assert.equal(calls.length, 3); assert.deepEqual(JSON.stringify(calls).match(/folder|Invoices|Oak Street/gi), null);
+  await r.p.keyboard.press('Control+s'); await r.wait(500);
+  assert.deepEqual(await where(r), [['Invoices', ['Late one']], ['Mail', ['Quiet quote']], ['Oak Street', []]]);
+}));
+
+test('a folder picked by hand, before or after Claude writes, is kept', withLibrary(two, async (r) => {
+  await fresh(r, 'Mail', { ...FIRST, folder: 'Invoices' }); await place(r).selectOption('Oak Street'); await write(r);
+  assert.deepEqual(await shownIn(r), ['Oak Street', 3], 'picked before');
+  await place(r).selectOption('Mail'); await ask(r, 'shorter', change('Email {{First name}}.'));
+  assert.deepEqual(await shownIn(r), ['Mail', 3], 'picked after');
+  await r.p.keyboard.press('Control+s'); await r.wait(500);
+  assert.deepEqual(await where(r), [['Invoices', ['Late one']], ['Mail', ['Quiet quote']], ['Oak Street', []]]);
+}));
+
+test('with no folders at all, a new prompt goes in "My prompts"', withLibrary({ seed: { ...two.seed, library: { ...two.seed.library, folders: [] } } }, async (r) => {
+  await fresh(r); await write(r); assert.deepEqual(await shownIn(r), ['My prompts (new)', 1]);
+  await r.p.keyboard.press('Control+s'); await r.wait(500); assert.deepEqual(await where(r), [['My prompts', ['Quiet quote']]]);
 }));
 
 test('Undo goes all the way back, and Redo comes forward again', withLibrary(own, async (r) => {

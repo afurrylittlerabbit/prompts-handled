@@ -29,10 +29,22 @@ test('Anthropic is the only place anything is sent', () => {
 test('every answer format sent to Claude is strict: all fields required, no others allowed', () => {
   const Prompter = require(path.join(ext, 'prompter.js'));
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
-  for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'improve', text: 'x', once: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
+  for (const job of [{ mode: 'create', text: 'x' }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'improve', text: 'x', once: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
+});
+test('Claude neither hears about folders nor picks one when it writes or improves a prompt', () => {
+  const Prompter = require(path.join(ext, 'prompter.js'));
+  for (const raw of [{ mode: 'create' }, { mode: 'improve', mayAsk: true }, { mode: 'improve' }]) {
+    const job = Prompter.readJob({ text: 'x', folders: ['Smith divorce'], ...raw }), sent = Prompter.build(job);
+    assert.doesNotMatch(JSON.stringify(sent), /folder|Smith/i);
+    assert.deepEqual(Prompter.readAnswer(JSON.stringify({ kind: 'writing', title: 'T', folder: 'Sales', business: true, prompt: 'P', note: '' }), job), { prompt: 'P', title: 'T', business: true, note: '', kind: 'writing' });
+  }
+  const organize = Prompter.build(Prompter.readJob({ mode: 'library', catalog: { folders: [{ ref: 'F1', name: 'Mail' }], prompts: [] }, talk: [{ from: 'person', text: 'y' }] }));
+  assert.match(organize.input, /Mail/); assert.match(organize.system, /Make a folder only when the message asks for one/);
+  // What people agree to, the settings page and the policy all say the same.
+  for (const [file, writing, tidying] of [['extension/library.js', /The prompt you're working on\\n/, /organize with Claude, your folder names/], ['extension/settings.html', /the prompt you're working on and the profiles/, /Organize with Claude also sends your folder names/], ['index.html', /the conversation about it, and the profiles/, /Organize with Claude:<\/b> the conversation, your folder names/]]) { assert.match(read(file), writing, file); assert.match(read(file), tidying, file); }
 });
 test('every type of prompt on screen has its own instructions, and only a new prompt uses them', () => {
-  const Prompter = require(path.join(ext, 'prompter.js')), { PROMPT_TYPES } = require(path.join(ext, 'data.js')), ids = Object.keys(Prompter.TYPES), ask = (job) => Prompter.build(Prompter.readJob({ text: 'x', folders: [], ...job }));
+  const Prompter = require(path.join(ext, 'prompter.js')), { PROMPT_TYPES } = require(path.join(ext, 'data.js')), ids = Object.keys(Prompter.TYPES), ask = (job) => Prompter.build(Prompter.readJob({ text: 'x', ...job }));
   assert.deepEqual(PROMPT_TYPES.map(([id]) => id), ['auto', ...ids.filter((id) => id !== 'general')]);
   const used = (job) => ids.filter((id) => ask(job).system.includes(Prompter.TYPES[id]));
   for (const id of ids) assert.deepEqual(used({ mode: 'create', kind: id }), [id]);
