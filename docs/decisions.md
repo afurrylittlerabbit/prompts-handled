@@ -15,6 +15,7 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The model can't be switched while Claude works in that chat.** What is running keeps its model, and a button that already names the next one would be wrong about it.
 - **Six types of prompt and Auto, only on a new prompt.** The owner approved this list. Sales, marketing, hiring and the like aren't on it: a sales email is Writing, and a bot for customers is Create an agent. Claude still has a general set of instructions for Auto, for what fits none of the six.
 - **Make it better doesn't use the types.** The owner likes that screen as it is, so what it sends stayed the same to the letter. That is why `prompter.js` has both `TYPES` and `KINDS`.
+- **The owner of the library decides about folders, not Claude.** Claude used to pick or make a folder for every new prompt, and that cluttered the list. Now a new prompt stays in the folder its menu shows, and Claude isn't even told the folder names. Only Organize suggests folders, because there the person asks for it and agrees to each step.
 - **Nothing Claude finds is saved by itself.** Many businesses share a name, and these words go to real customers.
 - **The picked profile is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.

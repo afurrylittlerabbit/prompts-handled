@@ -36,7 +36,7 @@ test('a new prompt has no ready-made ideas to start from, and Change with Claude
   await fresh(r); const left = r.p.locator('.left'), right = r.p.locator('.right');
   assert.equal(await left.getByText('start from one of these').count(), 0); assert.equal(await r.p.locator('.ideas').count(), 0);
   assert.deepEqual((await left.getByRole('button').allInnerTexts()).map((t) => t.trim().split('\n')[0]), ['Auto', 'Write it for me', (await r.p.locator('#pl-model').innerText()).trim().split('\n')[0]], 'no other buttons');
-  assert.match(await say(r).getAttribute('placeholder'), /^For example: an email to a lead who went quiet/); assert.match(await left.locator('.uses').innerText(), /^Sends what you type, your folder names and/);
+  assert.match(await say(r).getAttribute('placeholder'), /^For example: an email to a lead who went quiet/); assert.match(await left.locator('.uses').innerText(), /^Sends what you type and what you told it about Rivera Plumbing to Claude/);
   assert.equal(await right.getByText('Or paste a prompt you already have').count(), 1); assert.equal(await right.getByRole('button', { name: "Use what's in Claude's message box" }).count(), 1);
   await keys(r, 'Escape'); await r.wait(); await r.button('Change Hello').click(); await r.wait(); await r.p.getByRole('tab', { name: 'Change with Claude' }).click(); await r.wait();
   const ideas = await r.p.locator('.ideas button').allInnerTexts(); assert.equal(ideas.length, 4); for (const idea of ['Make it better', 'Make it shorter', 'Make it easier to follow']) assert.ok(ideas.includes(idea), idea);

@@ -37,7 +37,7 @@ Keep the two the same. `.nojekyll` switches off GitHub's page builder, which wou
 - **New:** if the person turns on automatic backup, a copy of their prompts, earlier versions and profiles is kept in a file they pick, and updated when something changes. The key and unfinished prompts are never in it. If they keep it in a folder that syncs, that service gets a copy. Digital Beacon doesn't.
 - "Customer voices" become businesses. They also hold who signs, why people pick the business, and facts to get right.
 - Also kept in the browser: unfinished prompts and the answers typed into them, and when each prompt was last used. If the person picks light or dark, that too.
-- "Chat with a prompt" also sends the folder names when Claude is asked to make a prompt better.
+- Folder names are no longer sent when Claude writes, improves or changes a prompt. Only Organize with Claude sends them.
 - "Chat with your library" is now "Organize with Claude". "Variable names" in the list of what it sends is now "names of the variables". It is the same information. "Fill in a voice from writing samples" is now part of a chat beside the business form.
 - **New:** when Claude writes or changes a prompt, what the person saved about the picked business is sent to Anthropic too. Who signs and the writing samples are left out, and the whole business is left out when it is unticked for that prompt. Organize never sends it.
 - **New:** when a person fills in a business with Claude, the whole form and the chat are sent to Anthropic. Claude may search the web and read pages it finds. Anthropic runs the searches, and they can contain things like the business's name, town, website and kind of work. The extension itself still contacts only Anthropic.
