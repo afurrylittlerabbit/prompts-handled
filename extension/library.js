@@ -18,7 +18,7 @@
   let voiceEdit = null;           // the profile being edited
   let past = null;                // { id, list, at } earlier versions being looked at
   let talk = null;                // the chat that organizes the library
-  let aiReady = null;             // { ready, model, modelId, models, agreed }: whether a key is saved, which Claude is used and which there are, and whether the person said yes to sending things to it
+  let aiReady = null;             // { ready, model, modelId, models, level, levels, agreed }: whether a key is saved, which Claude is used and which there are, how hard it thinks, and whether the person said yes to sending things to it
   let menu = null;                // the open menu
   let capture = null;             // { target, done } while waiting for a new shortcut
   let safe = null;                // how the automatic backup is doing, from background.js: { on, at, name, problem }. Nothing until the person was asked
@@ -286,12 +286,12 @@
 .form textarea.big{min-height:130px;max-height:300px;margin:0}
     .form .miss{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
     .say{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-end;padding:12px 16px 7px;border-top:1px solid var(--line)}.say textarea{flex:1 1 0;margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say>button{min-height:42px;flex:none}
-    .which{position:relative}.say .which{flex:1 0 100%}.which>button{gap:5px;padding-inline:11px 8px}.price{letter-spacing:.04em}
+    .which{display:flex}.say .which{flex:1 0 100%}.which>button{gap:5px;padding-inline:11px 8px}.price{letter-spacing:.04em}
     /* A low window has no room for another row. */
-    @media(max-height:560px){.say{padding-bottom:12px}.say .which{flex:none}.say .which>button{min-height:42px}.say .which .menu{left:auto;right:0;bottom:calc(100% - 18px)}}
-    .which .menu{top:auto;bottom:calc(100% + 4px);right:auto;left:0;width:210px}.which .item{min-height:34px;padding-block:4px}.which .end{display:flex;gap:8px;color:var(--soft)}.which .on{width:16px;color:var(--ink);display:grid;place-items:center}
+    @media(max-height:560px){.say{padding-bottom:12px}.say .which{flex:none;flex-direction:column}.say .which>button{min-height:24px;padding-block:0;justify-content:space-between}}
+    .which .menu{width:210px}.which .menu:has(.sub){width:270px}.which .item{min-height:34px;padding-block:4px}.which .end{display:flex;gap:8px;white-space:nowrap;color:var(--soft)}.which .on{width:16px;color:var(--ink);display:grid;place-items:center}
     .type{position:relative;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.type>button{min-width:176px;text-align:left}.type>.sub{flex:1 1 150px}
-    .type .menu{position:fixed;inset:auto;margin:0;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 24px);color:inherit}.type .item{padding-block:6px}.type .item .grow{font-weight:600}.type .vrow[data-on] .grow{font-weight:700}.type .item .sub{display:block}.type .on{width:16px;flex:none}
+    .type .menu,.which .menu{position:fixed;inset:auto;margin:0;max-height:calc(100vh - 24px);color:inherit}.type .menu{width:min(340px,calc(100vw - 24px))}.type .item{padding-block:6px}.type .item .grow{font-weight:600}.type .vrow[data-on] .grow{font-weight:700}.type .item .sub{display:block}.type .on{width:16px;flex:none}
     .go{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .log{flex:1;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}.log>*{flex:none}
     .turn{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}.turn.person{align-self:flex-end;background:var(--hover);border-radius:12px;padding:8px 13px}.turn.note{color:var(--soft);font-size:13px}
@@ -502,14 +502,14 @@
   }
   // Redraws without losing the cursor.
   function keepPlace(draw) {
-    const was = root.activeElement, from = ['pl-model', 'pl-type'].includes(menu?.opener.id) ? menu.opener.id : null, row = from && [...menu.querySelectorAll('button')].indexOf(was), id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
+    const was = root.activeElement, from = ['pl-model', 'pl-level', 'pl-type'].includes(menu?.opener.id) ? menu.opener.id : null, row = from && [...menu.querySelectorAll('button')].indexOf(was), id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
     draw();
     for (const [s, top] of tops) { const el = root.querySelector(s); if (el && top && s !== '.log') el.scrollTop = top; }
     const now = id && root.getElementById(id);
     if (now) { now.focus({ preventScroll: true }); if (at != null) try { now.setSelectionRange(at, to); } catch { /* a menu has no cursor */ } }
-    // Nobody pressed anything, so the models or types stay open. Otherwise the Enter meant for one would send the message.
+    // Nobody pressed anything, so the models, levels or types stay open. Otherwise the Enter meant for one would send the message.
     const b = from && root.getElementById(from);
-    if (b && !b.disabled) { if (from === 'pl-type') typeMenu(desk, b); else modelMenu(b); menu.querySelectorAll('button')[row]?.focus(); }
+    if (b && !b.disabled) { if (from === 'pl-type') typeMenu(desk, b); else whichMenu(b); menu.querySelectorAll('button')[row]?.focus(); }
   }
   const toHome = () => { if (desk) { selected = desk.at; desk.parked = true; } const via = view === 'desk' && desk?.via; leaveDesk(); past = null; if (via === 'organize' && talk) return showOrganize(); view = 'home'; render(); root.getElementById('pl-find').select(); };
 
@@ -1049,12 +1049,15 @@
       if (on) row.setAttribute('aria-current', 'true');
       return h('div', { className: 'vrow', 'data-on': on }, row);
     }), opener.parentElement);
+    floatMenu(opener);
+  }
+  // Above everything, because half a narrow screen is too low for all the types, and too narrow for the thinking levels.
+  function floatMenu(opener, up = false) {
     if (!menu) return;      // a second press closed it
-    // Above everything, because half a narrow screen is too low for all the types.
     menu.popover = 'manual'; menu.showPopover();
     const at = opener.getBoundingClientRect();
     menu.style.left = `${Math.min(at.left, innerWidth - menu.offsetWidth - 12)}px`;
-    menu.style.top = `${Math.max(12, Math.min(at.bottom + 4, innerHeight - menu.offsetHeight - 12))}px`;
+    menu.style.top = `${Math.max(12, Math.min(up ? at.top - menu.offsetHeight - 4 : at.bottom + 4, innerHeight - menu.offsetHeight - 12))}px`;
   }
   // Changes only the picker, so what was typed and the cursor stay as they are.
   function pickType(d, id) {
@@ -1152,10 +1155,10 @@
     if (saving) return saving;      // the answer to the switch says the same
     return Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-ready' })).then((got) => {
       if (!got?.ok || at !== picks) return;      // an answer from before the last switch is old
-      const same = aiReady?.ready === got.ready && aiReady?.model === got.model, quiet = !aiReady && got.ready, switched = aiReady?.ready && got.ready;
+      const same = aiReady?.ready === got.ready && aiReady?.model === got.model && aiReady?.level === got.level, quiet = !aiReady && got.ready, switched = aiReady?.ready && got.ready;
       aiReady = savedAI = got;
       if (same) return;
-      if (switched) return showModel();      // picked in Settings or another tab. Nothing else is redrawn, because someone may be typing
+      if (switched) return showWhich();      // picked in Settings or another tab. Nothing else is redrawn, because someone may be typing
       for (const x of [...desks.values(), talk, voiceEdit]) { if (got.ready && x?.error?.code === 'no-key') x.error = null; if (got.ready && x?.trouble?.code === 'no-key') x.trouble = null; }
       if (quiet) { const el = root.querySelector('.uses'); if (el && !desk?.run && !talk?.run && !voiceEdit?.run) keepPlace(render); return; }
       if (view === 'desk' && !desk.run && !desk.body.trim()) { render(); return; }      // the box for asking Claude has just appeared
@@ -1164,55 +1167,67 @@
   }
 
   // ---------- which Claude ----------
-  // One choice for every chat and for Settings. It is kept beside the key, so the background script saves it.
+  // One model and one thinking level for every chat. They are kept beside the key, so the background script saves them. Settings shows the model too.
   let savedAI = null, saving = null, picks = 0;      // the last answer from the background script, and a switch on its way there
   let pickedAt = -1e9;
-  // What is running keeps its model, so that is the one to show until it is done.
+  // The two buttons under a message box. `at` is where aiReady keeps the picked one, and `all` where it keeps the list.
+  const priceOf = (m) => h('span', { className: 'price' }, m.price);
+  const WHICH = {
+    'pl-model': { at: 'modelId', all: 'models', title: 'Switch model', says: (m) => `Claude model: ${m.name}, ${m.cost}`, mark: priceOf, row: (m) => `${m.name}, ${m.cost}`, save: (m) => ({ type: 'ai-model', model: m.id }) },
+    'pl-level': { at: 'level', all: 'levels', title: 'How hard Claude thinks before it answers', says: (l) => `Thinking level: ${l.name}`, mark: () => '', row: (l) => `${l.name}. ${l.hint}`, save: (l) => ({ type: 'ai-level', level: l.id }) },
+  };
+  const pickedIn = (id, from) => aiReady[WHICH[id].all]?.find((x) => x.id === (from?.[WHICH[id].at] ?? aiReady[WHICH[id].at]));
+  // What is running keeps its model and level, so those are the ones to show until it is done.
   const running = () => ({ desk, business: voiceEdit, organize: talk }[view]?.run);
   function modelButton(busy) {
-    const now = aiReady?.ready && aiReady.models?.find((m) => m.id === (running()?.modelId ?? aiReady.modelId));
-    if (!now) return null;      // no key, or the old background script is still running
-    const b = btn('', () => modelMenu(b), 'quiet small', { id: 'pl-model', disabled: !!busy, 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Switch model' });
-    nameModel(b, now);
-    return h('div', { className: 'which' }, b);
+    if (!aiReady?.ready || !aiReady.models) return null;      // no key, or the old background script is still running
+    return h('div', { className: 'which' }, Object.keys(WHICH).map((id) => {
+      const now = pickedIn(id, running());
+      if (!now) return null;
+      const b = btn('', () => whichMenu(b), 'quiet small', { id, disabled: !!busy, 'aria-haspopup': 'true', 'aria-expanded': 'false', title: WHICH[id].title });
+      nameWhich(b, now);
+      return b;
+    }));
   }
-  const priceOf = (m) => h('span', { className: 'price' }, m.price);
-  const nameModel = (b, m) => { b.replaceChildren(m.name, priceOf(m), icon('down')); b.setAttribute('aria-label', `Claude model: ${m.name}, ${m.cost}`); };
-  function modelMenu(opener) {
-    openMenu(opener, aiReady.models.map((m) => {
-      const on = m.id === aiReady.modelId, row = item(m.name, () => pickModel(m), '', h('span', { className: 'end' }, priceOf(m), h('span', { className: 'on' }, on && icon('check'))));
-      row.setAttribute('aria-label', `${m.name}, ${m.cost}`);
+  const nameWhich = (b, x) => { b.replaceChildren(x.name, WHICH[b.id].mark(x), icon('down')); b.setAttribute('aria-label', WHICH[b.id].says(x)); };
+  function whichMenu(opener) {
+    const w = WHICH[opener.id];
+    openMenu(opener, aiReady[w.all].map((x) => {
+      const on = x.id === aiReady[w.at], row = item(x.name, () => pickWhich(opener.id, x), '', h('span', { className: 'end' }, x.hint ? h('span', { className: 'sub' }, x.hint) : w.mark(x), h('span', { className: 'on' }, on && icon('check'))));
+      row.setAttribute('aria-label', w.row(x));
       if (on) row.setAttribute('aria-current', 'true');
       return h('div', { className: 'vrow', 'data-on': on }, row);
     }), opener.parentElement);
+    floatMenu(opener, true);
   }
-  // Changes only the button and the line that says what is used, so nothing typed or scrolled moves.
-  function showModel() {
+  // Changes only the buttons and the line that says what is used, so nothing typed or scrolled moves.
+  function showWhich() {
     if (running()) return;      // it shows what is running now. The new one appears when that is done
-    const b = root.getElementById('pl-model'), now = aiReady.models?.find((m) => m.id === aiReady.modelId), uses = root.querySelector('.using');
-    if (b && now) nameModel(b, now);
+    const uses = root.querySelector('.using'), open = menu?.opener;
+    for (const id of Object.keys(WHICH)) { const b = root.getElementById(id), now = pickedIn(id); if (b && now) nameWhich(b, now); }
     if (uses) uses.textContent = aiReady.model;
-    if (b && menu?.opener === b) { closeMenu(); modelMenu(b); }
+    if (WHICH[open?.id]) { closeMenu(); whichMenu(open); }
   }
-  function pickModel(m) {
+  function pickWhich(id, x) {
     pickedAt = performance.now();
     root.getElementById('pl-say')?.focus();
-    if (m.id === aiReady.modelId) return;
-    const mine = ++picks, before = saving;
-    aiReady = { ...aiReady, modelId: m.id, model: m.name };
-    showModel();
-    // Sending waits for this, so a message never goes to the model that was just switched away from.
-    saving = Promise.resolve(before).then(() => chrome.runtime.sendMessage({ type: 'ai-model', model: m.id })).catch(() => null).then((got) => {
+    if (x.id === aiReady[WHICH[id].at]) return;
+    const mine = ++picks, before = saving, want = aiReady = { ...aiReady, [WHICH[id].at]: x.id, ...(id === 'pl-model' && { model: x.name }) };
+    showWhich();
+    // Sending waits for this, so a message never goes to the model or level that was just switched away from.
+    saving = Promise.resolve(before).then(() => chrome.runtime.sendMessage(WHICH[id].save(x))).catch(() => null).then((got) => {
       if (got?.ok) savedAI = got;
-      if (mine !== picks) return !!got?.ok;
+      // Both are looked at: a model that couldn't be saved must not be forgotten because a level was saved right after it.
+      const lost = Object.keys(WHICH).filter((k) => savedAI[WHICH[k].at] !== want[WHICH[k].at]), ok = !!got?.ok && !lost.length;
+      if (mine !== picks) return ok;
       saving = null;
-      aiReady = { ...aiReady, modelId: savedAI.modelId, model: savedAI.model };
-      showModel();
-      if (!got?.ok) toast(`Couldn't switch to ${m.name}. ${savedAI.model} is still used. Try again, or refresh this page first.`);
-      return !!got?.ok;
+      aiReady = { ...aiReady, modelId: savedAI.modelId, model: savedAI.model, level: savedAI.level };
+      showWhich();
+      if (!ok) toast(`Couldn't switch to ${(pickedIn(lost[0] ?? id, want) ?? x).name}. ${pickedIn(lost[0] ?? id).name} is still used. Try again, or refresh this page first.`);
+      return ok;
     });
   }
-  // The second half of a double click on a model must not press what was under the menu, because that could send something.
+  // The second half of a double click on a model or level must not press what was under the menu, because that could send something.
   dialog.addEventListener('click', (e) => { if (e.detail > 1 && performance.now() - pickedAt < 500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   // What went wrong, or that a key is needed, with the way to fix it.
@@ -1238,7 +1253,7 @@
   }
   // Sends one request to Claude through the background script. `on` has text(), tick(), done() and failed(), and only one of the last two is called, once.
   function askClaude(job, on) {
-    const run = { since: Date.now(), modelId: aiReady?.modelId, model: aiReady?.model };
+    const run = { since: Date.now(), modelId: aiReady?.modelId, model: aiReady?.model, level: aiReady?.level };
     let port, open = true;
     run.stop = () => { if (!open) return false; open = false; clearInterval(run.clock); try { port?.disconnect(); } catch { /* already closed */ } return true; };
     run.clock = setInterval(() => on.tick?.(), 1000);
@@ -1259,8 +1274,8 @@
       });
       port.postMessage(job);
     };
-    // A model picked a moment ago is saved first. If that fails nothing is sent, because it would go to a model the person didn't pick.
-    if (saving) saving.then((ok) => (ok ? begin() : failed({ message: "The model couldn't be switched, so nothing was sent. Look at which model is picked, then send it again." }))); else begin();
+    // A model or level picked a moment ago is saved first. If that fails nothing is sent, because it would not go out the way the person picked.
+    if (saving) saving.then((ok) => (ok ? begin() : failed({ message: "The model or thinking level couldn't be switched, so nothing was sent. Look at which ones are picked, then send it again." }))); else begin();
     return run;
   }
 

@@ -18,6 +18,7 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 - [ ] Keep the file in a Google Drive folder for a day and check that it keeps updating.
 - [ ] In Settings, test the key with Haiku 5.5, the standard choice. Then have Claude write a prompt with variables, change it by chat twice, fill it in, change it again, and use it.
 - [ ] Switch to Sonnet 5.6 and Opus 5.6 under the message box and send something with each. Check that it stays on the last one after a refresh.
+- [ ] Right beside it, send the same thing on Low, High and Max with each model. Check that every one gives a whole answer, that Max also finishes when it thinks for more than five minutes, and what it costs in the Claude Console.
 - [ ] Turn Dark mode on and off, refresh, then pick Same as Claude in Settings.
 - [ ] New prompt: have Claude write one with Auto and one with each type. Use the result of each, and check that it does better than a plain request.
 - [ ] Make it better, including answering Claude's questions.

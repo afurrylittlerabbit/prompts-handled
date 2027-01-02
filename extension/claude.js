@@ -1,4 +1,4 @@
-// The only file that knows how to talk to Claude. Another AI could be added later as a file with the same parts: MODELS, DEFAULT_MODEL, test() and run().
+// The only file that knows how to talk to Claude. Another AI could be added later as a file with the same parts: MODELS, DEFAULT_MODEL, LEVELS, DEFAULT_LEVEL, test() and run().
 const Claude = (() => {
   // The one list of models. Every chat offers these, and a test checks that Settings does too. `price` compares them with each other and is never an amount. `cost` says the same to a screen reader.
   const MODELS = {
@@ -7,6 +7,15 @@ const Claude = (() => {
     'claude-opus-5-6': { name: 'Opus 5.6', price: '$$$', cost: 'costs the most' },
   };
   const DEFAULT_MODEL = 'claude-haiku-5-5';      // for anyone who hasn't picked one
+  // How hard Claude thinks. Every model above takes all four, and medium is what each does when nothing is asked for (Anthropic's page about effort, read on January 2, 2027). Check both before adding a model. `hint` compares them and is never an amount.
+  const LEVELS = {
+    low: { name: 'Low', hint: 'Fastest, costs the least' },
+    medium: { name: 'Medium', hint: 'The standard choice' },
+    high: { name: 'High', hint: 'Slower, costs more' },
+    max: { name: 'Max', hint: 'Slowest, costs the most' },
+  };
+  const DEFAULT_LEVEL = 'medium';
+  const DEEP = ['high', 'max'];
 
   function howLong(seconds) {
     const [n, unit] = seconds < 90 ? [seconds, 'second'] : seconds < 5400 ? [seconds / 60, 'minute'] : seconds < 172800 ? [seconds / 3600, 'hour'] : [seconds / 86400, 'day'];
@@ -70,14 +79,16 @@ const Claude = (() => {
 
   // Asks for an answer in a fixed shape and passes it on while it arrives. `web` lets Claude search.
   // Gives back { ok: true, text, pages } once the answer is complete, or { ok: false, code, message, ref }. `pages` holds the addresses that searches and pages really gave.
-  const QUIET = 100000, LONGEST = 600000;      // give up after this long without a sign of life, or in total
+  // Give up after this long without a sign of life, or in total. While Claude thinks, Anthropic keeps sending empty events, so QUIET fits every level.
+  // Anthropic counts on up to an hour for the longest answer there is (128,000 tokens) and stops a request itself after that. So a deep level gets the hour.
+  const QUIET = 100000, LONGEST = 600000, LONGEST_DEEP = 3600000;
   async function run({ key, model, system, input, schema, effort, maxTokens, web = false, signal, onText, onStep }) {
     const own = new AbortController(), stop = () => own.abort();
     signal?.addEventListener('abort', stop);
     if (signal?.aborted) stop();
     let quiet, started = false, ref = null, tools = web ? WEB : null;
     const alive = () => { clearTimeout(quiet); quiet = setTimeout(stop, QUIET); };
-    const longest = setTimeout(stop, LONGEST), messages = [{ role: 'user', content: input }], pages = new Set();
+    const longest = setTimeout(stop, DEEP.includes(effort) ? LONGEST_DEEP : LONGEST), messages = [{ role: 'user', content: input }], pages = new Set();
     try {
       for (let round = 0; round < ROUNDS; round++) {
         alive();
@@ -126,7 +137,7 @@ const Claude = (() => {
         // Around a search Claude may write other text. The answer is always the last piece.
         if (reason === 'end_turn') return { ok: true, text: blocks.findLast((b) => b?.type === 'text')?.text ?? '', pages: [...pages] };
         if (reason === 'refusal') return fail('declined', 'Claude declined to write this. Change the wording and try again.', ref);
-        if (reason === 'max_tokens' || reason === 'model_context_window_exceeded') return fail('too-long', 'The answer got too long to finish. Try a shorter prompt, or ask for less at once.', ref);
+        if (reason === 'max_tokens' || reason === 'model_context_window_exceeded') return fail('too-long', `The answer got too long to finish. ${DEEP.includes(effort) ? 'Pick a lower thinking level' : 'Try a shorter prompt'}, or ask for less at once.`, ref);
         if (reason) return fail('other', "Claude's answer couldn't be used. Try again.", ref);
         return fail('cut', 'The connection to Claude was lost partway. Try again.', ref);
       }
@@ -140,6 +151,6 @@ const Claude = (() => {
       clearTimeout(quiet); clearTimeout(longest); signal?.removeEventListener('abort', stop); own.abort();
     }
   }
-  return { MODELS, DEFAULT_MODEL, explain, test, run };
+  return { MODELS, DEFAULT_MODEL, LEVELS, DEFAULT_LEVEL, explain, test, run };
 })();
 if (typeof module !== 'undefined') module.exports = Claude;

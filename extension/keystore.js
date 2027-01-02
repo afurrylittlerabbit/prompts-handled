@@ -1,6 +1,6 @@
-// Keeps the API key (encrypted) and the chosen model in the extension's own database.
-// Neither is ever put in chrome.storage, because the extension's script on claude.ai can read and change that.
-// That script can ask background.js to switch to another of our models, and to do nothing else in here but keep the person's OK.
+// Keeps the API key (encrypted), the chosen model and the thinking level in the extension's own database.
+// None of them is ever put in chrome.storage, because the extension's script on claude.ai can read and change that.
+// That script can ask background.js to switch to another of our models or levels, and to do nothing else in here but keep the person's OK.
 const KeyStore = (() => {
   const open = () => new Promise((done, fail) => {
     setTimeout(() => fail(new Error('no answer from the database')), 5000);
@@ -45,5 +45,7 @@ const KeyStore = (() => {
   const agree = () => run('readwrite', (s) => s.put({ terms: TERMS, at: Date.now() }, 'agreed'));
   const model = () => run('readonly', (s) => s.get('model'));
   const setModel = (id) => run('readwrite', (s) => s.put(id, 'model'));
-  return { save, read, ending, remove, model, setModel, agreed, agree };
+  const level = () => run('readonly', (s) => s.get('level'));
+  const setLevel = (id) => run('readwrite', (s) => s.put(id, 'level'));
+  return { save, read, ending, remove, model, setModel, level, setLevel, agreed, agree };
 })();
