@@ -210,7 +210,7 @@
     :host{all:initial}
     *{box-sizing:border-box;min-width:0}
     [hidden]{display:none!important}
-    dialog,.toast{--bg:#fff;--rail:#f7f5f1;--ink:#1a1917;--soft:#5f5d57;--line:rgba(26,25,23,.14);--hover:#ebe8e1;--main:#0e0e0e;--lift:#33322f;--on:#f4f2ed;--mark:#ffe3a1;--markink:#3d2a00;--bad:#a92f1e;--danger:#b3321f;--ondanger:#fff;--tint:#f1eee8;--edge:#827f78;--add:#e6e1d6;--cutbg:#fbe3df;--cut:#8f2415;color-scheme:light;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+    dialog,.toast,.widget{--bg:#fff;--rail:#f7f5f1;--ink:#1a1917;--soft:#5f5d57;--line:rgba(26,25,23,.14);--hover:#ebe8e1;--main:#0e0e0e;--lift:#33322f;--on:#f4f2ed;--mark:#ffe3a1;--markink:#3d2a00;--bad:#a92f1e;--danger:#b3321f;--ondanger:#fff;--tint:#f1eee8;--edge:#827f78;--add:#e6e1d6;--cutbg:#fbe3df;--cut:#8f2415;color-scheme:light;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
     .dark{--bg:#0e0e0e;--rail:#131313;--ink:#e8e6e1;--soft:#a19f99;--line:rgba(232,230,225,.12);--hover:#262522;--main:#f4f2ed;--lift:#fff;--on:#0e0e0e;--mark:#6b5115;--markink:#ffedc2;--bad:#ff9d8c;--danger:#ff9d8c;--ondanger:#3a0d05;--tint:#1c1b19;--edge:#7a7872;--add:#34322d;--cutbg:#4a2621;--cut:#ffb4a6;color-scheme:dark}
     ::selection{background:var(--main);color:var(--on)}
     /* A shadow doesn't show on black, so what floats gets a clear edge there. */
@@ -384,7 +384,7 @@
       const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
       if (getComputedStyle(el).backgroundColor.startsWith('rgb') && c && (c[3] ?? 1) > 0.5) { dark = c[0] * .3 + c[1] * .59 + c[2] * .11 < 128; break; }
     }
-    for (const el of [dialog, toastEl, askBox]) el.classList.toggle('dark', dark);
+    for (const el of [dialog, toastEl, askBox, widget.el]) el.classList.toggle('dark', dark);
     root.getElementById('pl-dark')?.setAttribute('aria-checked', String(dark));
   }
 
@@ -417,6 +417,7 @@
     else if (desk && desks.has(desk.at) && !desk.parked && (unfinished(desk) || Object.keys(desk.values).length) && Date.now() - desk.left < FRESH) { view = 'desk'; desk.warned = null; meetSaved(desk); }
     else { view = 'home'; query = ''; selected = null; folderId = lib.folders.some((f) => f.id === folderId) ? folderId : null; }
     if (!dialog.open) { dialog.showModal(); catchUp(); }
+    widget.update();
     render();
     checkReady();
     if (!answer) welcome().then(news);
@@ -429,14 +430,16 @@
     if (voices.length) toast('New: your profile now goes in front of every prompt. Open a prompt and untick it to leave it out.', { label: 'OK', run() {} }, 60000);
   }
   // The first time, before anything the person writes is kept. Someone who already had a library is never asked.
-  async function welcome() {
+  // `saving`: the bar above Claude's message box wants to keep something. Gives back whether that is fine.
+  async function welcome(saving = false) {
     let asked;
-    try { asked = (await chrome.storage.local.get('welcome')).welcome; } catch { return; }
-    if (!asked || answer || view === 'closed') return;
+    try { asked = (await chrome.storage.local.get('welcome')).welcome; } catch { return saving && toast(NOT_SAVED); }
+    if (!asked || answer || (view === 'closed' && !saving)) return !asked;
     const ok = await ask({ title: 'Your prompts, with your profiles in them', look: 'main', first: 'text', yes: 'I agree, start', no: 'Not now', more: `Pick a prompt, fill in what's different today, and it goes into Claude's message box. You press send.\n\nWhat you save stays in this browser, on this computer: your prompts, what you type into them and their earlier versions, and what you put in your profiles, such as names, websites and writing samples. We never receive it.\n\nThe buttons that use Claude are optional. They send some of it to Anthropic, and show you what before the first time.\n\nRemoving the extension erases everything, so ${CAN_BACK_UP ? 'after your first prompt we offer to keep a backup file for you.' : 'so click Back up now and then.'}` });
     if (!ok) { close(); return toast(`Nothing was saved. Press ${comboLabel(lib.openKey)} when you want to start.`); }
     if (view !== 'closed') render();      // puts the cursor back where it belongs
     try { await chrome.storage.local.remove('welcome'); } catch { toast('Refresh this page and try again.'); }
+    return true;
   }
   const held = new Set();         // keys pressed in the library and not let go yet
   let closedBy = null, closedAt = -1e9;
@@ -448,6 +451,7 @@
     leaveDesk();
     view = drawn = 'closed'; capture = null; voiceEdit = null; past = null; menu = null;
     if (dialog.open) dialog.close();
+    widget.update();
   }
   // This arrives a moment late, so ignore it when the library has already been opened again.
   dialog.addEventListener('close', () => { if (!dialog.open && view !== 'closed') close(); });
@@ -464,13 +468,13 @@
     waiting.get(id)?.(result);
     waiting.delete(id);
   });
-  async function send(text) {
+  async function send(text, how = {}) {
     text = text.replace(/\r\n?/g, '\n');
     const id = uid();
     const result = await new Promise((done) => {
       waiting.set(id, done);
       setTimeout(() => { waiting.delete(id); done('failed'); }, 4000);
-      document.dispatchEvent(new CustomEvent('prompt-library:insert', { detail: JSON.stringify({ id, text }) }));
+      document.dispatchEvent(new CustomEvent('prompt-library:insert', { detail: JSON.stringify({ id, text, ...how }) }));
     });
     closedAt = performance.now();      // a second tap is counted from when the text is in
     if (result === 'ok') return true;
@@ -1149,8 +1153,8 @@
 
   function checkReady() {
     const at = picks;
-    if (saving) return;      // the answer to the switch says the same
-    Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-ready' })).then((got) => {
+    if (saving) return saving;      // the answer to the switch says the same
+    return Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-ready' })).then((got) => {
       if (!got?.ok || at !== picks) return;      // an answer from before the last switch is old
       const same = aiReady?.ready === got.ready && aiReady?.model === got.model, quiet = !aiReady && got.ready, switched = aiReady?.ready && got.ready;
       aiReady = savedAI = got;
@@ -1217,7 +1221,7 @@
 
   // What went wrong, or that a key is needed, with the way to fix it.
   function trouble(error) {
-    const needKey = aiReady && !aiReady.ready, swap = !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
+    const needKey = aiReady && !aiReady.ready, swap = view !== 'closed' && !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
     const fix = needKey || ['no-key', 'bad-key', 'no-credit', 'workspace', 'not-allowed', !swap && 'no-model', 'limit', 'blocked'].includes(error?.code);
     if (error) return h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, error.code && h('b', {}, "Claude couldn't do this. "), error.message, error.ref && h('small', {}, `Reference for Claude support: ${error.ref}`)), swap && btn('Switch model', () => root.getElementById('pl-model')?.click()), fix && btn('Open Settings', openSettings, needKey ? 'main' : ''));
     return needKey && h('div', { className: 'notice' }, h('p', {}, h('b', {}, 'This part needs your own Claude API key. '), 'Add one in Settings, then come back to this tab. Everything else works without it.'), btn('Open Settings', openSettings, 'main'));
@@ -1227,7 +1231,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you press Optimize above Claude's message box, what is typed in that box. A profile in it is left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");
@@ -1864,7 +1868,14 @@
 
   // ---------- keyboard ----------
   function onKey(e) {
-    const inside = view !== 'closed';
+    const inside = view !== 'closed' || !!answer;
+    // The bar above the message box and the buttons in our messages. Their keys are never Claude's, and Enter must not run on into its box when it is held or pressed twice.
+    if (!inside && e.composedPath().includes(host) && (e.isComposing || comboOf(e) !== lib?.openKey)) {
+      e.stopImmediatePropagation();
+      if (e.isComposing) return;
+      if (/Enter|Space/.test(e.code)) { held.add(e.code); closedBy = e.code; closedAt = performance.now(); if (e.repeat && e.key === 'Enter') e.preventDefault(); }
+      return widget.key(e);
+    }
     if (inside) { held.delete(e.code); held.add(e.code); }      // last in line, so close() knows which key it was
     if (!lib || e.isComposing) { if (inside) e.stopImmediatePropagation(); return; }
     const combo = comboOf(e);
@@ -1891,6 +1902,7 @@
     const stop = () => e.preventDefault(), active = root.activeElement, mainMod = isMac ? e.metaKey : e.ctrlKey, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(active?.tagName ?? '');
 
     if (answer) {
+      if (view === 'closed') { closedBy = e.code; closedAt = performance.now(); }      // asked from the bar above the message box
       if (e.key === 'Escape') { stop(); if (!e.repeat) answer(false); }
       else if (/^(ArrowUp|ArrowDown|Page|Home|End)/.test(e.key) && active?.id === 'pl-ask-more') return;      // scrolls a long list
       else if (/^Arrow/.test(e.key)) { stop(); const all = [...askBox.querySelectorAll('button')], i = all.indexOf(active); all[(i + (/Right|Down/.test(e.key) ? 1 : all.length - 1) + (i < 0 ? 1 : 0)) % all.length]?.focus(); }
@@ -1996,11 +2008,36 @@
   }, true);
   // Typing and pasting inside the library stays inside the library.
   for (const type of ['keyup', 'keypress', 'paste', 'copy', 'cut', 'beforeinput']) {
-    addEventListener(type, (e) => { if (view !== 'closed' && e.composedPath().includes(host)) e.stopImmediatePropagation(); }, true);
+    addEventListener(type, (e) => { if (e.composedPath().includes(host)) e.stopImmediatePropagation(); }, true);
   }
   for (const type of ['input', 'change', 'click', 'mousedown', 'pointerdown', 'dragstart', 'dragover', 'dragenter', 'drop', 'focusin', 'focusout']) {
     host.addEventListener(type, (e) => e.stopPropagation());
   }
+
+  // ---------- the bar above Claude's message box ----------
+  // widget.js draws it. This is all it gets to know and do.
+  const widget = PLWidget({
+    h, btn, root, ready, mount, look, firstWords, mod: MOD, doing: doingText, clean: PLData.withoutBusiness, mark: () => logo().querySelector('svg'),
+    closed: () => view === 'closed', folders: () => lib.folders, folder: () => (lib.folders.find((f) => f.id === folderId) ?? lib.folders[0])?.id,
+    saved(body) { const p = allPrompts().find((x) => x.body.trim() === body); return p && { title: p.title, folder: folderOf(p.id).name }; },
+    // The same way as a prompt made in the library, so a deleted folder and a failed save are met there too.
+    async save(title, body, folder) {
+      if (!await welcome(true)) return { ok: false };
+      const twin = this.saved(body), d = Object.assign(makeDesk(null, folder), { title, body });
+      if (twin) return { ok: false, twin };
+      const ok = await saveDesk(d, false);
+      return { ok, problem: d.problem, folder: d.folder, place: lib.folders.find((f) => f.id === d.folder)?.name };
+    },
+    uses: () => usesText('this message', NOT_BUSINESS),
+    // Make it better, for a message that goes out once. Gives back the request, or a notice when there can't be one.
+    async optimize(text, on, again) {
+      if (text.length > AI_MAX) return { notice: trouble({ message: `${tooLong(text)} Shorten your message and try again.` }) };
+      await checkReady();
+      if (aiReady && !aiReady.ready) return { notice: trouble(null) };
+      return agreedFirst(again) ? { run: askClaude({ mode: 'improve', once: true, text }, { ...on, again, failed: (error) => on.failed(error && trouble(error)) }) } : null;
+    },
+    put: send,
+  });
 
   chrome.runtime.onMessage.addListener((m) => { if (m.type === 'open-library') { if (view === 'closed') open(); else if (!m.stay) leave(close); } });
   // The toolbar button was pressed while this page was still loading.

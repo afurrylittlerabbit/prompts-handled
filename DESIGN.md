@@ -107,7 +107,7 @@ Black and off-white do the work. Every color says something about the text it si
 ### Named Rules
 **The Three Marks Rule.** Amber is the person's answer. A stone highlight with a solid underline is what Claude just changed. A dashed outline is a variable that is still empty. None of them is used for anything else.
 
-**The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. The logo at the bottom right of home contains the icon, so the red is in the code exactly once, in the logo's mark in `library.js`, and nowhere else. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
+**The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. The logo at the bottom right of home contains the icon, and the bar above the message box borrows that drawing, so the red is in the code exactly once, in the logo's mark in `library.js`, and nowhere else. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
 
 **The Contrast Rule.** Text at least 4.5:1 on every ground. Focus rings and the edges of controls at least 3:1. A test measures this in both modes.
 
@@ -118,7 +118,7 @@ The system face, so the panel feels native on every computer. In the panel: 18 f
 Home: 216px of folders, then the list. Only the folders scroll, with a bar that always shows when there are more. All prompts, New folder and the options below them never move. A prompt: 42% for filling in or chatting, 58% for the document. Panel at most 1080 by 740. At 760px and below the folders become a wrapping row and the two halves stack.
 
 ## Elevation & Depth
-Flat inside. Only things that float cast a shadow: the panel, menus, questions and messages. A shadow doesn't show on black, so in dark, menus and questions have a clear edge as well.
+Flat inside. Only things that float cast a shadow: the panel, menus, questions, messages, and the bar above Claude's message box with its card. A shadow doesn't show on black, so in dark, menus and questions have a clear edge as well.
 
 ## Shapes
 Controls 8px, rows 10px, the panel 14px, marks 4px.
@@ -137,6 +137,8 @@ The logo is the icon redrawn at 23px, then the name in the system face at 15, se
 - **Type of prompt:** above the message box on a new prompt, and nowhere else. An outlined button with the picked name, and a short line that says when to pick it. Its list floats above the panel, so all seven fit in a narrow or low window: name, that same line, and a check on the picked one. Picking one puts the cursor back in the message box.
 - **Card in the list:** one at a time, above the rows, for something worth doing once: the backup first, then a profile. It goes away once answered.
 - **Backup line:** under Back up now and Restore. It says that automatic backup is on, or what is wrong with one underlined word that fixes it. Red only when it stopped by itself.
+- **Bar above the message box:** 8px above Claude's box, at its right edge. Only our mark while nothing is typed. Then a grip, Add to library and Optimize, in 13px bold words, each 32px high. White, or black in dark, with a clear edge, because it sits on someone else's page. It never covers a window or menu of Claude's.
+- **Its card:** opens above the bar, or below when there is more room. While it is open the bar is only the grip and our mark, so no button is there twice. Claude's version is there to read first. Replace my message is the one filled button. What happened is said in a line in the same spot, with Undo.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts
