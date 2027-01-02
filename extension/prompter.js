@@ -218,9 +218,12 @@ Write in the language the person uses.`;
 
   const ONCE_ANSWER = obj({ kind: FIELDS.kind, title: FIELDS.title, prompt: text('The complete improved message, ready to send, with nothing before or after it.'), note: FIELDS.note });
 
-  // Turns what the person typed into one request that any AI connection can send.
-  function build(job) {
-    const ready = (system, input, schema, maxTokens) => ({ system, input: JSON.stringify(input, null, 1), schema, effort: 'medium', maxTokens });
+  // Thinking uses the same room as the answer. Medium and low have what was always enough. High gets room for a lot more thinking, and max gets all that any of our models allows.
+  const MOST_ROOM = 128000;
+  const roomFor = (level, room) => (level === 'max' ? MOST_ROOM : level === 'high' ? Math.min(MOST_ROOM, room + 32000) : room);
+  // Turns what the person typed into one request that any AI connection can send. `level` is how hard Claude thinks. It is the saved one, never something the page sent.
+  function build(job, level = 'medium') {
+    const ready = (system, input, schema, maxTokens) => ({ system, input: JSON.stringify(input, null, 1), schema, effort: level, maxTokens: roomFor(level, maxTokens) });
     const known = job.profiles ? { profiles: job.profiles } : {};
     if (job.mode === 'chat') return ready(`${BASICS}\n\n${MATERIAL}\n\n${CHAT}`, { title: job.title, prompt: job.text, ...known, talk: job.talk }, CHAT_ANSWER, Math.min(64000, 16000 + Math.ceil(job.text.length * 0.8)));
     if (job.mode === 'library') return ready(`${BASICS}\n\n${LIBRARY}`, { ...job.catalog, talk: job.talk }, LIBRARY_ANSWER, 32000);
@@ -245,9 +248,9 @@ Any questions have already been asked. "answers" holds what the person said. Whe
       system: `${BASICS}\n\n${MATERIAL}\n\nThe kind of prompt decides how you write it. ${job.mode === 'create' ? typeRules(job.kind) : kindRules(job.kind)}\n\nYour task: ${task}`,
       input: JSON.stringify(input, null, 1),
       schema: { type: 'object', properties: Object.fromEntries(names.map((k) => [k, k === 'kind' && job.mode === 'create' ? { ...FIELDS.kind, enum: Object.keys(TYPES) } : FIELDS[k]])), required: names, additionalProperties: false },
-      effort: 'medium',
+      effort: level,
       // Room for thinking and for a prompt somewhat longer than the one that came in.
-      maxTokens: Math.min(64000, 16000 + Math.ceil(job.text.length * 0.8)),
+      maxTokens: roomFor(level, Math.min(64000, 16000 + Math.ceil(job.text.length * 0.8))),
     };
   }
 

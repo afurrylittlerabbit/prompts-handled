@@ -12,10 +12,10 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | `variables.js` | same | Reads variables: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Finds Claude's message box and puts text in it. It has to be in the page to reach Claude's editor |
 | `background.js` | background | Toolbar button, settings requests, and every request to Claude |
-| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for a profile. Its `MODELS` is the only list of model names and price marks |
-| `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers. `TYPES` holds the instructions for each type of new prompt, and `KINDS` those for Make it better. The names on screen are `PROMPT_TYPES` in `data.js` |
+| `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for a profile. Its `MODELS` is the only list of model names and price marks, and its `LEVELS` the only list of thinking levels |
+| `prompter.js` | background | What Claude is told, what may be sent (`readJob`), how long an answer may get at each thinking level (`roomFor`), and the shape of its answers. `TYPES` holds the instructions for each type of new prompt, and `KINDS` those for Make it better. The names on screen are `PROMPT_TYPES` in `data.js` |
 | `backup.js` | background and the settings page | Reads and writes the backup file, and keeps Chrome's way into it in its own database (`BackupFile`) |
-| `keystore.js` | background | The API key, encrypted in its own database, the chosen model, and the person's OK (`TERMS`) |
+| `keystore.js` | background | The API key, encrypted in its own database, the chosen model and thinking level, and the person's OK (`TERMS`) |
 | `settings.*` | the extension's own page | Adding, testing and removing the key, and picking the model |
 | `settings-backup.js` | same | The backup on the settings page: every screen of it, Chrome's file windows and its question |
 | `theme.js` | same | Light or dark on the settings page, set before the page is drawn |
@@ -25,8 +25,8 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 - **library.js and insert.js:** page events `prompt-library:insert` and `prompt-library:result`, with an id. The answer is `ok`, `no-box` or `failed`. On anything but `ok`, the prompt is copied to the clipboard.
 - **insert.js and widget.js:** `prompt-library:find` asks which box is the message box, and insert.js answers at once with `prompt-library:box` on that box. So the bar is always at the box a prompt would go in. `swap: true` in an `insert` event puts the text in place of everything in the box, and `back: true` undoes that. widget.js reads the box right before, in the same go, so nothing typed can get lost in between.
 - **library.js and widget.js:** the end of library.js hands widget.js the few things it may know and do, and nothing else. library.js calls `update()` when the library opens or closes, and `key()` for keys pressed in the bar or its card.
-- **library.js and background.js:** small messages (`open-library`, `loaded`, `ai-ready`, `ai-model`, `ai-agree`, `open-settings`), and one connection named `ai` for each request to Claude. Closing the connection stops the request. Three at most for each tab. `ai-ready` answers with the picked model and the list to pick from, and `ai-model` switches it. The library waits for that answer before it opens a connection, so a message never goes to the model before.
-- **Trust:** background.js accepts `ai` connections and `ai-model` only from claude.ai's top frame, and key requests only from the settings page. `ai-model` takes an id from `MODELS` and changes nothing else. `readJob` lets through only the fields it knows.
+- **library.js and background.js:** small messages (`open-library`, `loaded`, `ai-ready`, `ai-model`, `ai-level`, `ai-agree`, `open-settings`), and one connection named `ai` for each request to Claude. Closing the connection stops the request. Three at most for each tab. `ai-ready` answers with the picked model, the picked thinking level and the lists to pick from. `ai-model` and `ai-level` switch them. The library waits for that answer before it opens a connection, so a message never goes to the model or level before.
+- **Trust:** background.js accepts `ai` connections, `ai-model` and `ai-level` only from claude.ai's top frame, and key requests only from the settings page. `ai-model` takes an id from `MODELS`, `ai-level` one from `LEVELS`, and they change nothing else. Neither is ever read from the request itself. `readJob` lets through only the fields it knows.
 
 ## The screens in library.js
 
@@ -72,7 +72,7 @@ In `chrome.storage.local`, on this computer only:
 | `welcome`, `news` | Notices not seen yet |
 | `backup` | How the automatic backup is doing: `{ on, at, name, problem }`. Nothing until the person was asked. `problem` is `access`, `gone` or `failed`. Never in a backup |
 
-The key, the model and the OK are **not** here, because a script on claude.ai could read this storage. The library can ask for another model, but never reads or writes that place itself.
+The key, the model, the thinking level and the OK are **not** here, because a script on claude.ai could read this storage. The library can ask for another model or level, but never reads or writes that place itself.
 
 `library.version` is 2. `PLData.modernize()` converts version 1 once, and the result is saved at once. Backup files have their own number, now 3, and older ones still open.
 

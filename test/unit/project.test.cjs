@@ -62,6 +62,16 @@ test('Settings offers exactly the models the extension can use, with the same pr
   assert.deepEqual(Object.values(Claude.MODELS).map((m) => m.price), ['$', '$$', '$$$'], 'marks that compare, never an amount');
   for (const f of scripts.filter((f) => f !== 'claude.js')) assert.doesNotMatch(read(`extension/${f}`), /(Haiku|Sonnet|Opus) \d|claude-(haiku|sonnet|opus)/, `${f}: models are named in claude.js only`);
 });
+test('medium is the standard thinking level and sends what was always sent, and the deeper ones get more room but never more than a model allows', () => {
+  const Claude = require(path.join(ext, 'claude.js')), Prompter = require(path.join(ext, 'prompter.js')), talk = [{ from: 'person', text: 'y' }];
+  assert.deepEqual(Object.entries(Claude.LEVELS).map(([id, l]) => [id, l.name]), [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['max', 'Max']]); assert.equal(Claude.DEFAULT_LEVEL, 'medium');
+  for (const { hint } of Object.values(Claude.LEVELS)) assert.doesNotMatch(hint, /\d|\$|\u2014|token|effort/i);
+  for (const [job, medium, high] of [[{ mode: 'create', text: 'x' }, 16001, 48001], [{ mode: 'improve', text: 'x'.repeat(60000), mayAsk: true }, 64000, 96000], [{ mode: 'improve', text: 'x', once: true }, 16001, 48001], [{ mode: 'chat', text: 'x', talk }, 16001, 48001], [{ mode: 'library', catalog: {}, talk }, 32000, 64000], [{ mode: 'business', form: {}, talk }, 32000, 64000]]) {
+    const ask = (...level) => Prompter.build(Prompter.readJob(job), ...level), { effort, maxTokens, ...rest } = ask();
+    assert.deepEqual([effort, maxTokens], ['medium', medium], job.mode); assert.deepEqual(ask('medium'), ask());
+    for (const [level, room] of [['low', medium], ['high', high], ['max', 128000]]) assert.deepEqual(ask(level), { ...rest, effort: level, maxTokens: room }, `${job.mode}, ${level}`);
+  }
+});
 // library.js has a list of named colors for light and one for dark. settings.css has one list, with both colors in each. Everything a person reads or aims at is measured from those.
 const hex6 = (c) => (c.length === 4 ? c.replace(/\w/g, '$&$&') : c), named = (pairs) => Object.fromEntries(pairs.map(([k, c]) => [k, hex6(c)]));
 const inLibrary = (re) => named([...read('extension/library.js').match(re)[1].matchAll(/--(\w+):(#\w+)/g)].map((m) => [m[1], m[2]]));

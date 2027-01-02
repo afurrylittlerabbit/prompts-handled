@@ -34,10 +34,16 @@ async function currentModel() {
   const model = await KeyStore.model();
   return isModel(model) ? model : Claude.DEFAULT_MODEL;
 }
-// What the library may know: whether the AI features can be used, and which Claude is picked. Nothing more about the key.
+const isLevel = (id) => typeof id === 'string' && Object.hasOwn(Claude.LEVELS, id);
+async function currentLevel() {
+  const level = await KeyStore.level();
+  return isLevel(level) ? level : Claude.DEFAULT_LEVEL;
+}
+const listed = (all) => Object.entries(all).map(([id, x]) => ({ id, ...x }));
+// What the library may know: whether the AI features can be used, which Claude is picked and how hard it thinks. Nothing more about the key.
 async function aiState() {
-  const [ending, model, agreed] = await Promise.all([KeyStore.ending(), currentModel(), KeyStore.agreed()]);
-  return { ok: true, ready: !!ending, model: Claude.MODELS[model].name, modelId: model, models: Object.entries(Claude.MODELS).map(([id, m]) => ({ id, ...m })), agreed };
+  const [ending, model, level, agreed] = await Promise.all([KeyStore.ending(), currentModel(), currentLevel(), KeyStore.agreed()]);
+  return { ok: true, ready: !!ending, model: Claude.MODELS[model].name, modelId: model, models: listed(Claude.MODELS), level, levels: listed(Claude.LEVELS), agreed };
 }
 // The whole key never goes into an answer, only its last four characters.
 const state = async () => ({ ok: true, ending: await KeyStore.ending(), model: await currentModel() });
@@ -118,10 +124,15 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   // `backup`: the settings page starts at the backup, also when it is open already.
   if (m?.type === 'open-settings') { (m.backup ? chrome.storage.session.set({ toBackup: Date.now() }) : Promise.resolve()).finally(() => chrome.runtime.openOptionsPage()); reply({ ok: true }); return; }
   if (m?.type === 'ai-ready') { aiState().then(reply, () => reply({ ok: false })); return true; }
-  // Switching the model in a chat. This is the only thing the library can change besides the OK below: one of our own models, and never the key.
+  // Switching the model or the thinking level in a chat. These are the only things the library can change besides the OK below: one of our own models or levels, and never the key.
   if (m?.type === 'ai-model') {
     if (!fromLibrary(sender) || !isModel(m.model)) { reply({ ok: false }); return; }
     KeyStore.setModel(m.model).then(() => { tellTabs(); return aiState(); }).then(reply, () => reply({ ok: false }));
+    return true;
+  }
+  if (m?.type === 'ai-level') {
+    if (!fromLibrary(sender) || !isLevel(m.level)) { reply({ ok: false }); return; }
+    KeyStore.setLevel(m.level).then(aiState).then(reply, () => reply({ ok: false }));
     return true;
   }
   // The person read what gets sent to Claude and said yes.
@@ -133,7 +144,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 });
 
 // Everything that asks Claude something: Create, Improve, and the chats about a prompt, the library and a business. The library opens a connection for each request. Closing it stops the request.
-// It can only send the fields that Prompter.readJob() lets through: the instructions and the limits are decided here, and the model is the one that was saved.
+// It can only send the fields that Prompter.readJob() lets through: the instructions and the limits are decided here, and the model and the thinking level are the ones that were saved.
 const busyTabs = new Map();       // how many requests each tab has running. Three at most, so nothing can run up a bill
 const MOST = 3;
 chrome.runtime.onConnect.addListener((port) => {
@@ -161,7 +172,7 @@ chrome.runtime.onConnect.addListener((port) => {
       if (!key) return end({ type: 'failed', code: 'no-key', message: 'Add your Claude API key in Settings first.' });
       if (!await KeyStore.agreed()) return end({ type: 'failed', code: 'ask-first', message: 'Nothing was sent. Try again, and you will first see what gets sent to Claude.' });
       const got = await Claude.run({
-        key, model: await currentModel(), ...Prompter.build(job), signal: stop.signal,
+        key, model: await currentModel(), ...Prompter.build(job, await currentLevel()), signal: stop.signal,
         onText(text) {
           const now = Date.now();
           if (text && now - sent < 120) return;
