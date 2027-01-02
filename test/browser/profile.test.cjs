@@ -157,3 +157,12 @@ test('a custom profile with only a name is saved, and the message says what is m
   await r.open(); await r.button('Add a profile').first().click(); await r.wait(); await r.button('Custom', { exact: true }).click(); await field(r, 'name').fill('Review replies'); await r.button('Save', { exact: true }).click();
   await r.p.getByText('Saved. Review replies goes into your prompts from now on. It has no sections yet, so Claude only gets its name.').waitFor(); assert.deepEqual((await r.store()).voices[0].kinds, ['custom']);
 }));
+
+const reviews = { id: 'c1', kinds: ['custom'], name: 'How we answer reviews', more: [{ id: 'm1', title: 'Rules', text: 'Never argue' }] };
+test('with a custom profile picked, the business name is asked for instead of taken from it', withLibrary({ seed: { voices: [reviews], voiceId: 'c1', library: { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f', name: 'F', prompts: [{ id: 'a', title: 'Post', body: 'Write a post for {{Business name}}.', key: null }] }] } } }, async (r) => {
+  await r.open(); await r.p.keyboard.press('Enter'); await r.wait(700);
+  assert.equal(await r.box(), '', 'nothing goes in before the name is filled in'); assert.deepEqual(await r.blanks(), ['']); assert.equal(await r.p.getByText('comes from How we answer reviews').count(), 0);
+  await r.p.keyboard.press('Control+Enter'); await r.wait(700); assert.match(await r.p.locator('.warn').innerText(), /^Still empty: Business name/); assert.equal(await r.box(), '');
+  await r.p.keyboard.type('Rivera Plumbing'); await r.p.keyboard.press('Control+Enter'); await r.wait(700);
+  assert.match(await r.box(), /# Profile: How we answer reviews ## Rules Never argue .*Write a post for Rivera Plumbing\.$/); assert.equal(await r.sent(), 0);
+}));

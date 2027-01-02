@@ -88,6 +88,13 @@ t('[P0] a profile from before there were kinds opens with everything in it', () 
 const REVIEWS = { id: 'c', kinds: ['custom'], name: 'Review replies', more: [{ id: 'm', title: 'Rules', text: 'Never argue' }, { id: 'n', title: '', text: 'Sign as the team' }] };
 t('a custom profile stands alone, and one without a kind we know is still a business with its brand voice', () => { eq(D.kindsOf(REVIEWS), ['custom']); eq(D.kindName(REVIEWS), 'Custom'); eq(D.kindsOf({ kinds: ['custom', 'persona'] }), ['persona']); for (const kinds of [undefined, [], ['alien'], 'custom']) eq(D.kindsOf({ kinds }), ['business', 'voice']); });
 t('a custom profile becomes Markdown with its sections, under a heading that says no more than its name', () => { eq(D.markdown(REVIEWS), '# Profile: Review replies\n\n## Rules\nNever argue\n\n## Notes\nSign as the team'); eq(D.markdown({ ...REVIEWS, more: [] }), '# Profile: Review replies'); });
+t('[P1] a custom profile is no business, so its name never fills in {{Business name}}', () => {
+  const p = P('For {{Business name}}'), [name] = V.list(p.body), was = { ...B, kinds: ['custom'] };
+  eq(D.valueFrom(name, REVIEWS), null); eq(D.valueFrom(name, was), null);
+  eq(done(p, { 'business name': 'Ridgeline' }, REVIEWS), D.finished(D.assemble(P('For Ridgeline'), {}, REVIEWS))); yes(done(p, {}, REVIEWS).endsWith('For [Business name]'));
+  for (const kinds of [undefined, ['business'], ['persona'], ['voice'], ['business', 'persona', 'voice'], ['custom', 'persona']]) eq(D.valueFrom(name, { ...B, kinds }), B.name);
+  yes(done(P('{{Website}}, {{Your name}}, {{My name}}'), {}, was).endsWith('ridge.com, Ana, Ana')); eq(done(P('{{Voice}}'), {}, was), D.voiceText(was));
+});
 t('[P0] text typed in a box stays in a profile that became custom', () => yes(D.markdown({ ...B, kinds: ['custom'] }).includes(B.why)));
 t('[P1] a finished prompt taken back loses a custom profile too, picked or attached', () => { eq(D.withoutBusiness(D.finished(D.assemble(P('Do it.'), {}, REVIEWS, []))), 'Do it.'); eq(D.withoutBusiness(D.finished(D.assemble(P('Do it.'), {}, B, [REVIEWS, BETH]))), 'Do it.'); });
 t('[P0] a custom profile comes back whole from a backup, and next to the profiles that are here', () => {

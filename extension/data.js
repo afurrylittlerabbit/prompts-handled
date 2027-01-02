@@ -240,8 +240,8 @@ const PLData = (() => {
   }
 
   // Variables that fill in from the picked profile.
-  // {{Voice: a | b}} is an ordinary pick list.
-  const FROM_VOICE = { voice: voiceText, 'business name': (v) => v.name, website: (v) => v.site, 'your name': (v) => v.signer, 'my name': (v) => v.signer };
+  // {{Voice: a | b}} is an ordinary pick list. A custom profile is never a business, so its name isn't one either.
+  const FROM_VOICE = { voice: voiceText, 'business name': (v) => (isCustom(v) ? null : v.name), website: (v) => v.site, 'your name': (v) => v.signer, 'my name': (v) => v.signer };
   const fromVoice = (v) => !v.options && Object.hasOwn(FROM_VOICE, v.key);
   const valueFrom = (v, voice) => (voice && fromVoice(v) ? FROM_VOICE[v.key](voice) || null : null);
   const needsVoice = (body) => vars.list(body).some((v) => v.key === 'voice' && !v.options);
