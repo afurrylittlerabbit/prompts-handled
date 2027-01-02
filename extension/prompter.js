@@ -353,7 +353,8 @@ Any questions have already been asked. "answers" holds what the person said. Whe
       const page = (v) => v.replace(/#.*$/, '').replace(/\/$/, ''), real = new Map(pages.filter((p) => /^https?:\/\//.test(p)).map((p) => [page(p), p])), boxes = new Map();
       const given = (v) => v.split(/\n{2,}/).every((x) => said.includes(flat(x)) || samples.includes(flat(x)));
       for (const x of Array.isArray(a.boxes) ? a.boxes : []) {
-        const title = x?.box === 'other' ? line(x.title, 60).replace(/^#+\s*/, '') : '', at = title ? `other:${title.toLowerCase()}` : x?.box;
+        // As long as readJob sends a heading, so it still finds its section.
+        const title = x?.box === 'other' ? line(x.title, Infinity).replace(/^#+\s*/, '').slice(0, 100).trim() : '', at = title ? `other:${title.toLowerCase()}` : x?.box;
         if (!(BOXES.includes(x?.box) || title) || boxes.has(at)) continue;
         // Text that is too long is left out whole. Cut text would take the place of everything the person has in that box. `long` is the limit, for the note about it.
         const max = x.box === 'samples' ? LIMITS.told : LIMITS.box, put = ['name', 'site', 'signer'].includes(x.box) ? line(x.text, 200) : words(x.text, Infinity), long = put.length > max;

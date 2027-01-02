@@ -118,6 +118,12 @@ t('[P0] a profile box or section of up to 6,000 characters comes back whole, and
   const only = Prompter.readAnswer(JSON.stringify({ reply: '', boxes: [{ box: 'facts', text: 'p'.repeat(6001), replace: true }] }), Prompter.readJob({ mode: 'business', form: {}, talk: [person('x')] })); eq(only?.boxes.map((b) => b.box), ['facts']);
 });
 t('[P0] writing samples of up to 20,000 characters come back whole, and longer ones are left out and named, never cut', () => { const of = (length) => reads([{ box: 'samples', title: '', text: 'w'.repeat(length), replace: true, from: '' }], 'x', { samples: 'w'.repeat(length) }).boxes.map((b) => [b.text.length, b.long]); eq(of(20000), [[20000, undefined]]); eq(of(20001), [[0, 20000]]); });
+t('[P0] the heading of a section comes back with as many characters as were sent', () => {
+  const back = (titles, more = []) => reads(titles.map((title) => ({ box: 'other', title, text: 'x', replace: true, from: '' })), 'x', { more }).boxes.map((b) => b.title), sent = (title) => Prompter.readJob({ mode: 'business', form: { more: [{ title, text: 'x' }] }, talk: [person('x')] }).form.more[0].title;
+  const price = 'What to say when a customer complains about the price of a job', spaced = `${'p'.repeat(99)} and more`;
+  for (const title of ['Prices', price, 'p'.repeat(100), 'p'.repeat(140), spaced]) { eq(back([sent(title)]), [sent(title)]); eq(back([`## ${sent(title)}`]), [sent(title)]); eq(back([title]), [sent(title)], 'also when Claude writes more of it'); }
+  eq(back([price, price.toUpperCase(), `${price.slice(0, 60)}ar`]), [price, `${price.slice(0, 60)}ar`], 'the same one twice counts once, and one that only begins the same is another');
+});
 t('what fits in a profile box goes along whole when Claude works on a prompt', () => { const of = (length) => { const text = 'p'.repeat(length), [p] = Prompter.readJob({ mode: 'create', text: 'x', profiles: [{ kinds: ['business'], facts: text, signer: 'Ana', samples: 'Hi', more: [{ title: 'Prices', text }] }] }).profiles; eq(Object.keys(p), ['kinds', 'facts', 'more']); return [p.facts.length, p.more[0].text.length]; }; eq(of(6000), [6000, 6000]); eq(of(6001), [6000, 6000]); });
 
 const custom = (answer, form = { kinds: ['custom'] }) => Prompter.readAnswer(JSON.stringify({ reply: 'ok', boxes: [], business_name: 'Other Plumbing', business_site: 'other.com', ...answer }), Prompter.readJob({ mode: 'business', form, talk: [person('x')] }));

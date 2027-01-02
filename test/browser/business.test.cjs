@@ -114,6 +114,50 @@ test('Fill in anyway names what was too long as well, and Undo takes back only w
   assert.equal(await r.p.locator('.notice.wrong').count(), 0); assert.match((await notes(r)).at(-1), /^Claude's version was too long/); assert.equal(await field(r, 'facts').inputValue(), 'Open Saturdays');
 }));
 
+// Sections of their own, as [heading, text], and a change Claude makes to one under the heading it was sent.
+const PRICE = 'What to say when a customer complains about the price of a job', LONGER = `${PRICE}, in an email, on the phone, or at the door after the work is done`, TWIN = `${LONGER.slice(0, 100)} by text message`;
+const sections = (r) => r.p.locator('.own').evaluateAll((all) => all.map((x) => [x.querySelector('input').value, x.querySelector('textarea').value]));
+const having = (...list) => rivera({ more: list.map(([title, text], i) => ({ id: `m${i}`, title, text })) }), change = (title, text, more = {}) => found([box('other', text, { title, replace: true, ...more })]);
+const sentHeadings = async (r) => JSON.parse((await last(r)).messages[0].content).form.more.map((x) => x.title);
+
+for (const [what, title] of [['62 characters', PRICE], ['more than 100 characters', LONGER]]) test(`[P0] Claude changes and removes the section with a heading of ${what}, and Undo brings it back in its place`, withLibrary(having(['Hours', 'Open Saturdays'], [title, 'Explain the quote'], ['Parking', 'In the back']), async (r) => {
+  await openRivera(r);
+  const as = (text) => [['Hours', 'Open Saturdays'], [title, text], ['Parking', 'In the back']], heading = title.slice(0, 100);
+  await r.answer(change(heading, 'Explain the quote, offer a payment plan')); await tell(r, 'add a payment plan', true);
+  assert.equal((await sentHeadings(r))[1], heading); assert.deepEqual(await sections(r), as('Explain the quote, offer a payment plan')); assert.deepEqual(await notes(r), [`Filled in: ${title}.`]);
+  await r.button('Undo').click(); await r.wait(150); assert.deepEqual(await sections(r), as('Explain the quote'));
+  await r.answer(change(heading, '')); await tell(r, 'take that section out');
+  assert.deepEqual(await sections(r), [as()[0], as()[2]]); assert.equal((await notes(r)).at(-1), `Taken out: ${title}.`);
+  await r.button('Undo').click(); await r.wait(150); assert.deepEqual(await sections(r), as('Explain the quote'));
+  await r.answer(change(heading, 'Offer a payment plan')); await tell(r, 'only the payment plan');
+  await r.button('Save').click(); await r.wait(); assert.deepEqual((await r.store()).voices[0].more.map((x) => [x.title, x.text]), as('Offer a payment plan'));
+}));
+
+test('[P0] two sections whose long headings begin the same both stay as they are, and the note says so', withLibrary(having([LONGER, 'Explain the quote'], [TWIN, 'Call them back']), async (r) => {
+  await openRivera(r);
+  const both = [[LONGER, 'Explain the quote'], [TWIN, 'Call them back']], heading = LONGER.slice(0, 100);
+  await r.answer(change(heading, 'Offer a payment plan')); await tell(r, 'add a payment plan', true);
+  assert.deepEqual(await sentHeadings(r), [heading, heading]); assert.deepEqual(await sections(r), both); assert.deepEqual(await notes(r), [`Left as you wrote it: ${heading}.`]);
+  await r.answer(change(heading, '')); await tell(r, 'take it out'); assert.deepEqual(await sections(r), both); assert.equal(await r.button('Undo').count(), 0);
+  // Taking one of them out by hand while Claude works doesn't say which one Claude meant.
+  await r.answer(change(heading, 'Offer a payment plan'), { delay: 60 }); await r.p.locator('#pl-say').fill('add it now'); await r.p.keyboard.press('Enter'); await r.wait(200);
+  await r.p.locator('.own').first().getByRole('button').click(); await r.p.locator('.turn.live').waitFor({ state: 'detached' }); await r.wait(200);
+  assert.deepEqual(await sections(r), [both[1]]);
+}));
+
+test('a section whose whole heading is the one Claude used goes before a longer one that begins the same', withLibrary(having([LONGER, 'Explain the quote'], [LONGER.slice(0, 100), 'Call them back']), async (r) => {
+  await openRivera(r);
+  await r.answer(change(LONGER.slice(0, 100), 'Call them back today')); await tell(r, 'call them the same day', true);
+  assert.deepEqual(await sections(r), [[LONGER, 'Explain the quote'], [LONGER.slice(0, 100), 'Call them back today']]);
+}));
+
+test('a long heading still finds its section when it is renamed while Claude works, and what was typed there stays', withLibrary(having([LONGER, 'Explain the quote']), async (r) => {
+  await openRivera(r);
+  const during = async (text, by) => { await r.answer(change(LONGER.slice(0, 100), text), { delay: 60 }); await r.p.locator('#pl-say').fill('add a payment plan'); await r.p.keyboard.press('Enter'); if (await r.button('I agree, send it').count()) await r.button('I agree, send it').click(); await r.wait(200); await by(); await r.p.locator('.turn.live').waitFor({ state: 'detached' }); await r.wait(200); };
+  await during('Offer a payment plan', () => r.p.locator('.own textarea').fill('Say sorry first')); assert.deepEqual(await sections(r), [[LONGER, 'Say sorry first']]); assert.equal((await notes(r)).at(-1), `Left as you wrote it: ${LONGER}.`);
+  await during('Offer a payment plan', () => r.p.locator('.own input').fill('Price complaints')); assert.deepEqual(await sections(r), [['Price complaints', 'Offer a payment plan']]);
+}));
+
 test('a long search that comes back in parts is carried on, with everything given back as it was', withLibrary({}, async (r) => {
   await form(r, found([box('does', 'Drains', { from: SITE })]), { pages: [SITE], pause: true });
   await tell(r, 'look us up', true);

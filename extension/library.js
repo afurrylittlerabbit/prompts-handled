@@ -1536,8 +1536,11 @@
     const boxed = (k) => !custom || ['name', 'signer', 'samples'].includes(k) || data[k].trim(), known = (title) => PLData.VOICE_FIELDS.find(([k, label]) => same(label, title) && boxed(k))?.[0];
     for (let x of a.boxes) {
       if (x.box === 'other' && known(x.title) && !data.more.some((s) => same(s.title, x.title))) x = { ...x, box: known(x.title) }; else if (x.box !== 'other' && !boxed(x.box)) x = { ...x, box: 'other', title: labelOf(x.box) };
-      const own = x.box === 'other' ? data.more.find((s) => same(s.title, x.title)) ?? data.more.find((s) => s.id === sent.more.find((y) => same(y.title, x.title))?.id) : null, name = x.box === 'other' ? own?.title ?? x.title : labelOf(x.box);
+      // Claude only got the first 100 characters of a heading (readJob), so a longer one is found by those, after a whole heading that matches.
+      const near = x.box === 'other' ? sent.more.filter((y) => same(y.title.slice(0, 100), x.title)) : [], one = near.length === 1 ? near[0] : null;
+      const own = x.box === 'other' ? data.more.find((s) => same(s.title, x.title)) ?? data.more.find((s) => s.id === (sent.more.find((y) => same(y.title, x.title)) ?? one)?.id) : null, name = x.box === 'other' ? own?.title ?? x.title : labelOf(x.box);
       if (x.long) { long.push(`${name} (limit ${x.long.toLocaleString()} characters)`); continue; }
+      if (!own && near.length > 1 && near.some((y) => y.title.length > 100)) { left.push(name); continue; }      // two begin the same, and Claude can't say which one it means
       const old = x.box === 'other' ? own?.text ?? '' : data[x.box], then = x.box === 'other' ? (own && sent.more.find((s) => s.id === own.id)?.text) ?? '' : sent[x.box];
       if (old === x.text && (x.text || !own)) continue;
       if (old.trim() && (!x.replace || old !== then)) { left.push(name); continue; }
