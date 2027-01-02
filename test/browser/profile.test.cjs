@@ -83,3 +83,77 @@ test('a profile made from a prompt is attached to that prompt, and the business 
   await field(r, 'name').fill('Our blog voice'); await r.button('Business', { exact: true }).click(); await r.button('Save', { exact: true }).click(); await r.wait();
   assert.match(await r.p.locator('.att').innerText(), /Our blog voice/); const s = await r.store(); assert.equal(s.voiceId, 'v1'); assert.deepEqual(s.voices[1].kinds, ['voice']);
 }));
+
+// ---------- a custom profile ----------
+const pressed = async (r) => { const on = []; for (const k of ['Business', 'Persona', 'Brand voice', 'Custom']) if (await r.button(k, { exact: true }).getAttribute('aria-pressed') === 'true') on.push(k); return on; };
+const sections = (r) => r.p.locator('.own').evaluateAll((all) => all.map((x) => [x.querySelector('input').value, x.querySelector('textarea').value]));
+const own = (title, text, more = {}) => box('other', text, { title, ...more });
+const made = (boxes, more = {}) => found(boxes, { business_name: '', business_site: '', kinds: ['custom'], reply: 'Done.', ...more });
+const biz = { seed: { ...two.seed, voices: [BUSINESS] } };
+
+test('a custom profile is made by hand without a key, leaves the business picked, and goes along with a prompt', withLibrary(biz, async (r) => {
+  await r.open(); await openPrompt(r); await r.button('Attach a profile').click(); await r.wait();
+  await r.button('Custom', { exact: true }).click(); assert.deepEqual(await pressed(r), ['Custom']);
+  assert.deepEqual(await r.p.locator('.biz [id^=pl-voice-]').evaluateAll((all) => all.map((x) => x.id)), ['pl-voice-name'], 'a name and nothing else');
+  await r.p.getByText('Tell Claude what this profile is for, or add sections yourself.').waitFor();
+  await r.button('Custom', { exact: true }).click(); await r.p.getByText('A profile is at least one of these.').waitFor(); assert.deepEqual(await pressed(r), ['Custom']);
+  await r.button('Save', { exact: true }).click(); await r.p.getByText('Give it a name before saving.').waitFor();
+  await field(r, 'name').fill('Review replies'); await r.button('Add a section').click(); await r.p.keyboard.type('Website'); await r.p.keyboard.press('Tab'); await r.p.keyboard.press('Tab'); await r.p.keyboard.type('Always link to it');
+  assert.equal(await r.p.getByText('Tell Claude what this profile is for').count(), 0);
+  await r.button('Save', { exact: true }).click(); await r.wait();
+  const s = await r.store(); assert.equal(s.voiceId, 'v1'); assert.deepEqual([s.voices[1].kinds, s.voices[1].more.map((x) => [x.title, x.text])], [['custom'], [['Website', 'Always link to it']]]);
+  await r.button(/^Save and put in chat/).or(r.button(/^Put in chat/)).first().click(); await r.wait(600);
+  const text = await r.box(); assert.match(text, /# Business and brand voice: Rivera Plumbing.*# Profile: Review replies ## Website Always link to it.*Say hello\./); assert.equal(await r.sent(), 0);
+  // It opens again as it was, and its menu says what it is.
+  await r.open(); await r.p.keyboard.press('Alt+KeyV'); await r.wait(); await r.button('Edit Review replies').click(); await r.wait();
+  assert.deepEqual(await pressed(r), ['Custom']); assert.deepEqual(await sections(r), [['Website', 'Always link to it']]);
+}));
+
+test('Claude builds a custom profile from a chat, with its own sections and nothing else', withLibrary(biz, async (r) => {
+  await r.open(); await r.claude(made([])); await openPrompt(r); await r.button('Attach a profile').click(); await r.wait(); await r.button('Custom', { exact: true }).click(); await r.wait(150);
+  assert.match(await r.p.locator('#pl-say').getAttribute('placeholder'), /how we answer reviews/); assert.equal(await r.button('Look up my business').count(), 0); assert.doesNotMatch(await r.p.locator('.uses').innerText(), /for a business/);
+  // A box it shouldn't have used becomes a section, and a business it mentions stops nothing.
+  await r.answer(made([box('name', 'Review replies'), own('Rules', 'Never argue'), own('Website', 'Link to it'), box('tone', 'Short and warm')], { business_name: 'Other Plumbing', business_site: 'other.com' })); await tell(r, 'rules for answering reviews: never argue, short and warm, link to our website', true);
+  const sent = await last(r), { form } = JSON.parse(sent.messages[0].content); assert.match(sent.system[0]?.text ?? sent.system, /This is a custom profile\.[^]*a plain chat/); assert.deepEqual([form.kinds, form.kinds_chosen, form.more], [['custom'], true, []]);
+  assert.ok(!JSON.stringify(sent.messages).includes('Rivera'), 'the business it is made beside is not sent');
+  assert.equal(await field(r, 'name').inputValue(), 'Review replies'); assert.deepEqual(await sections(r), [['Rules', 'Never argue'], ['Website', 'Link to it'], ['How it sounds', 'Short and warm']]); assert.equal(await field(r, 'site').count() + await field(r, 'tone').count(), 0); assert.deepEqual(await pressed(r), ['Custom']);
+  // Change one, rename one.
+  await r.answer(made([own('How it sounds', 'Short, warm and plain', { replace: true }), own('Website', '', { replace: true }), own('Links', 'Link to it')])); await tell(r, 'sound plain too, and call the website one Links');
+  assert.deepEqual(await sections(r), [['Rules', 'Never argue'], ['How it sounds', 'Short, warm and plain'], ['Links', 'Link to it']]);
+  await r.button('Undo').click(); await r.wait(150); assert.deepEqual(await sections(r), [['Rules', 'Never argue'], ['Website', 'Link to it'], ['How it sounds', 'Short and warm']]);
+  for (const [name, how] of [['Quick interview', /This is a custom profile\.[^]*a quick interview/], ['Grill me', /This is a custom profile\.[^]*grill them/]]) { await r.answer(made([], { reply: 'Who reads these?' })); await r.button(name, { exact: true }).click(); await r.wait(600); const x = await last(r); assert.match(x.system[0]?.text ?? x.system, how); }
+  await r.button('Save', { exact: true }).click(); await r.wait(); const s = await r.store(); assert.equal(s.voiceId, 'v1'); assert.deepEqual(s.voices[1].kinds, ['custom']);
+  // Who works on the prompt hears the sections.
+  await r.answer({ reply: 'Done.', changed: true, title: '', prompt: 'Say hi.' }); await r.p.locator('#pl-say').fill('shorter'); await r.p.keyboard.press('Enter'); await r.wait(600);
+  assert.deepEqual(JSON.parse((await last(r)).messages[0].content).profiles[1], { kinds: ['custom'], name: 'Review replies', more: [{ title: 'Rules', text: 'Never argue' }, { title: 'Website', text: 'Link to it' }, { title: 'How it sounds', text: 'Short and warm' }] });
+}));
+
+test('sections can be written and renamed by hand while Claude works on the same custom profile', withLibrary({}, async (r) => {
+  await form(r, made([])); await r.button('Custom', { exact: true }).click(); await r.button('Add a section').click(); await r.p.keyboard.type('Rules'); await r.p.locator('.own textarea').fill('Never argue');
+  await r.answer(made([own('Rules', 'Never argue, say thanks', { replace: true }), own('Length', 'Two sentences')]), { delay: 60 }); await r.p.locator('#pl-say').fill('also say thanks, in two sentences'); await r.p.keyboard.press('Enter'); await r.button('I agree, send it').click(); await r.wait(200);
+  await r.p.locator('.own input').fill('House rules'); await r.button('Add a section').click(); await r.p.keyboard.type('Signed'); await r.p.locator('.own textarea').nth(1).fill('The team');
+  await r.p.locator('.turn.claude:not(.live)').waitFor(); await r.wait(200);
+  assert.deepEqual(await sections(r), [['House rules', 'Never argue, say thanks'], ['Signed', 'The team'], ['Length', 'Two sentences']]);
+  await r.button('Undo').click(); await r.wait(150); assert.deepEqual(await sections(r), [['House rules', 'Never argue'], ['Signed', 'The team']]);
+}));
+
+test('who signs keeps its own box in a custom profile, so it stays out when Claude works on a prompt', withLibrary({}, async (r) => {
+  await form(r, made([box('name', 'Review replies'), own('Who signs', 'Ana Rivera, owner')])); await r.button('Custom', { exact: true }).click(); await tell(r, 'Ana signs them', true);
+  assert.equal(await field(r, 'signer').inputValue(), 'Ana Rivera, owner'); assert.deepEqual(await sections(r), []);
+}));
+
+test('going from one kind to another and back loses nothing, and Claude can make a profile custom', withLibrary({}, async (r) => {
+  await form(r, made([])); await field(r, 'does').fill('Drains and leaks'); await r.button('Custom', { exact: true }).click();
+  assert.equal(await field(r, 'does').inputValue(), 'Drains and leaks', 'a filled box stays in sight'); assert.equal(await field(r, 'sells').count(), 0);
+  await r.button('Add a section').click(); await r.p.keyboard.type('How it sounds'); await r.p.locator('.own textarea').fill('Plain');
+  await r.button('Persona', { exact: true }).click(); await r.button('Business', { exact: true }).click(); assert.deepEqual(await pressed(r), ['Business', 'Persona']);
+  assert.equal(await field(r, 'does').inputValue(), 'Drains and leaks'); assert.deepEqual(await sections(r), [['How it sounds', 'Plain']]);
+  await r.answer(made([own('How it sounds', 'Plain and short', { replace: true })])); await tell(r, 'no, make it a custom one, and sound short', true);
+  assert.deepEqual(await pressed(r), ['Custom']); assert.deepEqual(await sections(r), [['How it sounds', 'Plain and short']]); assert.match(await r.p.locator('.log').innerText(), /This is now: Custom\./);
+  await r.button('Undo').click(); await r.wait(150); assert.deepEqual(await pressed(r), ['Business', 'Persona']); assert.deepEqual(await sections(r), [['How it sounds', 'Plain']]);
+}));
+
+test('a custom profile with only a name is saved, and the message says what is missing', withLibrary({}, async (r) => {
+  await r.open(); await r.button('Add a profile').first().click(); await r.wait(); await r.button('Custom', { exact: true }).click(); await field(r, 'name').fill('Review replies'); await r.button('Save', { exact: true }).click();
+  await r.p.getByText('Saved. Review replies goes into your prompts from now on. It has no sections yet, so Claude only gets its name.').waitFor(); assert.deepEqual((await r.store()).voices[0].kinds, ['custom']);
+}));

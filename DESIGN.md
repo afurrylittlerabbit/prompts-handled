@@ -131,7 +131,7 @@ The logo is the icon redrawn at 23px, then the name in the system face at 15, se
 - **Main button:** filled near-black, off-white in dark, named for the next step. On a prompt it is always at the bottom right. Elsewhere it sits with what it acts on.
 - **Rows:** title, then what the prompt asks for. The selected row is tinted, with a thin edge, and Enter uses it.
 - **Document:** the finished prompt as it goes into the chat. Codes are never shown outside the text editor.
-- **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words.
+- **Choices:** the kinds of a profile and the ways to build one are buttons. A picked one has the tinted ground and a dark edge, and heavier words. Business, Persona and Brand voice can be picked together. Custom stands alone.
 - **Switch:** Dark mode, among the options below the folders. Off is an outlined track with an edge-colored thumb, on is filled near-black, off-white in dark. It shows the look on screen, also when nobody picked it. The way back to following Claude is in Settings.
 - **Model button:** small and quiet, under the message box, so the box and Send stay as they are. On a new prompt it sits beside Write it for me. Its menu opens upward with three short rows: the name, its price mark and a check on the picked one.
 - **Type of prompt:** above the message box on a new prompt, and nowhere else. An outlined button with the picked name, and a short line that says when to pick it. Its list floats above the panel, so all seven fit in a narrow or low window: name, that same line, and a check on the picked one. Picking one puts the cursor back in the message box.
