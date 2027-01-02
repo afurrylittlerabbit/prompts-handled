@@ -11,6 +11,16 @@
 const PLData = (() => {
   const vars = typeof PLVars === 'undefined' ? require('./variables.js') : PLVars;
   const KEEP = 50;                // earlier versions kept per prompt
+  // The types of prompt Claude can write: id, name, and when to pick it. What each one changes is in TYPES in prompter.js.
+  const PROMPT_TYPES = [
+    ['auto', 'Auto', 'Claude picks what fits best'],
+    ['writing', 'Writing', 'Emails, posts, proposals and reports'],
+    ['research', 'Research', 'Find facts and compare options'],
+    ['code', 'Coding', 'Write or fix software, scripts or formulas'],
+    ['design', 'Website or design', 'A web page, flyer, slides or graphic'],
+    ['job', 'Multi-step job', 'A long or repeating job Claude does itself'],
+    ['agent', 'Create an agent', 'A reusable helper, or a team of them'],
+  ];
   // A profile can be one of these or several at once. One saved before there were kinds is a business with its brand voice.
   const KIND_NAMES = { business: 'Business', persona: 'Persona', voice: 'Brand voice' };
   const OLD_KINDS = ['business', 'voice'];
@@ -412,6 +422,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { VOICE_FIELDS, KIND_NAMES, kindsOf, kindName, formOf, markdown, inFront, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, backupOf, nextBackup, copies, when, readBackup, addBackup, mergeVersions, KEEP };
+  return { PROMPT_TYPES, VOICE_FIELDS, KIND_NAMES, kindsOf, kindName, formOf, markdown, inFront, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, backupOf, nextBackup, copies, when, readBackup, addBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

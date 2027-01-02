@@ -31,6 +31,17 @@ test('every answer format sent to Claude is strict: all fields required, no othe
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
   for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
+test('every type of prompt on screen has its own instructions, and only a new prompt uses them', () => {
+  const Prompter = require(path.join(ext, 'prompter.js')), { PROMPT_TYPES } = require(path.join(ext, 'data.js')), ids = Object.keys(Prompter.TYPES), ask = (job) => Prompter.build(Prompter.readJob({ text: 'x', folders: [], ...job }));
+  assert.deepEqual(PROMPT_TYPES.map(([id]) => id), ['auto', ...ids.filter((id) => id !== 'general')]);
+  const used = (job) => ids.filter((id) => ask(job).system.includes(Prompter.TYPES[id]));
+  for (const id of ids) assert.deepEqual(used({ mode: 'create', kind: id }), [id]);
+  for (const kind of ['auto', undefined, 'planning', 'toString']) assert.deepEqual(used({ mode: 'create', kind }), ids, `${kind} lets Claude pick`);
+  assert.deepEqual(ask({ mode: 'create' }).schema.properties.kind.enum, ids);
+  for (const job of [{ mode: 'improve', kind: 'design' }, { mode: 'chat', kind: 'design', title: 't', talk: [{ from: 'person', text: 'y' }] }]) assert.deepEqual(used(job), []);
+  assert.deepEqual(ask({ mode: 'improve' }).schema.properties.kind.enum, Object.keys(Prompter.KINDS));
+  for (const words of [...Object.values(Prompter.TYPES), ...PROMPT_TYPES.flat()]) assert.doesNotMatch(words, /\u2014/);
+});
 test('Settings offers exactly the models the extension can use, with the same price marks, and marks the standard one', () => {
   const Claude = require(path.join(ext, 'claude.js')), page = read('extension/settings.html'), shown = [...page.matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b> <span class="price" aria-hidden="true">(\$+)<\/span>( <i>Standard choice<\/i>)?/g)];
   assert.equal(shown.length, page.match(/name="model"/g).length, 'every model on the page was read');

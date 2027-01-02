@@ -1,7 +1,21 @@
 // What we ask an AI for when it creates or improves a prompt, and how its answer is checked.
 // Nothing here knows which AI is used. That is claude.js.
 const Prompter = (() => {
-  // Each kind changes how the prompt is written. Their names on screen are in data.js.
+  // The types a person can pick for a new prompt, and how each one is written. Their names on screen are PROMPT_TYPES in data.js.
+  // `general` has no name there: it is what Auto falls back on. The sources are in docs/decisions.md.
+  const TYPES = {
+    writing: `Something people will read, such as an email, post, proposal or report. Say who will read it, how they know the sender, what they care about, and what they should do afterwards. Give a length that suits the form, such as one page, unless it must be a complete record. Leave a place for the facts. Ask for names, figures, dates, quotes and results to come only from what was given, never made stronger, with a visible gap where one is missing. When it draws on notes or messages, ask to leave out anything not meant for the reader. To match an earlier piece, leave a place for it and ask for its style, not its sentences. Ask for a short list, after the piece, of what to check.`,
+    research: `Finding facts out and comparing them. State the exact question in precise terms, with the place, period, and people or products it concerns, and the parts a complete answer must cover. Name the kinds of sources to prefer. When the facts are on the web, ask for a web search and for the pages relied on to be opened and read, not only their search previews. In the note, say to check that web search is on. Ask for a second, independent source only for the few facts that matter most, and for the search to stop once each part has a good source. Ask that conclusions go no further than the sources show, and that any disagreement between sources, and anything that could not be found, is said plainly.`,
+    code: `Software work: writing, fixing or changing a program, script or spreadsheet formula. Say where it will run, what it works on, and how the person will know it works. Leave a place for existing code and error messages. For a fix, say what happens now and what should happen instead, and give any suspected cause as a guess to check. For a change, ask to keep as much of the existing code as possible and suggest other improvements instead of making them. When an example is given, ask for a solution that works for all valid input. Ask for one real check after the last edit, its result, and a note of anything assumed or not checked. Leave out demands for total certainty or several versions, which only add work.`,
+    design: `Something people look at, such as a web page, flyer, slides or graphic. State its main purpose, what it must show and how that should be arranged. If it may be seen on a phone, ask for readable text and nothing cut off there. Give a definite look that comes from the subject: a named style, colors and kind of lettering, with a place for brand colors. "Clean" or "modern" says too little. If a look should be avoided, name the exact pattern, because "don't look generic" only swaps one default for another. Leave a place for real facts, and ask for a marked gap where a review, name or number is missing. Unless speed matters more, end with "Make visuals look better." It takes longer but improves most visuals.`,
+    job: `A long job Claude carries out itself over many steps, with files, tools or websites, once or on a schedule. State the end result, and what finished means in a way Claude can check, such as a row for every customer. Say what it may open and change, and what to leave alone. Ask it to finish the whole job, choose sensibly on small details, and ask only before risky or permanent steps, naming each one. If one part is blocked, it does the rest. An empty, outdated or unreachable source is reported as missing. End with a report of what changed, failed, was assumed or wasn't checked. On a schedule, say nobody can answer, and have payments, messages and deletions prepared for the person instead. Each run starts fresh, so include everything needed. Variables are filled in once: make none for what changes between runs. For several businesses, use one variable listing them, not {{Website}}, and set "business" to false. In the note, say scheduling is set up separately.`,
+    agent: `Making a reusable helper with its own standing instructions, or a team of them. The chat only writes instructions and the person sets it up, so ask for one finished text per helper to paste into a project's instructions, unless they name another place. Leave a place for their own rules and past examples. Ask for questions about missing rules first, and marked gaps instead of guesses. Each text must stand alone, with the business facts it needs, because the helper won't see this chat. It holds the job and its limits, how to do it, the tools it may use, what a good result looks like, the exact cases to hand to a person, what to do when information is missing, and one example that follows every rule. Leave out general knowledge. Ask for test requests. Plan one helper unless a team is wanted or parts can be done separately. For a team, say what each receives, passes on and checks, and that the person carries results between projects.`,
+    general: `Anything with one clear answer that the six types above don't cover, such as an explanation, advice, a plan or a summary. For advice or a plan, leave one place for the facts of the case: what is going on, the numbers, the limits, any deadline, and what has been tried. Ask Claude to point out where its answer depends on something it wasn't told. For a summary, say which points have to be kept.`,
+  };
+  const CHOOSE = `The person hasn't picked a type, so first choose the one below that fits best, going by what they will have when the work is done, not by a single word in the request or a step along the way. When two seem to fit, the finished result decides: researching competitors and writing a report is "research", building a landing page is "design", a bot that answers customers is "agent", and checking reviews every Monday and emailing a summary is "job". When none of the six clearly fits, use "general" instead of forcing one. Then follow only the type you chose.`;
+  const typeRules = (type) => (TYPES[type] ? `The person picked the type "${type}". ${TYPES[type]}` : `${CHOOSE}\n${Object.entries(TYPES).map(([id, how]) => `- ${id}: ${how}`).join('\n')}`);
+
+  // For Make it better, where nobody picks a type.
   const KINDS = {
     standard: `One everyday task with one clear result. Keep it short: what to do, the facts needed to do it well, and what the answer should look like. A few plain sentences are often enough.`,
     research: `Finding things out. State the exact question, why it matters, and what a complete answer must cover. Say which kinds of sources count and how recent they must be. Ask for important claims to be checked against more than one independent source, with a link beside each. Ask for facts, conclusions and guesses to be kept apart, and for anything that could not be found or that sources disagree on to be said openly. Tell Claude it can stop once each part has a good source. Say how to lay out the findings, with the answer first.`,
@@ -201,9 +215,9 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     const input = job.mode === 'create' ? { need: job.text, ...known, folders: job.folders }
       : { prompt: job.text, wish: job.wish, ...known, folders: job.folders, ...(asking ? {} : { answers: job.answers }) };
     return {
-      system: `${BASICS}\n\n${MATERIAL}\n\nThe kind of prompt decides how you write it. ${kindRules(job.kind)}\n\nYour task: ${task}`,
+      system: `${BASICS}\n\n${MATERIAL}\n\nThe kind of prompt decides how you write it. ${job.mode === 'create' ? typeRules(job.kind) : kindRules(job.kind)}\n\nYour task: ${task}`,
       input: JSON.stringify(input, null, 1),
-      schema: { type: 'object', properties: Object.fromEntries(names.map((k) => [k, FIELDS[k]])), required: names, additionalProperties: false },
+      schema: { type: 'object', properties: Object.fromEntries(names.map((k) => [k, k === 'kind' && job.mode === 'create' ? { ...FIELDS.kind, enum: Object.keys(TYPES) } : FIELDS[k]])), required: names, additionalProperties: false },
       effort: 'medium',
       // Room for thinking and for a prompt somewhat longer than the one that came in.
       maxTokens: Math.min(64000, 16000 + Math.ceil(job.text.length * 0.8)),
@@ -234,7 +248,7 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     if (typeof raw.text !== 'string' || !raw.text.trim() || raw.text.length > LIMITS.text) return null;
     if (raw.mode === 'chat') return { mode: 'chat', text: raw.text, title: str(raw.title, 200), ...known, talk };
     return {
-      mode: raw.mode, text: raw.text.trim(), ...known, kind: Object.hasOwn(KINDS, raw.kind) ? raw.kind : 'auto', wish: str(raw.wish, LIMITS.wish).trim(), mayAsk: raw.mayAsk === true,
+      mode: raw.mode, text: raw.text.trim(), ...known, kind: Object.hasOwn(raw.mode === 'create' ? TYPES : KINDS, raw.kind) ? raw.kind : 'auto', wish: str(raw.wish, LIMITS.wish).trim(), mayAsk: raw.mayAsk === true,
       folders: (Array.isArray(raw.folders) ? raw.folders : []).slice(0, LIMITS.folders).map((f) => str(f, 200)).filter(Boolean),
       answers: (Array.isArray(raw.answers) ? raw.answers : []).slice(0, 3).map((a) => ({ question: str(a?.question, 500), answer: str(a?.answer, LIMITS.answer).trim() })),
     };
@@ -279,7 +293,7 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     }
     const prompt = typeof a.prompt === 'string' ? a.prompt.replace(/\r\n?/g, '\n').trim() : '';
     if (!prompt) return null;
-    return { prompt, title: line(a.title, 80), folder: job.folders.find((f) => f.toLowerCase() === line(a.folder, 200).toLowerCase()) ?? line(a.folder, 100), business: a.business !== false, note: line(a.note, 600), kind: Object.hasOwn(KINDS, a.kind) ? a.kind : null };
+    return { prompt, title: line(a.title, 80), folder: job.folders.find((f) => f.toLowerCase() === line(a.folder, 200).toLowerCase()) ?? line(a.folder, 100), business: a.business !== false, note: line(a.note, 600), kind: Object.hasOwn(job.mode === 'create' ? TYPES : KINDS, a.kind) ? a.kind : null };
   }
 
   // The part worth showing of an answer that is still arriving: the prompt, or Claude's reply in a chat.
@@ -290,6 +304,6 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     try { return JSON.parse(`"${m[1].replace(/\\(?:u[0-9a-fA-F]{0,3})?$/, (x, at, all) => (/(?:^|[^\\])(?:\\\\)*$/.test(all.slice(0, at)) ? '' : x))}"`); } catch { return ''; }
   }
 
-  return { KINDS, HOW, LIMITS, ACTIONS, BOXES, build, readJob, readAnswer, soFar };
+  return { TYPES, KINDS, HOW, LIMITS, ACTIONS, BOXES, build, readJob, readAnswer, soFar };
 })();
 if (typeof module !== 'undefined') module.exports = Prompter;

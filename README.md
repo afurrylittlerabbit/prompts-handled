@@ -43,5 +43,5 @@ Everything that ships is in `extension/`. There is no build step.
 Open this folder in Claude Code and say what you want in plain words, for example:
 
 ```
-Read docs/next.md, then help me test 2.5.0 on the real claude.ai.
+Read docs/next.md, then help me test 2.6.0 on the real claude.ai.
 ```

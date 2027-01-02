@@ -12,6 +12,8 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **A new persona or brand voice doesn't become the picked profile** when there is one already. It would quietly replace the business in every prompt.
 - **One model for everything, the last one picked.** The owner wanted to switch in any chat without having to keep switching. So there is no model for each chat, and Settings shows the same choice. The price marks (`$`, `$$`, `$$$`) only compare the models. They are never amounts.
 - **The model can't be switched while Claude works in that chat.** What is running keeps its model, and a button that already names the next one would be wrong about it.
+- **Six types of prompt and Auto, only on a new prompt.** The owner approved this list. Sales, marketing, hiring and the like aren't on it: a sales email is Writing, and a bot for customers is Create an agent. Claude still has a general set of instructions for Auto, for what fits none of the six.
+- **Make it better doesn't use the types.** The owner likes that screen as it is, so what it sends stayed the same to the letter. That is why `prompter.js` has both `TYPES` and `KINDS`.
 - **Nothing Claude finds is saved by itself.** Many businesses share a name, and these words go to real customers.
 - **The picked profile is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.
@@ -47,6 +49,20 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The settings page writes the first save, not the background.** When the background did, it held on to the file. Chrome then saw no reason to ask, and access ended with the page.
 - **The file is read before every save.** When it was moved or deleted, Chrome would quietly make a new one, and the person would think their own file was still being updated.
 - **The note about a backup that stopped never shows a time as if it worked.** `at` changes only after the file was written and read back.
+
+## What the types of prompt rest on
+
+Each line in `TYPES` was written from sources of the past year, read on January 2, 2027. Most of them tested developers' set-ups, not people in an ordinary chat, and nobody has measured yet whether picking a type gives better results here. Before changing a line, look for newer evidence. The strongest source for each:
+
+| Type | What it showed | Source |
+|---|---|---|
+| Writing | A rule to add nothing unsupported cut invented claims by 86%, but half of the texts still had one. So it also asks for a list to check | arxiv.org/abs/2608.26171 |
+| Research | Leaving out the scope or exact terms can make the final answer a lot worse. Answers made from search previews only were out of date more often than those from opened pages (6.4% against 1.3%) | arxiv.org/abs/2610.39413, arxiv.org/abs/2610.21731 |
+| Coding | Asking to keep the existing code made changes smaller and a little more often right | arxiv.org/abs/2609.04061 |
+| Website or design | "Make visuals look better" improved most visuals, took longer and used 15 to 40% more. Tested on one model | Anthropic's prompting guide for Opus |
+| Multi-step job | Saying what may be touched raised right outcomes from 25% to 94% in one tool. Leaving out the goal did the most harm | arxiv.org/abs/2611.39420, arxiv.org/abs/2610.18090 |
+| Create an agent | Builders made up missing rules unless told. One helper was the cheapest choice, and nothing beat it on both quality and cost | arxiv.org/abs/2611.40555, arxiv.org/abs/2612.04274 |
+| Auto | Picking by itself did a little worse than being given the right instructions (51% against 55%). So a picked type sends only its own | "How Well Do Agentic Skills Work in the Wild", COLM 2026 |
 
 ## Known limits
 

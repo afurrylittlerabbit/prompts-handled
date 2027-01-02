@@ -2,6 +2,16 @@
 
 What changed for the person using it. Newest first.
 
+## 2.6.0
+
+January 2, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.
+
+**Pick the type of prompt you want**
+- On a new prompt, a list above the message box says what kind of prompt Claude should write: Writing, Research, Coding, Website or design, Multi-step job, or Create an agent.
+- Leave it on **Auto** and Claude picks what fits best.
+- Each type has its own instructions for Claude, based on research and guides from the past year.
+- Everything after that works as before: Fill in, Change with Claude, and Make it better.
+
 ## 2.5.0
 
 January 1, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai, not yet confirmed on the real site or in regular Chrome on Windows or Mac.

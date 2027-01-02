@@ -54,7 +54,7 @@
     if (had && !voiceNow() && view !== 'closed') toast(`${had.name} was deleted in another tab. Pick another profile.`);      // voiceId stays, so it comes back with an Undo there
   }
   // Unfinished prompts are kept too, so a refresh or a closed tab loses nothing. The chat about them isn't.
-  const draftKey = (at) => `draft:${at}`, DRAFT = ['at', 'id', 'title', 'body', 'key', 'folder', 'newFolder', 'business', 'attach', 'saved', 'values', 'input', 'left', 'gone', 'problem'];
+  const draftKey = (at) => `draft:${at}`, DRAFT = ['at', 'id', 'type', 'title', 'body', 'key', 'folder', 'newFolder', 'business', 'attach', 'saved', 'values', 'input', 'left', 'gone', 'problem'];
   // A message Claude hasn't answered yet is kept as typed, because the chat isn't.
   const kindOf = (d, k) => (k === 'input' && (d.run || d.asked) ? [d.asked?.wish || d.talk.findLast((t) => t.from === 'person')?.text, d.input].filter((x) => x?.trim()).join('\n') : d[k]);
   const kept = new Map();
@@ -290,6 +290,8 @@
     /* A low window has no room for another row. */
     @media(max-height:560px){.say{padding-bottom:12px}.say .which{flex:none}.say .which>button{min-height:42px}.say .which .menu{left:auto;right:0;bottom:calc(100% - 18px)}}
     .which .menu{top:auto;bottom:calc(100% + 4px);right:auto;left:0;width:210px}.which .item{min-height:34px;padding-block:4px}.which .end{display:flex;gap:8px;color:var(--soft)}.which .on{width:16px;color:var(--ink);display:grid;place-items:center}
+    .type{position:relative;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.type>button{min-width:176px;text-align:left}.type>.sub{flex:1 1 150px}
+    .type .menu{position:fixed;inset:auto;margin:0;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 24px);color:inherit}.type .item{padding-block:6px}.type .item .grow{font-weight:600}.type .vrow[data-on] .grow{font-weight:700}.type .item .sub{display:block}.type .on{width:16px;flex:none}
     .go{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     .log{flex:1;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}.log>*{flex:none}
     .turn{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}.turn.person{align-self:flex-end;background:var(--hover);border-radius:12px;padding:8px 13px}.turn.note{color:var(--soft);font-size:13px}
@@ -351,6 +353,7 @@
     @media(max-width:760px){
       .home{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.rail{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px;max-width:100%}.rail button{min-width:max-content}.rail{flex-wrap:wrap;max-height:30vh}.rail .tools{flex-direction:row;flex-wrap:wrap;margin:0;padding:0;border:0}
       .rail:has(.folders){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:8px;max-height:none}.rail .tools button{padding-inline:7px}.folders{flex-direction:row;flex-wrap:wrap;max-height:max(80px,16vh);margin-right:-6px}
+      .form textarea.big{min-height:80px}.form:has(.type){gap:12px}
       .desk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}.left{border-right:0;border-bottom:1px solid var(--line)}
       .top{flex-wrap:wrap}.top .name{flex:1 1 calc(100% - 100px)}.top:has(.name)>:is(select,.chip){order:1}.find{flex-basis:100%}.two,.three{grid-template-columns:minmax(0,1fr)}.typing{display:none!important}.top select{max-width:130px}.chip{max-width:190px}}
   `);
@@ -495,14 +498,14 @@
   }
   // Redraws without losing the cursor.
   function keepPlace(draw) {
-    const was = root.activeElement, models = menu?.opener.id === 'pl-model' ? [...menu.querySelectorAll('button')].indexOf(was) : null, id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
+    const was = root.activeElement, from = ['pl-model', 'pl-type'].includes(menu?.opener.id) ? menu.opener.id : null, row = from && [...menu.querySelectorAll('button')].indexOf(was), id = was?.id, at = was?.selectionStart, to = was?.selectionEnd, tops = ['.form', '.log', '.doc', '.biz'].map((s) => [s, root.querySelector(s)?.scrollTop]);
     draw();
     for (const [s, top] of tops) { const el = root.querySelector(s); if (el && top && s !== '.log') el.scrollTop = top; }
     const now = id && root.getElementById(id);
     if (now) { now.focus({ preventScroll: true }); if (at != null) try { now.setSelectionRange(at, to); } catch { /* a menu has no cursor */ } }
-    // Nobody pressed anything, so the models stay open. Otherwise the Enter meant for one would send the message.
-    const b = models !== null && root.getElementById('pl-model');
-    if (b && !b.disabled) { modelMenu(b); menu.querySelectorAll('button')[models]?.focus(); }
+    // Nobody pressed anything, so the models or types stay open. Otherwise the Enter meant for one would send the message.
+    const b = from && root.getElementById(from);
+    if (b && !b.disabled) { if (from === 'pl-type') typeMenu(desk, b); else modelMenu(b); menu.querySelectorAll('button')[row]?.focus(); }
   }
   const toHome = () => { if (desk) { selected = desk.at; desk.parked = true; } const via = view === 'desk' && desk?.via; leaveDesk(); past = null; if (via === 'organize' && talk) return showOrganize(); view = 'home'; render(); root.getElementById('pl-find').select(); };
 
@@ -664,7 +667,7 @@
   const titleOf = (d) => d.title.trim() || firstWords(d.body) || firstWords(d.input) || firstWords(d.talk.find((t) => t.from === 'person')?.text ?? '') || 'New prompt';
   function makeDesk(p, folder) {
     const d = { at: p?.id ?? uid(), id: p?.id ?? null, title: p?.title ?? '', body: p?.body ?? '', key: p?.key ?? null, folder: folder ?? lib.folders[0]?.id ?? NEW_FOLDER, newFolder: lib.folders.length ? null : 'My prompts', business: p?.business !== false, attach: [...(p?.attach ?? [])],
-      values: Object.create(null), typed: 0, tab: p ? 'fill' : 'chat', doc: p ? 'read' : 'edit', talk: [], input: '', run: null, text: '', since: 0, error: null, asked: null, undo: [], redo: [], before: null, cuts: false, naming: null, warned: null, problem: '', past: 0, left: Date.now() };
+      values: Object.create(null), typed: 0, tab: p ? 'fill' : 'chat', doc: p ? 'read' : 'edit', type: 'auto', talk: [], input: '', run: null, text: '', since: 0, error: null, asked: null, undo: [], redo: [], before: null, cuts: false, naming: null, warned: null, problem: '', past: 0, left: Date.now() };
     d.saved = shape(d);
     return d;
   }
@@ -1018,7 +1021,7 @@
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [input, h('div', { className: 'go' }, go, modelButton(d.run)), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run)), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
@@ -1028,6 +1031,34 @@
       h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat', 'your folder names')));
     setTimeout(() => toEnd(), 0);
     return [log, h('div', { className: 'say' }, input, go, modelButton(d.run))];
+  }
+  // What type of prompt Claude should write. Only on a new prompt, and every new one starts on Auto.
+  const typeOf = (d) => PLData.PROMPT_TYPES.find(([id]) => id === d.type) ?? PLData.PROMPT_TYPES[0];
+  function typeButton(d) {
+    const [, name, hint] = typeOf(d), b = btn('', () => typeMenu(d, b), '', { id: 'pl-type', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': `Type of prompt: ${name}`, 'aria-describedby': 'pl-type-hint' });
+    b.append(h('span', { className: 'grow' }, name), icon('down'));
+    return h('div', { className: 'type' }, h('span', { className: 'lbl', 'aria-hidden': 'true' }, 'Type of prompt'), b, h('span', { className: 'sub', id: 'pl-type-hint' }, hint));
+  }
+  function typeMenu(d, opener) {
+    openMenu(opener, PLData.PROMPT_TYPES.map(([id, name, hint]) => {
+      const on = id === typeOf(d)[0], row = item(name, () => pickType(d, id), '', h('span', { className: 'on' }, on && icon('check')));
+      row.querySelector('.grow').append(h('span', { className: 'sub' }, hint));
+      if (on) row.setAttribute('aria-current', 'true');
+      return h('div', { className: 'vrow', 'data-on': on }, row);
+    }), opener.parentElement);
+    if (!menu) return;      // a second press closed it
+    // Above everything, because half a narrow screen is too low for all the types.
+    menu.popover = 'manual'; menu.showPopover();
+    const at = opener.getBoundingClientRect();
+    menu.style.left = `${Math.min(at.left, innerWidth - menu.offsetWidth - 12)}px`;
+    menu.style.top = `${Math.max(12, Math.min(at.bottom + 4, innerHeight - menu.offsetHeight - 12))}px`;
+  }
+  // Changes only the picker, so what was typed and the cursor stay as they are.
+  function pickType(d, id) {
+    pickedAt = performance.now();
+    d.type = id;
+    root.querySelector('.type')?.replaceWith(typeButton(d));
+    root.getElementById('pl-say')?.focus();
   }
   const usesText = (what, more) => (aiReady && !aiReady.ready ? '' : [`Sends ${what} to Claude, using your API key`, aiReady?.model && [' and ', h('span', { className: 'using' }, running()?.model ?? aiReady.model)], `. ${more}`]);
   const NOT_BUSINESS = "No profile is sent.";
@@ -1059,7 +1090,7 @@
     d.talk.push({ from: 'person', text });
     Object.assign(d, { input: '', error: null, text: '', since: Date.now(), asked: null, tab: 'chat' });
     const folders = lib.folders.map((f) => f.name);
-    const job = making ? { mode: 'create', kind: 'auto', text: [...d.talk].filter((t) => t.from === 'person').map((t) => t.text).join('\n\n'), folders }
+    const job = making ? { mode: 'create', kind: typeOf(d)[0], text: [...d.talk].filter((t) => t.from === 'person').map((t) => t.text).join('\n\n'), folders }
       : asked ? { mode: 'improve', kind: 'auto', text: d.body, wish: asked.wish, folders, mayAsk: false, answers: [{ question: asked.questions.join(' ').slice(0, 500), answer: text }] }
         : mode === 'improve' ? { mode: 'improve', kind: 'auto', text: d.body, wish: '', folders, mayAsk: true }
           : { mode: 'chat', title: d.title, text: d.body, talk: sentTalk(d) };

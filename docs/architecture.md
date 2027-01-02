@@ -12,7 +12,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Puts text in Claude's message box. It has to be in the page to reach Claude's editor |
 | `background.js` | background | Toolbar button, settings requests, and every request to Claude |
 | `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for a profile. Its `MODELS` is the only list of model names and price marks |
-| `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers |
+| `prompter.js` | background | What Claude is told, what may be sent (`readJob`), and the shape of its answers. `TYPES` holds the instructions for each type of new prompt, and `KINDS` those for Make it better. The names on screen are `PROMPT_TYPES` in `data.js` |
 | `backup.js` | background and the settings page | Reads and writes the backup file, and keeps Chrome's way into it in its own database (`BackupFile`) |
 | `keystore.js` | background | The API key, encrypted in its own database, the chosen model, and the person's OK (`TERMS`) |
 | `settings.*` | the extension's own page | Adding, testing and removing the key, and picking the model |
