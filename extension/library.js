@@ -1796,7 +1796,12 @@
     if (past) past.saving = false;
     if (!ok) return;
     const d = desks.get(id);
-    if (d) { Object.assign(d, { title: chosen.title, body: chosen.body, before: null, undo: [], redo: [], warned: null }); d.talk.push({ from: 'note', text: 'You went back to an earlier version.' }); d.saved = shape(d); }
+    if (d) {
+      const p = promptOf(id);      // what is stored now. Another tab may have changed or deleted it in the meantime
+      if (p) { Object.assign(d, { title: p.title, body: p.body }); await meetNewer(d); }      // only the profiles, folder and shortcut are left to compare, so nothing is asked
+      Object.assign(d, { title: chosen.title, body: chosen.body, before: null, undo: [], redo: [], warned: null }); d.talk.push({ from: 'note', text: 'You went back to an earlier version.' });
+      d.saved = p ? shape({ ...p, key: p.key ?? null, folder: folderOf(id).id, business: p.business !== false }) : '';      // what else was changed here still counts as not saved
+    }
     if (view === 'past') backToPrompt();
     toast('Done. The version you replaced is in Earlier versions.');
   }

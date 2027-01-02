@@ -230,3 +230,76 @@ test('[P0] a tab that comes back sees every real change it missed, and Undo leav
     const after = await r.store(); assert.deepEqual([after.library, after.voices], [library, voices], what);
   }
 }));
+
+// ---------- going back to an earlier version ----------
+const BETH = { ...BUSINESS, id: 'v2', name: 'Busy Beth' };
+const hello = { seed: { voices: [BUSINESS, BETH], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f1', name: 'Sales', prompts: [P('a', 'Hello', { body: 'Say hello to {{Name}}.' })] }, { id: 'f2', name: 'Jobs', prompts: [] }] }, 'versions:a': [{ at: 5, title: 'Hi', body: 'Say hi to {{Name}}.' }] } };
+const openHello = async ({ p, wait }) => { await p.locator('.row').filter({ hasText: 'Hello' }).locator('.use').click(); await wait(); };
+const toEarlier = async ({ p, button }) => { await button('More', { exact: true }).click(); await button(/^Earlier versions/).click(); await p.locator('.oldtext').waitFor(); };
+const goBack = async (r) => { await toEarlier(r); await r.button('Go back to this version').click(); await r.p.getByText('Done. The version you replaced is in Earlier versions.').waitFor(); await r.wait(); };
+const saveButton = (r) => r.button('Save', { exact: true });
+const stored = async (r) => { const { library, 'versions:a': older } = await r.store(); return { folder: library.folders.find((f) => f.prompts.length)?.id, prompt: library.folders.flatMap((f) => f.prompts)[0], older: older.map((v) => v.body) }; };
+const shown = ({ p }) => p.locator('.right .doc').innerText();
+
+test('[P0] going back to an earlier version keeps the profiles, folder, shortcut and business that were not saved yet', withLibrary(hello, async (r) => {
+  const { p } = r;
+  await r.open(); await openHello(r);
+  await r.button('Attach a profile').click(); await r.button(/^Busy Beth/).click(); await r.wait(150);
+  await p.locator('#pl-include').uncheck(); await p.getByRole('combobox', { name: 'Folder' }).selectOption('f2');
+  await r.button('More', { exact: true }).click(); await r.button('Give it a shortcut').click(); await p.keyboard.press('Alt+KeyJ'); await r.wait();
+  await p.locator('.field').first().fill('Dana');
+  await goBack(r);
+  assert.equal(await r.button('Take off Busy Beth').count(), 1, 'Busy Beth is still attached');
+  assert.equal(await p.locator('#pl-include').isChecked(), false); assert.equal(await p.getByRole('combobox', { name: 'Folder' }).inputValue(), 'f2');
+  assert.match(await shown(r), /Say hi to/); assert.deepEqual(await r.blanks(), ['Dana']);
+  assert.equal(await saveButton(r).count(), 1, 'they still count as not saved');
+  assert.deepEqual(await stored(r), { folder: 'f1', prompt: { id: 'a', title: 'Hi', body: 'Say hi to {{Name}}.', key: null }, older: ['Say hello to {{Name}}.'] });
+  await saveButton(r).click(); await r.wait();
+  assert.deepEqual(await stored(r), { folder: 'f2', prompt: { id: 'a', title: 'Hi', body: 'Say hi to {{Name}}.', key: 'Alt+KeyJ', business: false, attach: ['v2'] }, older: ['Say hello to {{Name}}.'] });
+}));
+
+test('discarding after going back to an earlier version leaves what is stored', withLibrary(hello, async (r) => {
+  await r.open(); await openHello(r);
+  await r.button('Attach a profile').click(); await r.button(/^Busy Beth/).click(); await r.wait(150);
+  await goBack(r); await r.button('More', { exact: true }).click(); await r.button('Discard changes').click(); await r.button('Discard', { exact: true }).click(); await r.wait();
+  assert.equal(await r.p.getByText('Not finished', { exact: true }).count(), 0);
+  await r.p.locator('.row').filter({ hasText: 'Hi' }).locator('.use').click(); await r.wait();
+  assert.match(await shown(r), /Say hi to/); assert.equal(await r.button('Take off Busy Beth').count(), 0); assert.equal(await saveButton(r).count(), 0);
+}));
+
+test('going back to an earlier version with nothing else changed leaves nothing to save, and keeps unsaved text', withLibrary(hello, async (r) => {
+  const { p } = r;
+  await r.open(); await openHello(r); await goBack(r);
+  assert.match(await shown(r), /Say hi to/); assert.equal(await saveButton(r).count(), 0);
+  await p.keyboard.press('Escape'); await r.wait(); assert.equal(await p.getByText('Not finished', { exact: true }).count(), 0);
+  await p.locator('.row').filter({ hasText: 'Hi' }).locator('.use').click(); await r.wait();
+  await r.button('Edit the text', { exact: true }).last().click(); await p.locator('#pl-body').fill('Say good day.'); await goBack(r);
+  assert.match(await shown(r), /Say hello to/); assert.equal(await saveButton(r).count(), 0);
+  assert.deepEqual((await stored(r)).older, ['Say good day.', 'Say hi to {{Name}}.']);
+}));
+
+// What another tab saves while this one is still saving. Chrome's own saving is too quick to get in between, so here it answers later.
+async function meanwhile(r, edit) {
+  const cdp = await r.ctx.newCDPSession(r.p), worlds = []; cdp.on('Runtime.executionContextCreated', ({ context }) => context.origin.startsWith('chrome-extension://') && worlds.push(context.id)); await cdp.send('Runtime.enable');
+  assert.equal(worlds.length, 1);
+  await cdp.send('Runtime.evaluate', { contextId: worlds[0], expression: `{ const area = chrome.storage.local, set = area.set.bind(area); area.set = async (x) => { await set(x); if ('versions:a' in x) await new Promise((done) => setTimeout(done, 800)); }; }` });
+  await toEarlier(r); await r.button('Go back to this version').click(); await r.wait(300);
+  const { library } = await r.store(); edit(library); await r.sw.evaluate((x) => chrome.storage.local.set(x), { library, savedBy: 'other:1' });
+  await r.p.getByText('Done. The version you replaced is in Earlier versions.').waitFor(); await r.wait();
+}
+
+test('[P0] the version gone back to is not lost when another tab changes the prompt at the same time', withLibrary(hello, async (r) => {
+  await r.open(); await openHello(r);
+  await meanwhile(r, ({ folders: [f1, f2] }) => { f2.prompts.push({ ...f1.prompts.pop(), body: 'From the other tab.' }); });
+  assert.match(await shown(r), /Say hi to/); assert.equal(await r.p.getByRole('combobox', { name: 'Folder' }).inputValue(), 'f2', 'only what was changed here differs');
+  await saveButton(r).click(); await r.wait();
+  const { folder, prompt, older } = await stored(r); assert.deepEqual([folder, prompt.body, older[0]], ['f2', 'Say hi to {{Name}}.', 'From the other tab.']);
+}));
+
+test('[P0] the version gone back to is not lost when another tab deletes the prompt at the same time', withLibrary(hello, async (r) => {
+  await r.open(); await openHello(r);
+  await meanwhile(r, ({ folders: [f1] }) => { f1.prompts.pop(); });
+  await r.button('Continue').click(); await r.wait();
+  assert.match(await shown(r), /Say hi to/); await r.p.getByText('This prompt was deleted somewhere else.').waitFor();
+  await saveButton(r).click(); await r.wait(); assert.equal((await stored(r)).prompt.body, 'Say hi to {{Name}}.');
+}));
