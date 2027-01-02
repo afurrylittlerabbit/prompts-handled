@@ -16,7 +16,8 @@
 | `test/browser/model.test.cjs` | Switching between the Claude models and the thinking levels in every chat, and the model in Settings |
 | `test/browser/interview.test.cjs` | Just chat, Quick interview and Grill me for a prompt: starting, switching, stopping, Undo, leaving before there is a prompt, small windows |
 | `test/browser/type.test.cjs` | Picking the type of a new prompt: what each one sends, the keyboard, a refresh, small windows |
-| `test/browser/widget.test.cjs` | The bar above the message box: where it goes, adding, optimizing and exactly what that sends, Undo, dragging, Enter. Also on a page shaped like a Claude Code screen |
+| `test/browser/widget.test.cjs` | The bar above the message box: where it goes, dragging it, what its buttons open and that they send nothing, replacing the message and Undo, Enter. Also on a page shaped like a Claude Code screen |
+| `test/browser/panel.test.cjs` | Dragging the library: the grip, the top bar, the arrow keys, putting it back, other tabs, small windows |
 | `test/browser/insert.test.cjs` | The message box, on the same kind of editor claude.ai uses |
 
 **Writing one:** `withLibrary({ seed, page, dark, size }, async (r) => { ... })` in `test/browser/helpers.cjs` opens the real extension. `r.p` is the page, `r.open()` opens the library, `r.box()` reads Claude's message box, `r.sent()` counts sends, `r.claude(answer)` adds a key and the fake Claude, and `r.calls()` shows exactly what would have been sent. Any error on the page fails the test.

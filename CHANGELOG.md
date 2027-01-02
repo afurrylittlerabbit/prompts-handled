@@ -2,6 +2,31 @@
 
 What changed for the person using it. Newest first.
 
+## 2.8.0
+
+January 2, 2027. Not in the Chrome Web Store yet. Tested on stand-ins for claude.ai and claude.ai/code with a fake Claude, not yet confirmed on the real sites.
+
+**The bar above the message box opens the library's own screens**
+- **Optimize** opens the New prompt screen with your message already in it. Pick how you want it, then press Write it for me. Nothing is sent to Claude before that.
+- **Add to library** opens the prompt screen with your message as the prompt, ready to name and save. If you already have that prompt, it opens the saved one.
+- When nothing is typed, press our icon in the bar to open the library.
+- When you're done, one button saves the prompt and puts it in place of your message. Undo brings your message back. You still press send.
+
+**Drag the library around**
+- Hold the dots at the top left, or the empty part of the top bar. It remembers where you put it, however you open it. Press the dots twice to put it back in the middle.
+
+**Just chat, Quick interview and Grill me, now for prompts too**
+- The same three buttons as in a profile, above the chat of every prompt. Just chat works as before. In the other two, Claude asks you one question at a time and works every answer into the prompt.
+- You can switch at any time, skip a question, use Claude's suggested answer, or stop and use the prompt as it is.
+
+**Thinking level**
+- Next to the model, pick Low, Medium, High or Max. Medium is the standard choice and works as before. High and Max are slower and cost more. It stays on the last one you picked.
+
+**Folders are yours**
+- Claude no longer picks or makes a folder when it writes a prompt. A new prompt goes in the folder shown at the top of the screen. Organize with Claude still helps with folders when you ask.
+
+You'll be asked to agree to what gets sent once more, because a message you optimize is now sent together with the profiles that go with it. Your folder names are no longer sent, except when you organize.
+
 ## 2.7.0
 
 January 2, 2027. Not in the Chrome Web Store yet. Tested on stand-ins for claude.ai and claude.ai/code with a fake Claude, not yet confirmed on the real sites.

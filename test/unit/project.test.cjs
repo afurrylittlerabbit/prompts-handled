@@ -29,7 +29,7 @@ test('Anthropic is the only place anything is sent', () => {
 test('every answer format sent to Claude is strict: all fields required, no others allowed', () => {
   const Prompter = require(path.join(ext, 'prompter.js'));
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
-  for (const job of [{ mode: 'create', text: 'x' }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'improve', text: 'x', once: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['interview', 'grill'].flatMap((how) => [true, false].map((fresh) => ({ mode: 'chat', how, fresh, text: 'x', talk: [{ from: 'person', text: 'y' }] }))), ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
+  for (const job of [{ mode: 'create', text: 'x' }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['interview', 'grill'].flatMap((how) => [true, false].map((fresh) => ({ mode: 'chat', how, fresh, text: 'x', talk: [{ from: 'person', text: 'y' }] }))), ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
 test('Claude neither hears about folders nor picks one when it writes or improves a prompt', () => {
   const Prompter = require(path.join(ext, 'prompter.js'));
@@ -53,18 +53,6 @@ test('every type of prompt on screen has its own instructions, and only a new pr
   for (const job of [{ mode: 'improve', kind: 'design' }, { mode: 'chat', kind: 'design', title: 't', talk: [{ from: 'person', text: 'y' }] }]) assert.deepEqual(used(job), []);
   assert.deepEqual(ask({ mode: 'improve' }).schema.properties.kind.enum, Object.keys(Prompter.KINDS));
   for (const words of [...Object.values(Prompter.TYPES), ...PROMPT_TYPES.flat()]) assert.doesNotMatch(words, /\u2014/);
-});
-test('Optimize sends the message and nothing else, and Make it better is not changed by it', () => {
-  const Prompter = require(path.join(ext, 'prompter.js')), more = { text: 'x', folders: ['Sales'], wish: 'shorter', mayAsk: true, profiles: [{ kinds: ['business'], name: 'Rivera Plumbing' }], answers: [{ question: 'q', answer: 'a' }] }, ask = (job) => Prompter.build(Prompter.readJob({ ...more, ...job }));
-  const once = ask({ mode: 'improve', once: true });
-  assert.deepEqual(JSON.parse(once.input), { prompt: 'x' }); assert.deepEqual(Object.keys(once.schema.properties), ['kind', 'title', 'prompt', 'note']); assert.match(once.system, /Never add a variable/);
-  const plain = ask({ mode: 'improve' }); assert.ok(plain.schema.properties.questions); assert.doesNotMatch(plain.system, /Never add a variable/);
-  for (const job of [{ mode: 'improve', once: 'yes' }, { mode: 'improve', once: false }]) assert.deepEqual(ask(job), plain);
-  assert.deepEqual(ask({ mode: 'create', once: true }), ask({ mode: 'create' }));
-  const read = (prompt, text = 'x') => Prompter.readAnswer(JSON.stringify({ prompt, title: 'T', note: '', kind: 'writing' }), Prompter.readJob({ mode: 'improve', once: true, text })).prompt;
-  assert.equal(read('Hi {{Name}}, {{Tone: kind | firm}}, {{Days = 5}}.'), 'Hi [Name], kind, 5.');
-  assert.equal(read('Fix {{ user.name }} here.', 'why is {{ user.name }} empty'), 'Fix {{ user.name }} here.', 'code the person typed stays');
-  assert.equal(Prompter.soFar('{"prompt":"Hi {{Na', 'improve', { once: true, text: 'x' }), 'Hi ');
 });
 test('Settings offers exactly the models the extension can use, with the same price marks, and marks the standard one', () => {
   const Claude = require(path.join(ext, 'claude.js')), page = read('extension/settings.html'), shown = [...page.matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b> <span class="price" aria-hidden="true">(\$+)<\/span>( <i>Standard choice<\/i>)?/g)];
