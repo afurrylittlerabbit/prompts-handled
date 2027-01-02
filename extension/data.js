@@ -6,6 +6,7 @@
 //   voiceId         the voice picked last
 //   versions:<id>   [{ at, title, body }] earlier versions of one prompt, newest first
 //   savedBy         which tab saved last, so a tab can ignore its own saves coming back
+//   widget          where the bar above Claude's message box was moved to: { x, y, below }, counted from that box. Never in a backup
 //   backup          how the automatic backup is doing: { on, at, name, problem }. Nothing at all until the person was asked. Written by background.js, see backup.js
 // The API key and the chosen model are NOT here, because the script on claude.ai can read this storage. See keystore.js.
 const PLData = (() => {
@@ -21,8 +22,8 @@ const PLData = (() => {
     ['job', 'Multi-step job', 'A long or repeating job Claude does itself'],
     ['agent', 'Create an agent', 'A reusable helper, or a team of them'],
   ];
-  // A profile can be one of these or several at once. One saved before there were kinds is a business with its brand voice.
-  const KIND_NAMES = { business: 'Business', persona: 'Persona', voice: 'Brand voice' };
+  // A profile can be one of the first three or several at once. A custom one stands alone: it has only a name and sections of its own. One saved before there were kinds is a business with its brand voice.
+  const KIND_NAMES = { business: 'Business', persona: 'Persona', voice: 'Brand voice', custom: 'Custom' };
   const OLD_KINDS = ['business', 'voice'];
   // The boxes every profile knows, and the kind each belongs to. Everything else goes in a section of its own.
   const VOICE_FIELDS = [
@@ -31,7 +32,8 @@ const PLData = (() => {
     ['who', 'Who they are', 'persona'], ['wants', 'What they want', 'persona'], ['worries', 'What worries them', 'persona'], ['talks', 'How they talk', 'persona'], ['role', 'How to use this persona', 'persona'],
     ['tone', 'How it sounds', 'voice'], ['use', 'Words to use', 'voice'], ['avoid', 'Words to avoid', 'voice'], ['samples', 'Writing samples', 'voice'],
   ];
-  const kindsOf = (v) => { const some = Object.keys(KIND_NAMES).filter((k) => Array.isArray(v?.kinds) && v.kinds.includes(k)); return some.length ? some : [...OLD_KINDS]; };
+  const kindsOf = (v) => { const some = Object.keys(KIND_NAMES).filter((k) => Array.isArray(v?.kinds) && v.kinds.includes(k)), mixed = some.length > 1 ? some.filter((k) => k !== 'custom') : some; return mixed.length ? mixed : [...OLD_KINDS]; };
+  const isCustom = (v) => kindsOf(v)[0] === 'custom';
   const kindName = (v) => { const all = kindsOf(v).map((k, i) => (i ? KIND_NAMES[k].toLowerCase() : KIND_NAMES[k])); return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]; };
   // The sections a profile has of its own. Anything that isn't one is dropped, so one bad entry can't stop a profile from opening.
   const cleanMore = (list, uid) => (Array.isArray(list) ? list : []).filter((x) => x && (typeof x.title === 'string' || typeof x.text === 'string')).map((x) => ({ id: typeof x.id === 'string' && x.id ? x.id : uid(), title: text(x.title), text: text(x.text) }));
@@ -219,12 +221,12 @@ const PLData = (() => {
     return sites === 'other' ? 'other' : names;
   }
 
-  // The profile as Markdown, a heading for each box. Boxes left empty are left out.
+  // The profile as Markdown, a heading for each box. Boxes left empty are left out. "Custom" would tell Claude nothing, so the heading doesn't say it.
   function markdown(voice) {
     const parts = VOICE_FIELDS.filter(([k]) => !['name', 'samples'].includes(k) && voice[k]?.trim()).map(([k, label]) => [label, voice[k].trim()]);
     for (const x of voice.more ?? []) if (x.text?.trim()) parts.push([x.title?.trim() || 'Notes', x.text.trim()]);
     if (voice.samples?.trim()) parts.push(['Writing samples', `<writing_samples>\n${voice.samples.trim()}\n</writing_samples>`]);
-    return [`# ${kindName(voice)}: ${voice.name?.trim() || 'No name yet'}`, ...parts.map(([label, words]) => `## ${label}\n${words}`)].join('\n\n');
+    return [`# ${isCustom(voice) ? 'Profile' : kindName(voice)}: ${voice.name?.trim() || 'No name yet'}`, ...parts.map(([label, words]) => `## ${label}\n${words}`)].join('\n\n');
   }
   // What goes into the chat, and what {{Voice}} turns into.
   const voiceText = (voice) => `<profile>\n${markdown(voice)}\n</profile>`;
@@ -247,7 +249,7 @@ const PLData = (() => {
   const LEAD = 'Do this for the business described above. Use its facts, and when you write for it, sound like it.';
   const LEAD_MORE = 'Use the profiles above for this. Keep to their facts, write in the brand voice if there is one, and use a persona the way its profile says.';
   // A finished prompt taken back out of the message box: without the profiles that were put in front of it. The first shape is from before they were Markdown.
-  const withoutBusiness = (t) => t.replace(/<business>\s*Business name:[\s\S]*?<\/business>\s*/g, '').replace(/<profile>\s*# (?:Business|Persona|Brand voice)[^\n]*: [\s\S]*?<\/profile>\s*/g, '').replace(LEAD, '').replace(LEAD_MORE, '').trim();
+  const withoutBusiness = (t) => t.replace(/<business>\s*Business name:[\s\S]*?<\/business>\s*/g, '').replace(/<profile>\s*# (?:(?:Business|Persona|Brand voice)[^\n]*|Profile): [\s\S]*?<\/profile>\s*/g, '').replace(LEAD, '').replace(LEAD_MORE, '').trim();
   const addsBusiness = (prompt) => prompt.business !== false && !needsVoice(prompt.body);
   // The profiles that go in front, each once.
   function inFront(prompt, voice, also = []) {
@@ -422,6 +424,6 @@ const PLData = (() => {
     return out;
   }
 
-  return { PROMPT_TYPES, VOICE_FIELDS, KIND_NAMES, kindsOf, kindName, formOf, markdown, inFront, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, backupOf, nextBackup, copies, when, readBackup, addBackup, mergeVersions, KEEP };
+  return { PROMPT_TYPES, VOICE_FIELDS, KIND_NAMES, kindsOf, kindName, isCustom, formOf, markdown, inFront, lostCodes, changes, ACTIONS, catalog, plan, compareBusiness, cleanLibrary, voiceText, aboutBusiness, fromVoice, valueFrom, needsVoice, usesVoice, addsBusiness, withoutBusiness, assemble, finished, search, modernize, modernBody, EXAMPLE, MORE, addVersion, cleanVersions, makeBackup, backupOf, nextBackup, copies, when, readBackup, addBackup, mergeVersions, KEEP };
 })();
 if (typeof module !== 'undefined') module.exports = PLData;

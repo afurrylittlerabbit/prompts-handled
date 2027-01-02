@@ -30,7 +30,7 @@ test('a switch in a prompt chat counts from the next message, also when Send com
 test('the same button is on a new prompt, a new profile in every way, and Organize, with the same choice', withLibrary(own, async (r) => {
   await r.open(); await r.claude({ kind: 'writing', title: 'Quote', folder: 'Mail', business: true, prompt: 'Email {{Name}}.', note: '' });
   await r.button('New prompt').first().click(); await r.wait(); await say(r).fill('an email'); await pick(r, /^Sonnet/);
-  assert.equal(await say(r).inputValue(), 'an email'); await r.p.keyboard.press('Enter'); await agree(r); await r.button('Fill in the blanks').waitFor(); assert.equal(await last(r), SONNET);
+  assert.equal(await say(r).inputValue(), 'an email'); await r.p.keyboard.press('Enter'); await agree(r); await r.button('Fill in the variables').waitFor(); assert.equal(await last(r), SONNET);
   await r.p.keyboard.press('Escape'); await r.wait(); await r.answer({ reply: 'Tidy.', found: [], actions: [] }); await r.button('Organize with Claude').click(); await r.wait();
   assert.match(await model(r).innerText(), /Sonnet/); await say(r).fill('tidy up'); await pick(r, /^Haiku/); await r.p.keyboard.press('Enter'); await r.wait(600); assert.equal(await last(r), HAIKU);
   await r.p.keyboard.press('Escape'); await r.wait(); await r.p.keyboard.press('Alt+KeyV'); await r.button('Add a profile').click(); await r.wait(); await r.answer(found);

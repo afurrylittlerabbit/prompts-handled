@@ -29,7 +29,7 @@ test('Anthropic is the only place anything is sent', () => {
 test('every answer format sent to Claude is strict: all fields required, no others allowed', () => {
   const Prompter = require(path.join(ext, 'prompter.js'));
   const strict = (s, at) => { if (s.type === 'object') { assert.deepEqual(s.required, Object.keys(s.properties), at); assert.equal(s.additionalProperties, false, at); for (const [k, v] of Object.entries(s.properties)) strict(v, `${at}.${k}`); } if (s.items) strict(s.items, `${at}[]`); };
-  for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
+  for (const job of [{ mode: 'create', text: 'x', folders: [] }, { mode: 'improve', text: 'x', mayAsk: true }, { mode: 'improve', text: 'x', once: true }, { mode: 'chat', text: 'x', title: 't', talk: [{ from: 'person', text: 'y' }] }, ...['chat', 'interview', 'grill'].map((how) => ({ mode: 'business', how, form: {}, talk: [{ from: 'person', text: 'y' }] }))]) strict(Prompter.build(Prompter.readJob(job)).schema, job.mode);
 });
 test('every type of prompt on screen has its own instructions, and only a new prompt uses them', () => {
   const Prompter = require(path.join(ext, 'prompter.js')), { PROMPT_TYPES } = require(path.join(ext, 'data.js')), ids = Object.keys(Prompter.TYPES), ask = (job) => Prompter.build(Prompter.readJob({ text: 'x', folders: [], ...job }));
@@ -41,6 +41,18 @@ test('every type of prompt on screen has its own instructions, and only a new pr
   for (const job of [{ mode: 'improve', kind: 'design' }, { mode: 'chat', kind: 'design', title: 't', talk: [{ from: 'person', text: 'y' }] }]) assert.deepEqual(used(job), []);
   assert.deepEqual(ask({ mode: 'improve' }).schema.properties.kind.enum, Object.keys(Prompter.KINDS));
   for (const words of [...Object.values(Prompter.TYPES), ...PROMPT_TYPES.flat()]) assert.doesNotMatch(words, /\u2014/);
+});
+test('Optimize sends the message and nothing else, and Make it better is not changed by it', () => {
+  const Prompter = require(path.join(ext, 'prompter.js')), more = { text: 'x', folders: ['Sales'], wish: 'shorter', mayAsk: true, profiles: [{ kinds: ['business'], name: 'Rivera Plumbing' }], answers: [{ question: 'q', answer: 'a' }] }, ask = (job) => Prompter.build(Prompter.readJob({ ...more, ...job }));
+  const once = ask({ mode: 'improve', once: true });
+  assert.deepEqual(JSON.parse(once.input), { prompt: 'x' }); assert.deepEqual(Object.keys(once.schema.properties), ['kind', 'title', 'prompt', 'note']); assert.match(once.system, /Never add a variable/);
+  const plain = ask({ mode: 'improve' }); assert.ok(plain.schema.properties.questions); assert.doesNotMatch(plain.system, /Never add a variable/);
+  for (const job of [{ mode: 'improve', once: 'yes' }, { mode: 'improve', once: false }]) assert.deepEqual(ask(job), plain);
+  assert.deepEqual(ask({ mode: 'create', once: true }), ask({ mode: 'create' }));
+  const read = (prompt, text = 'x') => Prompter.readAnswer(JSON.stringify({ prompt, title: 'T', note: '', kind: 'writing' }), Prompter.readJob({ mode: 'improve', once: true, text })).prompt;
+  assert.equal(read('Hi {{Name}}, {{Tone: kind | firm}}, {{Days = 5}}.'), 'Hi [Name], kind, 5.');
+  assert.equal(read('Fix {{ user.name }} here.', 'why is {{ user.name }} empty'), 'Fix {{ user.name }} here.', 'code the person typed stays');
+  assert.equal(Prompter.soFar('{"prompt":"Hi {{Na', 'improve', { once: true, text: 'x' }), 'Hi ');
 });
 test('Settings offers exactly the models the extension can use, with the same price marks, and marks the standard one', () => {
   const Claude = require(path.join(ext, 'claude.js')), page = read('extension/settings.html'), shown = [...page.matchAll(/name="model" value="([^"]+)"><span><b>([^<]+)<\/b> <span class="price" aria-hidden="true">(\$+)<\/span>( <i>Standard choice<\/i>)?/g)];
@@ -54,7 +66,7 @@ test('Settings offers exactly the models the extension can use, with the same pr
 const hex6 = (c) => (c.length === 4 ? c.replace(/\w/g, '$&$&') : c), named = (pairs) => Object.fromEntries(pairs.map(([k, c]) => [k, hex6(c)]));
 const inLibrary = (re) => named([...read('extension/library.js').match(re)[1].matchAll(/--(\w+):(#\w+)/g)].map((m) => [m[1], m[2]]));
 const inSettings = [...read('extension/settings.css').match(/^:root\{(--[^}]+)\}/m)[1].matchAll(/--(\w+):light-dark\((#\w+),(#\w+)\)/g)];
-const palettes = [['library.js light', inLibrary(/dialog,\.toast\{(--[^}]+)\}/)], ['library.js dark', inLibrary(/\.dark\{(--[^}]+)\}/)],
+const palettes = [['library.js light', inLibrary(/dialog,\.toast,\.widget\{(--[^}]+)\}/)], ['library.js dark', inLibrary(/\.dark\{(--[^}]+)\}/)],
   ['settings.css light', named(inSettings.map((m) => [m[1], m[2]]))], ['settings.css dark', named(inSettings.map((m) => [m[1], m[3]]))]];
 const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
@@ -76,5 +88,8 @@ test("the accent red is only in the icon and once in the logo's mark, and Settin
 });
 test('nothing tells a person about a button or a word from before 2.0.0', () => {
   for (const f of [...scripts, 'settings.html']) assert.doesNotMatch(read(`extension/${f}`), /Chat with (Claude|a prompt|your library)|library chat|variable names/, f);
+});
+test('the part that changes each time is called a variable, never a blank', () => {
+  for (const f of [...scripts.map((f) => `extension/${f}`), 'extension/settings.html', 'index.html']) assert.doesNotMatch(read(f), /(Make|Create|Name of|Give|Fill in|adds?|names of) (a |the |this )?blanks?\b|(into|in|for) a blank\b|[Bb]lanks (for|were) |become the blank|a "blank"/, f);
 });
 test("GitHub's page builder stays off, so {{ }} in the docs can't break the privacy page", () => assert.ok(fs.existsSync(path.join(root, '.nojekyll')) && fs.existsSync(path.join(root, 'index.html'))));

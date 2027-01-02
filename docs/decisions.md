@@ -9,7 +9,8 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **Three ways to chat, and no more.** Just chat, Quick interview and Grill me are what the owner asked for. Grill me follows the owner's own grill-me skill, adapted to profiles: one question at a time, a recommended answer with each, and look it up instead of asking.
 - **A suggested answer never holds a fact only the person knows,** such as a price. One press accepts it, so a guess there would end up in front of customers.
 - **A profile is boxes on screen and Markdown in the chat.** The boxes keep who signs and the writing samples apart, so those can stay out of what is sent when Claude works on a prompt. Anything that fits no box gets a section of its own.
-- **A new persona or brand voice doesn't become the picked profile** when there is one already. It would quietly replace the business in every prompt.
+- **A custom profile has only a name and sections.** When Claude fills another box anyway, it becomes a section. Who signs and the writing samples keep their own box even there, because sections are sent when Claude works on a prompt and those two never are. A box that was already filled in stays in sight after a switch to Custom.
+- **A new persona, brand voice or custom profile doesn't become the picked profile** when there is one already. It would quietly replace the business in every prompt.
 - **One model for everything, the last one picked.** The owner wanted to switch in any chat without having to keep switching. So there is no model for each chat, and Settings shows the same choice. The price marks (`$`, `$$`, `$$$`) only compare the models. They are never amounts.
 - **The model can't be switched while Claude works in that chat.** What is running keeps its model, and a button that already names the next one would be wrong about it.
 - **Six types of prompt and Auto, only on a new prompt.** The owner approved this list. Sales, marketing, hiring and the like aren't on it: a sales email is Writing, and a bot for customers is Create an agent. Claude still has a general set of instructions for Auto, for what fits none of the six.
@@ -18,8 +19,13 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The picked profile is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.
 - **Leaving never asks.** Unfinished prompts wait on the first screen. Only a half-filled profile asks, because it isn't kept.
-- **Empty blanks stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
+- **The part that changes each time is called a variable, not a blank.** The owner chose the word because it says what it is. In the code it is still often `blank`.
+- **Empty variables stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
 - **Selected words become today's answer, not the default.** If "Dana" became the starting value, the next customer's email could go out with her name in it. Answers are cleared after use for the same reason, with "Use your last answers" to bring them back.
+- **The bar above the message box has two buttons, and no more.** The owner asked for adding and optimizing right there next to the chat. Everything else is one shortcut away in the library.
+- **Optimize is Make it better for a message that goes out once.** The chat holds the person's real details and nothing is filled in afterwards, so Claude may not add variables or ask questions. A variable that slips in becomes its starting value or a visible `[Name]`. What Make it better itself sends is unchanged.
+- **Optimize sends the message and nothing else.** Profiles and folder names stay here. A profile already in the message is taken out first and put back in front afterwards.
+- **Claude's version never replaces the message by itself.** When something was typed in the meantime, the button says so first.
 - **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.
 
 - **One backup file that updates itself, with older copies inside it.** The owner didn't want Documents to fill up. The copies are there so that deleting something by accident can't overwrite the only good one.
@@ -31,6 +37,11 @@ Read this before removing something that looks unnecessary. Most of it was learn
 
 - **Enter is swallowed for half a second after a prompt goes in** (`closedBy`, `closedAt`). Otherwise a double press sends the message. It counts from when the text landed, because long prompts take time.
 - **Enter does nothing for half a second after Enter in a menu** (`chosenAt`). Picking a model puts the cursor back in the message box, so a double press would send a half-written message and cost money.
+- **Keys pressed in the bar or its card stop there, and Enter pressed there is swallowed for half a second afterwards.** Its buttons give the cursor back to Claude's box, where a second or held Enter would send.
+- **`insert.js` decides which box the bar belongs to.** Two ways of finding it would sooner or later disagree, and then the bar would read one box and fill another.
+- **The bar hangs on the border around Claude's editor,** not on the editor, or it would cover the top of the box. Its place is counted from the message box, from its top or bottom, whichever was closer, because the box moves and grows.
+- **Undo after Optimize puts back the editor's own document,** not its text, so a list comes back as a list.
+- **The bar waits a moment before it goes away when there is no box.** Claude swaps its box for a new one now and then, and it would blink.
 - **Warnings ignore a second press for 600 ms** (`warnedAt`), so a double click can't skip them.
 - **`insert.js` uses the editor first, typing second.** The second way runs only if the first changed nothing, so text is never doubled. Deleting text with a divider in the box could count as Enter and send, so in that case it adds below instead.
 - **The next prompt replaces the last only while that is all there is in the box.** It remembers the exact text it put in, not the box.
@@ -40,7 +51,7 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The business travels beside a prompt, never inside it.** Claude gets it as its own field (`aboutBusiness()`) and is told not to copy its facts into the text, because it is added above the prompt anyway and can be switched. `withoutBusiness()` also removes it from text pasted back in.
 - **The web tools are called `direct`.** Otherwise the results pass through a code step and we couldn't check which pages were really found. A link Claude gives that no search or page returned is dropped.
 - **Only the last piece of text in an answer counts.** Around a search, Claude can write other text first. A long search also comes back in parts (`pause_turn`), and has to be handed back exactly as it came.
-- **Blanks are named by what they ask for (`pl-fill-...`), not by position.** With positions, a blank added by Claude moved what was being typed into the wrong box.
+- **Boxes for variables are named by what they ask for (`pl-fill-...`), not by position.** With positions, a variable added by Claude moved what was being typed into the wrong box.
 - **The folder inside the zip is called "Prompt Library For Claude Chrome Extension".** That is the name on people's computers, so copying over it updates it.
 - **The toolbar button opens the library even in a tab from before the install.** It reloads the tab and opens once it has loaded (`open:<tab>`).
 

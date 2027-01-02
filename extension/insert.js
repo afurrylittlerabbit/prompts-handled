@@ -3,6 +3,7 @@
   const focused = new WeakSet();
   let lastBox = null;
   let put = null;                 // { el, texts } prompts that were all there was in this box. While one of them still is, the next prompt replaces it
+  let swapped = null;             // { el, doc, text } what a better version took the place of
   const isBox = (el) => el?.matches?.('[contenteditable="true"], textarea');
   addEventListener('focusin', (e) => {
     if (isBox(e.target)) { focused.add(e.target); lastBox = e.target; }
@@ -52,15 +53,26 @@
     tr.setSelection(selection.constructor.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
     return show(view, tr);
   }
+  // For Optimize, where the new text takes the place of everything in the box, in one undo step. `back` brings the old text back with its lists and all.
+  function swapAll(el, text, back) {
+    const view = el.editor?.view, para = view?.state?.schema?.nodes?.paragraph;
+    if (!para) return false;
+    const { doc, schema, selection, tr } = view.state, old = back && swapped?.el === el && swapped.doc.type.schema === schema ? swapped.doc : null;
+    if (!back) swapped = { el, doc, text: read(el) };
+    tr.replaceWith(0, doc.content.size, old ? old.content : text.split('\n').map((line) => para.create(null, line ? schema.text(line) : null)));
+    return show(view, tr.setSelection(selection.constructor.near(tr.doc.resolve(tr.doc.content.size), -1)));
+  }
   // The box only scrolls to the cursor once it has the focus.
   function show(view, tr) { view.dispatch(tr); view.focus(); view.dispatch(view.state.tr.scrollIntoView()); return true; }
 
   // 2. The browser's own typing commands, if Claude ever changes editor.
-  async function viaTyping(el, text) {
-    const picked = squash(String(getSelection())), again = mine(el) && (!picked || picked === read(el)) && [...el.children].every((c) => c.tagName === 'P'), typed = !again && read(el) !== '' && getSelection().isCollapsed, first = typed || !focused.has(el);
+  async function viaTyping(el, text, swap = false) {
+    if (swap && el.isContentEditable && ![...el.children].every((c) => c.tagName === 'P')) return false;      // it couldn't be emptied safely
+    const picked = squash(String(getSelection())), again = swap || mine(el) && (!picked || picked === read(el)) && [...el.children].every((c) => c.tagName === 'P'), typed = !again && read(el) !== '' && getSelection().isCollapsed, first = typed || !focused.has(el);
     el.focus();
     await pause(50);                             // let the editor put its cursor back
     if (again) { if (el.select) el.select(); else getSelection().selectAllChildren(el); document.execCommand('delete'); await pause(20); }
+    if (swap && !text) return true;              // back to an empty box
     const spot = getSelection();
     if (el.isContentEditable && (first || !el.contains(spot.anchorNode) || spot.anchorNode === el)) {
       spot.selectAllChildren(el.lastElementChild ?? el);
@@ -81,24 +93,27 @@
   const read = (el) => squash(el.value ?? el.textContent);
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function insert(text) {
+  // `swap` puts the text in place of everything in the box, and `back` takes that back. widget.js has just read the box and made sure the person wants that.
+  async function insert(text, { swap = false, back = false } = {}) {
     const el = findBox();
     if (!el) return 'no-box';
-    const want = squash(text);
+    const want = back && swapped?.el === el ? swapped.text : squash(text);
     const before = read(el);
-    const landed = async () => { await pause(60); return el.isConnected && read(el).includes(want); };
+    const landed = async () => { await pause(60); return el.isConnected && (swap ? read(el) === want : read(el).includes(want)); };
     const whole = before === '' || mine(el);
     const remember = () => { if (read(el) !== want || !whole) return; if (put?.el !== el) put = { el, texts: new Set() }; put.texts.add(want); };
-    try { if (viaEditor(el, text) && await landed()) { remember(); return 'ok'; } } catch (e) { console.warn('[Prompts Handled]', e); }
+    try { if ((swap ? swapAll(el, text, back) : viaEditor(el, text)) && await landed()) { remember(); return 'ok'; } } catch (e) { console.warn('[Prompts Handled]', e); }
     // Only try again if the first way changed nothing, so text is never doubled.
     if (read(el) !== before) return 'failed';
-    try { if (await viaTyping(el, text) && await landed()) { remember(); return 'ok'; } } catch (e) { console.warn('[Prompts Handled]', e); }
+    try { if (await viaTyping(el, text, swap) && await landed()) { remember(); return 'ok'; } } catch (e) { console.warn('[Prompts Handled]', e); }
     return 'failed';
   }
 
+  // widget.js asks which box this is, so there is only one opinion about it.
+  document.addEventListener('prompt-library:find', () => findBox()?.dispatchEvent(new CustomEvent('prompt-library:box')));
   document.addEventListener('prompt-library:insert', async (e) => {
-    const { id, text } = JSON.parse(e.detail);
-    const result = await insert(text);
+    const { id, text, ...how } = JSON.parse(e.detail);
+    const result = await insert(text, how);
     document.dispatchEvent(new CustomEvent('prompt-library:result', { detail: JSON.stringify({ id, result }) }));
   });
 })();

@@ -8,7 +8,7 @@
 
   const starter = () => ({ version: 2, openKey: 'Alt+KeyQ', folders: [{ id: uid(), name: 'Getting started', prompts: [PLData.EXAMPLE, ...PLData.MORE].map((p) => ({ id: uid(), key: null, ...p })) }] });
 
-  // A "voice" in the code is called a profile on screen: a business, a persona, a brand voice, or a mix.
+  // A "voice" in the code is called a profile on screen: a business, a persona, a brand voice, a mix, or a custom one with only sections of its own.
   let lib = null, voices = [], voiceId = null, used = {};
   let view = 'closed';            // closed | home | desk | business | past | organize
   let folderId = null;            // null: all prompts
@@ -210,7 +210,7 @@
     :host{all:initial}
     *{box-sizing:border-box;min-width:0}
     [hidden]{display:none!important}
-    dialog,.toast{--bg:#fff;--rail:#f7f5f1;--ink:#1a1917;--soft:#5f5d57;--line:rgba(26,25,23,.14);--hover:#ebe8e1;--main:#0e0e0e;--lift:#33322f;--on:#f4f2ed;--mark:#ffe3a1;--markink:#3d2a00;--bad:#a92f1e;--danger:#b3321f;--ondanger:#fff;--tint:#f1eee8;--edge:#827f78;--add:#e6e1d6;--cutbg:#fbe3df;--cut:#8f2415;color-scheme:light;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+    dialog,.toast,.widget{--bg:#fff;--rail:#f7f5f1;--ink:#1a1917;--soft:#5f5d57;--line:rgba(26,25,23,.14);--hover:#ebe8e1;--main:#0e0e0e;--lift:#33322f;--on:#f4f2ed;--mark:#ffe3a1;--markink:#3d2a00;--bad:#a92f1e;--danger:#b3321f;--ondanger:#fff;--tint:#f1eee8;--edge:#827f78;--add:#e6e1d6;--cutbg:#fbe3df;--cut:#8f2415;color-scheme:light;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
     .dark{--bg:#0e0e0e;--rail:#131313;--ink:#e8e6e1;--soft:#a19f99;--line:rgba(232,230,225,.12);--hover:#262522;--main:#f4f2ed;--lift:#fff;--on:#0e0e0e;--mark:#6b5115;--markink:#ffedc2;--bad:#ff9d8c;--danger:#ff9d8c;--ondanger:#3a0d05;--tint:#1c1b19;--edge:#7a7872;--add:#34322d;--cutbg:#4a2621;--cut:#ffb4a6;color-scheme:dark}
     ::selection{background:var(--main);color:var(--on)}
     /* A shadow doesn't show on black, so what floats gets a clear edge there. */
@@ -283,7 +283,7 @@
     .tabs .dot{width:8px;height:8px}
     .form{flex:1;padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:15px}.form>*{flex:none}
     .form textarea,.biz textarea{field-sizing:content;min-height:40px;max-height:190px;resize:none;display:block}
-.form textarea.big{min-height:130px;max-height:300px;margin:0}.form .ideas .sub{flex:1 0 100%}
+.form textarea.big{min-height:130px;max-height:300px;margin:0}
     .form .miss{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
     .say{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-end;padding:12px 16px 7px;border-top:1px solid var(--line)}.say textarea{flex:1 1 0;margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say>button{min-height:42px;flex:none}
     .which{position:relative}.say .which{flex:1 0 100%}.which>button{gap:5px;padding-inline:11px 8px}.price{letter-spacing:.04em}
@@ -384,7 +384,7 @@
       const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
       if (getComputedStyle(el).backgroundColor.startsWith('rgb') && c && (c[3] ?? 1) > 0.5) { dark = c[0] * .3 + c[1] * .59 + c[2] * .11 < 128; break; }
     }
-    for (const el of [dialog, toastEl, askBox]) el.classList.toggle('dark', dark);
+    for (const el of [dialog, toastEl, askBox, widget.el]) el.classList.toggle('dark', dark);
     root.getElementById('pl-dark')?.setAttribute('aria-checked', String(dark));
   }
 
@@ -417,6 +417,7 @@
     else if (desk && desks.has(desk.at) && !desk.parked && (unfinished(desk) || Object.keys(desk.values).length) && Date.now() - desk.left < FRESH) { view = 'desk'; desk.warned = null; meetSaved(desk); }
     else { view = 'home'; query = ''; selected = null; folderId = lib.folders.some((f) => f.id === folderId) ? folderId : null; }
     if (!dialog.open) { dialog.showModal(); catchUp(); }
+    widget.update();
     render();
     checkReady();
     if (!answer) welcome().then(news);
@@ -429,14 +430,16 @@
     if (voices.length) toast('New: your profile now goes in front of every prompt. Open a prompt and untick it to leave it out.', { label: 'OK', run() {} }, 60000);
   }
   // The first time, before anything the person writes is kept. Someone who already had a library is never asked.
-  async function welcome() {
+  // `saving`: the bar above Claude's message box wants to keep something. Gives back whether that is fine.
+  async function welcome(saving = false) {
     let asked;
-    try { asked = (await chrome.storage.local.get('welcome')).welcome; } catch { return; }
-    if (!asked || answer || view === 'closed') return;
+    try { asked = (await chrome.storage.local.get('welcome')).welcome; } catch { return saving && toast(NOT_SAVED); }
+    if (!asked || answer || (view === 'closed' && !saving)) return !asked;
     const ok = await ask({ title: 'Your prompts, with your profiles in them', look: 'main', first: 'text', yes: 'I agree, start', no: 'Not now', more: `Pick a prompt, fill in what's different today, and it goes into Claude's message box. You press send.\n\nWhat you save stays in this browser, on this computer: your prompts, what you type into them and their earlier versions, and what you put in your profiles, such as names, websites and writing samples. We never receive it.\n\nThe buttons that use Claude are optional. They send some of it to Anthropic, and show you what before the first time.\n\nRemoving the extension erases everything, so ${CAN_BACK_UP ? 'after your first prompt we offer to keep a backup file for you.' : 'so click Back up now and then.'}` });
     if (!ok) { close(); return toast(`Nothing was saved. Press ${comboLabel(lib.openKey)} when you want to start.`); }
     if (view !== 'closed') render();      // puts the cursor back where it belongs
     try { await chrome.storage.local.remove('welcome'); } catch { toast('Refresh this page and try again.'); }
+    return true;
   }
   const held = new Set();         // keys pressed in the library and not let go yet
   let closedBy = null, closedAt = -1e9;
@@ -448,6 +451,7 @@
     leaveDesk();
     view = drawn = 'closed'; capture = null; voiceEdit = null; past = null; menu = null;
     if (dialog.open) dialog.close();
+    widget.update();
   }
   // This arrives a moment late, so ignore it when the library has already been opened again.
   dialog.addEventListener('close', () => { if (!dialog.open && view !== 'closed') close(); });
@@ -464,13 +468,13 @@
     waiting.get(id)?.(result);
     waiting.delete(id);
   });
-  async function send(text) {
+  async function send(text, how = {}) {
     text = text.replace(/\r\n?/g, '\n');
     const id = uid();
     const result = await new Promise((done) => {
       waiting.set(id, done);
       setTimeout(() => { waiting.delete(id); done('failed'); }, 4000);
-      document.dispatchEvent(new CustomEvent('prompt-library:insert', { detail: JSON.stringify({ id, text }) }));
+      document.dispatchEvent(new CustomEvent('prompt-library:insert', { detail: JSON.stringify({ id, text, ...how }) }));
     });
     closedAt = performance.now();      // a second tap is counted from when the text is in
     if (result === 'ok') return true;
@@ -791,7 +795,7 @@
     return h('div', { className: 'form', role: 'tabpanel' },
       d.back && h('p', { className: 'sub' }, 'These are your answers from before. ', btn('Start fresh', () => { d.values = Object.create(null); d.back = false; render(); }, 'link')),
       !d.back && d.last && Object.values(d.last).some((x) => x.trim()) && !Object.values(d.values).some(Boolean) && h('p', { className: 'sub' }, btn('Use your last answers', () => { d.values = Object.assign(Object.create(null), d.last); d.back = true; render(); }, 'link'), ` ${listed(Object.values(d.last).filter((x) => x.trim()).map((x) => x.trim().split('\n')[0].slice(0, 24)), 3)}`),
-      fields.length ? fields : d.doc === 'edit' ? [h('h3', {}, 'Does anything change each time?'), h('p', {}, 'Select those words in the text, such as a name or a price, and press Make a blank. You fill them in here whenever you use the prompt.')] : h('p', {}, 'Nothing to fill in. This prompt is ready to use.'),
+      fields.length ? fields : d.doc === 'edit' ? [h('h3', {}, 'Does anything change each time?'), h('p', {}, 'Those parts are variables, such as a name or a price. Select one in the text and press Create a variable. You fill it in here each time.')] : h('p', {}, 'Nothing to fill in. This prompt is ready to use.'),
       auto.length > 0 && h('p', { className: 'sub' }, `${listed(auto.map((v) => v.name))} ${auto.length === 1 ? 'comes' : 'come'} from ${voice.name}.`),
       d.doc !== 'edit' && h('p', { className: 'sub' }, 'Something not right? ', btn('Change it with Claude', () => { d.tab = 'chat'; render(); }, 'link'), ' or ', btn('edit the text', () => { d.doc = 'edit'; paint(); root.getElementById('pl-body').focus(); }, 'link'), '. Your answers stay.'));
   }
@@ -818,7 +822,7 @@
       !editing && (voices.length ? h('div', { className: 'with' }, voice && !places && h('label', { className: 'include' }, include, h('span', {}, 'Include ', h('b', {}, voice.name), !d.business && h('span', { className: 'sub' }, ' (left out of this prompt)'))), also.map((v) => h('span', { className: 'att' }, h('b', {}, v.name), off(v))), attach)
         : h('p', { className: 'nobiz sub' }, btn('Add a profile', () => startVoice(null), 'link'), ' and Claude will know who this is for.'))];
     if (editing) {
-      const body = h('textarea', { id: 'pl-body', className: 'write', value: d.body, 'aria-label': 'Prompt text', placeholder: 'Paste or write it here.\n\nYou can turn the parts that change into blanks afterwards.', on: { input: () => { const was = !d.body.trim(); d.body = body.value; d.before = null; d.warned = null; if (d.naming) { d.naming = null; delete root.querySelector('.blankbar').dataset.sig; } if (was !== !d.body.trim()) { if (d.body.trim() && !d.talk.length) d.tab = 'fill'; keepPlace(render); } else { redrawForm(); drawFoot(); drawBlankbar(d); root.getElementById('pl-title').placeholder = d.body.trim() ? titleOf(d) : 'New prompt'; } }, select: () => drawBlankbar(d), keyup: () => drawBlankbar(d), mouseup: () => setTimeout(() => drawBlankbar(d)) } });
+      const body = h('textarea', { id: 'pl-body', className: 'write', value: d.body, 'aria-label': 'Prompt text', placeholder: 'Paste or write it here.\n\nYou can turn the parts that change into variables afterwards.', on: { input: () => { const was = !d.body.trim(); d.body = body.value; d.before = null; d.warned = null; if (d.naming) { d.naming = null; delete root.querySelector('.blankbar').dataset.sig; } if (was !== !d.body.trim()) { if (d.body.trim() && !d.talk.length) d.tab = 'fill'; keepPlace(render); } else { redrawForm(); drawFoot(); drawBlankbar(d); root.getElementById('pl-title').placeholder = d.body.trim() ? titleOf(d) : 'New prompt'; } }, select: () => drawBlankbar(d), keyup: () => drawBlankbar(d), mouseup: () => setTimeout(() => drawBlankbar(d)) } });
       side.replaceChildren(...[...head, d.body.trim() && h('div', { className: 'blankbar' }), body].flat().filter(Boolean));
       d.naming = null; drawBlankbar(d);
       return;
@@ -876,19 +880,19 @@
     if (bar.dataset.sig === sig) return;
     bar.dataset.sig = sig;
     bar.replaceChildren(...[
-      btn('Make a blank', () => nameBlank(d), 'small', { title: 'Select the words that change each time, then press this', on: { mousedown: (e) => e.preventDefault(), click: () => nameBlank(d) } }),
-      found.length > 0 && btn(`Turn ${listed(found, 2)} into ${found.length === 1 ? 'a blank' : 'blanks'}`, () => { typeIn(body, 0, body.value.length, loose(body.value).map((part, i) => (i % 2 ? part : part.replace(BRACKETS, (m, a, b) => `{{${cleanName(a ?? b).replace(/^./u, (c) => c.toUpperCase())}}}`))).join('')); if (d.tab !== 'fill') { d.tab = 'fill'; keepPlace(render); } }, 'small'),
-      h('span', { className: 'sub' }, picked.trim() ? 'The selected words become the blank.' : 'Select words to turn into a blank, or add an empty one where the cursor is.'),
+      btn('Create a variable', () => nameBlank(d), 'small', { title: 'Select the words that change each time, then press this', on: { mousedown: (e) => e.preventDefault(), click: () => nameBlank(d) } }),
+      found.length > 0 && btn(`Turn ${listed(found, 2)} into ${found.length === 1 ? 'a variable' : 'variables'}`, () => { typeIn(body, 0, body.value.length, loose(body.value).map((part, i) => (i % 2 ? part : part.replace(BRACKETS, (m, a, b) => `{{${cleanName(a ?? b).replace(/^./u, (c) => c.toUpperCase())}}}`))).join('')); if (d.tab !== 'fill') { d.tab = 'fill'; keepPlace(render); } }, 'small'),
+      h('span', { className: 'sub' }, picked.trim() ? 'The selected words become the variable.' : 'Select the words that change, or add an empty one where the cursor is.'),
     ].filter(Boolean));
   }
   function nameBlank(d) {
     const body = root.getElementById('pl-body'), bar = root.querySelector('.blankbar'), text = body.value;
     let from = body.selectionStart, to = body.selectionEnd;
     while (from < to && /\s/.test(text[from])) from++; while (to > from && /\s/.test(text[to - 1])) to--;      // spaces around the words stay
-    if (insideCode(text, from, to)) return toast('Those words are already in a blank.');
+    if (insideCode(text, from, to)) return toast('Those words are already in a variable.');
     const words = text.slice(from, to), whole = new RegExp(`(?<![\\p{L}\\p{N}])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), edge = /^[\p{L}\p{N}]{2}$/u, cut = !words || edge.test((text[from - 1] ?? ' ') + words[0]) || edge.test(words.at(-1) + (text[to] ?? ' '));
     const times = words.length > 1 && !cut ? loose(text).filter((_, i) => !(i % 2)).join('\n').match(whole)?.length ?? 1 : 1;      // whole words only
-    if (words.length > 300) return toast('Select fewer words for a blank. A name, a place or a short phrase works best.');
+    if (words.length > 300) return toast('Select fewer words for a variable. A name, a place or a short phrase works best.');
     d.naming = true;
     const plain = words && !words.includes('\n') && !/[{}|]/.test(words), many = h('input', { type: 'checkbox', checked: true });
     const name = h('input', { id: 'pl-blank-name', value: '', placeholder: 'Customer name', on: { keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } } } });
@@ -897,9 +901,9 @@
     const done = () => {
       const label = cleanName(name.value), list = choices.value.split(/,(?!\d{3}(?!\d))/).map((x) => x.replace(/[{}|]/g, '').trim()).filter(Boolean);
       const code = list.length > 1 ? `{{${label}: ${list.join(' | ')}}}` : `{{${label}}}`;
-      if (!label || !PLVars.list(code).length) { name.classList.add('miss'); name.focus(); return toast('Give the blank a short name, such as City or Customer name.'); }
+      if (!label || !PLVars.list(code).length) { name.classList.add('miss'); name.focus(); return toast('Give the variable a short name, such as City or Customer name.'); }
       const { key } = PLVars.list(code)[0], twin = PLVars.list(text).find((v) => v.key === key);
-      if (key === 'voice' || (twin && (list.length > 1 || (plain && (d.values[key] ?? twin.start ?? '') !== words && (d.values[key] || twin.start || twin.options))))) { name.classList.add('miss'); name.focus(); return toast(`"${label}" is already used for something else here. Give this blank another name.`); }
+      if (key === 'voice' || (twin && (list.length > 1 || (plain && (d.values[key] ?? twin.start ?? '') !== words && (d.values[key] || twin.start || twin.options))))) { name.classList.add('miss'); name.focus(); return toast(`"${label}" is already used for something else here. Give this variable another name.`); }
       if (plain && list.length < 2) d.values[key] = words;      // today's answer, never the next customer's
       d.naming = null; delete bar.dataset.sig;
       if (times > 1 && many.checked) {
@@ -909,8 +913,8 @@
       } else typeIn(body, from, to, code);
       if (d.tab !== 'fill') { d.tab = 'fill'; keepPlace(render); } root.getElementById('pl-body')?.focus();
     };
-    const add = btn('Make the blank', done, 'make');
-    bar.replaceChildren(...[h('label', {}, 'Name of the blank', name), h('label', {}, 'Choices ', h('small', {}, 'if any'), choices), times > 1 && h('label', { className: 'all' }, many, `Use it in all ${times} places that say "${words.slice(0, 30)}"`), h('div', { className: 'acts' }, add, btn('Cancel', stop, 'quiet'))].filter(Boolean));
+    const add = btn('Create the variable', done, 'make');
+    bar.replaceChildren(...[h('label', {}, 'Name of the variable', name), h('label', {}, 'Choices ', h('small', {}, 'if any'), choices), times > 1 && h('label', { className: 'all' }, many, `Use it in all ${times} places that say "${words.slice(0, 30)}"`), h('div', { className: 'acts' }, add, btn('Cancel', stop, 'quiet'))].filter(Boolean));
     name.focus();
   }
 
@@ -920,7 +924,7 @@
     if (!foot || view !== 'desk') return;
     const has = !!d.body.trim(), changed = dirty(d), voice = voiceNow(), named = voices.length > 1 && voice && (PLData.addsBusiness(d) || PLData.usesVoice(d.body)) ? ` for ${voice.name}` : '';
     const toFill = d.tab === 'chat' && has && emptyOf(d).length > 0;
-    const put = btn(toFill ? 'Fill in the blanks' : d.warned ? 'Put it in anyway' : `${changed ? 'Save and put' : 'Put'} in chat${named}`, () => (toFill ? toBlanks() : putIn()), 'main', { disabled: !has || (d.run && d.tab === 'chat'), title: `${MOD}+Enter` });
+    const put = btn(toFill ? 'Fill in the variables' : d.warned ? 'Put it in anyway' : `${changed ? 'Save and put' : 'Put'} in chat${named}`, () => (toFill ? toBlanks() : putIn()), 'main', { disabled: !has || (d.run && d.tab === 'chat'), title: `${MOD}+Enter` });
     const copy = btn('', copyIt, 'quiet icon', { disabled: put.disabled, 'aria-label': 'Copy the prompt', title: 'Copy the prompt' }); copy.append(icon('copy'));
     const onField = d.tab === 'fill' && has && blanksOf(d).length > 0;
     foot.replaceChildren(...[hint('Esc', 'Your prompts', () => toHome()),
@@ -1012,16 +1016,15 @@
   const tooLong = (text) => `That's ${text.length.toLocaleString()} characters. Claude can take up to ${AI_MAX.toLocaleString()} here.`;
   const doingText = (x) => { const n = Math.floor((Date.now() - x.since) / 1000); return `${x.text ? 'Claude is writing' : x.step === 'search' ? 'Claude is searching the web' : x.step === 'read' ? 'Claude is reading a web page' : 'Claude is thinking'}${n > 2 ? `, ${n} seconds so far` : ''}`; };
   const showDoing = (x) => { const d = root.querySelector('.doing'); if (d) d.textContent = doingText(x); };
-  const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add blanks for what changes each time'], ['Make it easier to follow']];
-  const STARTS = ['A reply to a bad review', 'A follow-up after a sales call', 'A job post that attracts the right people'];
+  const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add variables for what changes each time'], ['Make it easier to follow']];
   function drawTalk(d, blank) {
     const needKey = aiReady && !aiReady.ready, input = h('textarea', { id: 'pl-say', rows: blank ? 4 : 1, value: d.input, 'aria-label': 'Your message to Claude', placeholder: blank ? 'For example: an email to a lead who went quiet. It changes with their name, the job and the price.' : 'What should change?', on: { input: () => { d.input = input.value; const i = root.querySelector('.ideas'); if (i) i.hidden = !!d.input.trim(); } } });
-    const idea = ([text, mode]) => btn(text, () => { if (blank) { d.input = text; render(); return; } d.input = text; say(d, mode); }, 'small', { disabled: !!d.run || needKey });
-    const ideas = !d.run && !d.asked && h('div', { className: 'ideas', hidden: !!d.input.trim() }, blank ? [h('span', { className: 'sub' }, 'Or start from one of these:'), ...STARTS.map((x) => idea([x]))] : IDEAS.slice(0, d.talk.length > 2 ? 2 : 4).map(idea));
+    const idea = ([text, mode]) => btn(text, () => { d.input = text; say(d, mode); }, 'small', { disabled: !!d.run || needKey });
+    const ideas = !d.run && !d.asked && h('div', { className: 'ideas', hidden: !!d.input.trim() }, IDEAS.slice(0, d.talk.length > 2 ? 2 : 4).map(idea));
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run)), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds variables. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
@@ -1125,8 +1128,8 @@
           if (match) d.folder = match.id; else if (a.folder) { d.newFolder = a.folder; d.folder = NEW_FOLDER; }
         } else if (job.mode === 'chat' && a.title) d.title = a.title;
         const names = making ? blanksOf(d).map((v) => v.name) : [];
-        d.talk.push({ from: 'claude', text: [making ? `Here it is${names.length ? `, with blanks for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making ? null : 'Done.')].filter(Boolean).join(' ') });
-        if (lost.length) d.talk.push({ from: 'note', text: `These blanks were removed or changed: ${lost.map((x) => x.replace(/^\\?\{\{|\}\}$/g, '').split(/[:=]/)[0].trim()).join(', ')}` });
+        d.talk.push({ from: 'claude', text: [making ? `Here it is${names.length ? `, with variables for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making ? null : 'Done.')].filter(Boolean).join(' ') });
+        if (lost.length) d.talk.push({ from: 'note', text: `These variables were removed or changed: ${lost.map((x) => x.replace(/^\\?\{\{|\}\}$/g, '').split(/[:=]/)[0].trim()).join(', ')}` });
         over('Your prompt is ready.');
       },
     });
@@ -1150,8 +1153,8 @@
 
   function checkReady() {
     const at = picks;
-    if (saving) return;      // the answer to the switch says the same
-    Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-ready' })).then((got) => {
+    if (saving) return saving;      // the answer to the switch says the same
+    return Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-ready' })).then((got) => {
       if (!got?.ok || at !== picks) return;      // an answer from before the last switch is old
       const same = aiReady?.ready === got.ready && aiReady?.model === got.model, quiet = !aiReady && got.ready, switched = aiReady?.ready && got.ready;
       aiReady = savedAI = got;
@@ -1218,7 +1221,7 @@
 
   // What went wrong, or that a key is needed, with the way to fix it.
   function trouble(error) {
-    const needKey = aiReady && !aiReady.ready, swap = !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
+    const needKey = aiReady && !aiReady.ready, swap = view !== 'closed' && !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
     const fix = needKey || ['no-key', 'bad-key', 'no-credit', 'workspace', 'not-allowed', !swap && 'no-model', 'limit', 'blocked'].includes(error?.code);
     if (error) return h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, error.code && h('b', {}, "Claude couldn't do this. "), error.message, error.ref && h('small', {}, `Reference for Claude support: ${error.ref}`)), swap && btn('Switch model', () => root.getElementById('pl-model')?.click()), fix && btn('Open Settings', openSettings, needKey ? 'main' : ''));
     return needKey && h('div', { className: 'notice' }, h('p', {}, h('b', {}, 'This part needs your own Claude API key. '), 'Add one in Settings, then come back to this tab. Everything else works without it.'), btn('Open Settings', openSettings, 'main'));
@@ -1228,7 +1231,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the blanks and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you press Optimize above Claude's message box, what is typed in that box. A profile in it is left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");
@@ -1285,13 +1288,13 @@
   const NOTE = { signer: 'on your emails', why: 'over everyone else' };
   // The chat and the profile stand side by side. Both change the same boxes, and either can be used alone.
   function drawBusiness() {
-    const { data, undo: steps } = voiceEdit, last = steps.at(-1);
+    const { data, undo: steps } = voiceEdit, last = steps.at(-1), custom = PLData.isCustom(data);
     const fresh = (k, now) => (last?.was[k]?.[1] === now && now ? 'fresh' : ''), shown = (k) => { const kind = PLData.VOICE_FIELDS.find(([x]) => x === k)[2]; return !kind || data.kinds.includes(kind) || data[k].trim(); };
     const typed = (e, put) => { put(e.target.value); e.target.classList.remove('fresh'); };
     const box = (k, line = false) => shown(k) && h('label', {}, labelOf(k), NOTE[k] && h('small', {}, ` ${NOTE[k]}`),
       h(line ? 'input' : 'textarea', { id: `pl-voice-${k}`, className: fresh(k, data[k]), rows: line ? null : 1, value: data[k], placeholder: EG[k] ?? '', on: { input: (e) => typed(e, (v) => { data[k] = v; }) } }));
     const two = (...some) => { const all = some.filter(Boolean); return all.length > 1 ? h('div', { className: 'two' }, all) : all; };
-    const kind = ([k, label]) => btn(label, () => { const next = data.kinds.includes(k) ? data.kinds.filter((x) => x !== k) : [...data.kinds, k]; if (!next.length) return toast('A profile is at least one of these.'); data.kinds = PLData.kindsOf({ kinds: next }); voiceEdit.picked = true; keepPlace(render); root.getElementById(`pl-kind-${k}`)?.focus(); }, 'pick', { id: `pl-kind-${k}`, 'aria-pressed': String(data.kinds.includes(k)) });
+    const kind = ([k, label]) => btn(label, () => { const next = data.kinds.includes(k) ? data.kinds.filter((x) => x !== k) : k === 'custom' ? [k] : [...data.kinds, k]; if (!next.length) return toast('A profile is at least one of these.'); data.kinds = PLData.kindsOf({ kinds: next }); voiceEdit.picked = true; keepPlace(render); root.getElementById(`pl-kind-${k}`)?.focus(); }, 'pick', { id: `pl-kind-${k}`, 'aria-pressed': String(data.kinds.includes(k)) });
     const own = (x) => h('div', { className: 'own' }, h('div', { className: 'ownhead' }, h('input', { id: `pl-more-title-${x.id}`, className: 'owntitle', value: x.title, placeholder: 'Name this section', 'aria-label': 'Name of this section', on: { input: (e) => { x.title = e.target.value; } } }), btn('Remove', () => dropSection(x), 'quiet small', { 'aria-label': `Remove ${x.title.trim() || 'this section'}` })),
       h('textarea', { id: `pl-more-${x.id}`, className: fresh(`more:${x.id}`, x.text), rows: 1, value: x.text, 'aria-label': x.title.trim() || 'Text of this section', on: { input: (e) => typed(e, (v) => { x.text = v; }) } }));
     const back = btn('', () => leave(fromVoiceForm), 'quiet icon', { 'aria-label': 'Back', title: 'Back (Esc)' }); back.append(icon('back'));
@@ -1303,10 +1306,11 @@
           last && h('div', { className: 'changed', role: 'status' }, h('b', {}, `Claude changed: ${last.names.join(', ')}. Check it, then save.`), btn('Undo', undoBoxes, 'small', { disabled: !!voiceEdit.run })),
           voiceEdit.md ? h('div', { className: 'biz' }, voiceEdit.error && h('p', { className: 'err', role: 'alert' }, voiceEdit.error), h('pre', { className: 'md', tabIndex: 0, 'aria-label': 'The profile as Markdown' }, PLData.markdown(data))) : h('div', { className: 'biz' },
             voiceEdit.error && h('p', { className: 'err', role: 'alert' }, voiceEdit.error),
-            h('div', { role: 'group', 'aria-labelledby': 'pl-kinds' }, h('span', { className: 'lbl', id: 'pl-kinds' }, 'What is it? ', h('small', { className: 'sub' }, 'Pick one or more')), h('div', { className: 'kinds' }, Object.entries(PLData.KIND_NAMES).map(kind))),
+            h('div', { role: 'group', 'aria-labelledby': 'pl-kinds' }, h('span', { className: 'lbl', id: 'pl-kinds' }, 'What is it? ', h('small', { className: 'sub' }, 'Pick one or more, or Custom by itself')), h('div', { className: 'kinds' }, Object.entries(PLData.KIND_NAMES).map(kind))),
             two(box('name', true), box('site', true)), box('signer', true), box('does'), box('sells'), box('why'), box('facts'),
             box('who'), box('wants'), box('worries'), box('talks'), box('role'),
             box('tone'), two(box('use'), box('avoid')),
+            custom && !data.more.length && h('p', { className: 'sub' }, 'Tell Claude what this profile is for, or add sections yourself.'),
             data.more.map(own), h('div', {}, btn('Add a section', () => { const x = { id: uid(), title: '', text: '' }; data.more.push(x); keepPlace(render); root.getElementById(`pl-more-title-${x.id}`).focus(); }, 'small')),
             shown('samples') && h('div', { className: 'from' }, h('label', { htmlFor: 'pl-voice-samples' }, data.kinds.includes('business') ? 'Writing that sounds like you' : 'Writing in this voice'), h('p', { className: 'sub' }, 'Paste an email, a post, or an About page. Claude copies how it sounds.'),
               h('textarea', { id: 'pl-voice-samples', className: `tall ${fresh('samples', data.samples)}`, style: 'margin:0', value: data.samples, on: { input: (e) => typed(e, (v) => { data.samples = v; }) } }),
@@ -1331,8 +1335,8 @@
     sayBusiness(how === 'grill' ? 'Grill me about this profile.' : 'Interview me for this profile.');
   }
   function drawBusinessTalk() {
-    const c = voiceEdit, needKey = aiReady && !aiReady.ready, { other, data } = c, begun = c.talk.length > 0, asks = c.how === 'interview' || c.how === 'grill';
-    const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: !begun ? "For example: we're Rivera Plumbing in Dayton. Look us up." : asks && !c.finished ? 'Your answer' : 'What should be added or changed?', on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas.free'); if (i) i.hidden = !!c.input.trim(); } } });
+    const c = voiceEdit, needKey = aiReady && !aiReady.ready, { other, data } = c, custom = PLData.isCustom(data), begun = c.talk.length > 0, asks = c.how === 'interview' || c.how === 'grill';
+    const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: !begun ? (custom ? 'For example: how we answer reviews. Say thanks, keep it short, never argue.' : "For example: we're Rivera Plumbing in Dayton. Look us up.") : asks && !c.finished ? 'Your answer' : 'What should be added or changed?', on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas.free'); if (i) i.hidden = !!c.input.trim(); } } });
     // Claude can only look up what it can name, so without a name or website the person finishes the sentence.
     const lookUp = () => { if (data.name.trim() || data.site.trim()) return sayBusiness('Look up my business and fill in the empty boxes.'); c.input = 'Look up my business and fill in the boxes. We are called '; keepPlace(render); const say = root.getElementById('pl-say'); say.focus(); say.setSelectionRange(c.input.length, c.input.length); };
     const link = (url) => { let name = url; try { name = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: url }, name); };
@@ -1348,7 +1352,7 @@
       !c.run && !needKey && begun && !other && c.suggest && h('div', { className: 'suggest' }, h('p', {}, h('span', { className: 'sub' }, "Claude's suggestion: "), c.suggest), h('div', { className: 'ideas' }, btn('Use this answer', () => sayBusiness(c.suggest), 'small'), btn('Change it first', edit, 'small'))),
       !c.run && !needKey && begun && !other && asks && !c.finished && h('div', { className: 'ideas' }, btn('Skip this question', () => sayBusiness('Skip this question.'), 'quiet small')),
       !c.run && !needKey && !begun && data.kinds.includes('business') && h('div', { className: 'ideas free', hidden: !!c.input.trim() }, btn('Look up my business', lookUp, 'small')),
-      h('p', { className: 'sub uses' }, usesText('this chat and everything in this profile', 'It can search the web for a business, at 1 cent a search.')));
+      h('p', { className: 'sub uses' }, usesText('this chat and everything in this profile', `It can search the web${custom ? '' : ' for a business'}, at 1 cent a search.`)));
     setTimeout(toEnd, 0);
     return [begun && !needKey && h('div', { className: 'modes', role: 'group', 'aria-label': 'How to build it' }, HOW.map(([id, label, more]) => btn(label, () => pickHow(id), 'pick small', { 'aria-pressed': String((c.how ?? 'chat') === id), title: more, disabled: !!c.run }))),
       log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }), modelButton(c.run))];
@@ -1396,10 +1400,12 @@
   // Each step remembers what it changed, by box, as [before, after], so Undo takes back exactly that.
   function fillBoxes(c, a, sent) {
     const was = {}, links = new Map(), put = [], out = [], left = [], { data } = c, same = (x, y) => x.trim().toLowerCase() === y.trim().toLowerCase();
-    const known = (title) => PLData.VOICE_FIELDS.find(([, label]) => same(label, title))?.[0];
+    const kinds = a.kinds.length && a.kinds.join() !== data.kinds.join() && sent.kinds.join() === data.kinds.join(), custom = PLData.isCustom(kinds ? a : data);
+    // A custom profile has sections instead of boxes. Who signs and the writing samples keep their box even there, because a section is sent when Claude works on a prompt, and those two never are.
+    const boxed = (k) => !custom || ['name', 'signer', 'samples'].includes(k) || data[k].trim(), known = (title) => PLData.VOICE_FIELDS.find(([k, label]) => same(label, title) && boxed(k))?.[0];
     for (let x of a.boxes) {
-      if (x.box === 'other' && known(x.title)) x = { ...x, box: known(x.title) };
-      const own = x.box === 'other' ? data.more.find((s) => same(s.title, x.title)) : null, name = x.box === 'other' ? own?.title ?? x.title : labelOf(x.box);
+      if (x.box === 'other' && known(x.title) && !data.more.some((s) => same(s.title, x.title))) x = { ...x, box: known(x.title) }; else if (x.box !== 'other' && !boxed(x.box)) x = { ...x, box: 'other', title: labelOf(x.box) };
+      const own = x.box === 'other' ? data.more.find((s) => same(s.title, x.title)) ?? data.more.find((s) => s.id === sent.more.find((y) => same(y.title, x.title))?.id) : null, name = x.box === 'other' ? own?.title ?? x.title : labelOf(x.box);
       const old = x.box === 'other' ? own?.text ?? '' : data[x.box], then = x.box === 'other' ? (own && sent.more.find((s) => s.id === own.id)?.text) ?? '' : sent[x.box];
       if (old === x.text && (x.text || !own)) continue;
       if (old.trim() && (!x.replace || old !== then)) { left.push(name); continue; }
@@ -1410,7 +1416,6 @@
       (x.text ? put : out).push(name);
       if (x.from) links.set(x.from, [...(links.get(x.from) ?? []), name]);
     }
-    const kinds = a.kinds.length && a.kinds.join() !== data.kinds.join() && sent.kinds.join() === data.kinds.join();
     if (kinds) { was.kinds = [data.kinds, a.kinds]; data.kinds = a.kinds; c.picked = true; }
     const names = [...put, ...out, ...(kinds ? ['What it is'] : [])], maybe = PLData.compareBusiness(data.name, data.site, a.name, a.site) === 'maybe' ? a.name : '';
     c.talk.at(-1).links = [...links];
@@ -1469,14 +1474,15 @@
     const saved = { ...(other ?? data), ...Object.fromEntries(mine.map((k) => [k, data[k]])), id: voiceEdit.id ?? uid() }, isNew = !voiceOf(saved.id), made = !voiceEdit.id;
     const was = [voices, voiceId];
     voices = isNew ? [...voices, saved] : voices.map((v) => (v.id === saved.id ? saved : v));
-    // A new persona or brand voice never takes the place of the business that goes into every prompt.
+    // A new persona, brand voice or custom profile never takes the place of the business that goes into every prompt.
     const { back, forDesk } = voiceEdit, toDesk = made && forDesk && was[0].length > 0, picks = made && !toDesk && (!voiceNow() || PLData.kindsOf(saved).includes('business'));
     if (picks) voiceId = saved.id;
     if (!await write({ voices, voiceId })) { [voices, voiceId] = was; if (voiceEdit) voiceEdit.saving = false; return; }
     if (toDesk) forDesk.attach = [...forDesk.attach, saved.id];
     if (view !== 'business') return;
     fromVoiceForm();
-    toast(toDesk ? `Saved, and attached to this prompt.` : picks ? (back === 'desk' ? `Saved. ${saved.name} goes into this prompt now.` : `Saved. ${saved.name} goes into your prompts from now on.`) : made ? `Saved. Open a prompt and press Attach a profile to use ${saved.name}.` : `Saved ${saved.name}`);
+    const thin = PLData.isCustom(saved) && !PLData.markdown(saved).includes('\n') ? ' It has no sections yet, so Claude only gets its name.' : '';      // one line is only the heading
+    toast((toDesk ? `Saved, and attached to this prompt.` : picks ? (back === 'desk' ? `Saved. ${saved.name} goes into this prompt now.` : `Saved. ${saved.name} goes into your prompts from now on.`) : made ? `Saved. Open a prompt and press Attach a profile to use ${saved.name}.` : `Saved ${saved.name}${thin && '.'}`) + thin);
   }
   async function deleteVoice() {
     const { id } = voiceEdit, name = voiceOf(id)?.name ?? voiceEdit.data.name;
@@ -1616,7 +1622,7 @@
       c.talk.map((t) => [h('div', { className: `turn ${t.from}` }, t.text), t.found?.length > 0 && h('div', {}, t.found.map(foundRow))]),
       c.offer && drawOffer(c),
       c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(c)), btn('Stop', stopOrganize, 'small'))],
-      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt', NOT_BUSINESS)));
+      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the variables and first 400 characters of each prompt', NOT_BUSINESS)));
     setTimeout(toEnd, 0);
     return [h('div', { className: 'top' }, back, h('h2', { className: 'grow' }, 'Organize with Claude')),
       h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }), modelButton(c.run))),
@@ -1862,7 +1868,14 @@
 
   // ---------- keyboard ----------
   function onKey(e) {
-    const inside = view !== 'closed';
+    const inside = view !== 'closed' || !!answer;
+    // The bar above the message box and the buttons in our messages. Their keys are never Claude's, and Enter must not run on into its box when it is held or pressed twice.
+    if (!inside && e.composedPath().includes(host) && (e.isComposing || comboOf(e) !== lib?.openKey)) {
+      e.stopImmediatePropagation();
+      if (e.isComposing) return;
+      if (/Enter|Space/.test(e.code)) { held.add(e.code); closedBy = e.code; closedAt = performance.now(); if (e.repeat && e.key === 'Enter') e.preventDefault(); }
+      return widget.key(e);
+    }
     if (inside) { held.delete(e.code); held.add(e.code); }      // last in line, so close() knows which key it was
     if (!lib || e.isComposing) { if (inside) e.stopImmediatePropagation(); return; }
     const combo = comboOf(e);
@@ -1889,6 +1902,7 @@
     const stop = () => e.preventDefault(), active = root.activeElement, mainMod = isMac ? e.metaKey : e.ctrlKey, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(active?.tagName ?? '');
 
     if (answer) {
+      if (view === 'closed') { closedBy = e.code; closedAt = performance.now(); }      // asked from the bar above the message box
       if (e.key === 'Escape') { stop(); if (!e.repeat) answer(false); }
       else if (/^(ArrowUp|ArrowDown|Page|Home|End)/.test(e.key) && active?.id === 'pl-ask-more') return;      // scrolls a long list
       else if (/^Arrow/.test(e.key)) { stop(); const all = [...askBox.querySelectorAll('button')], i = all.indexOf(active); all[(i + (/Right|Down/.test(e.key) ? 1 : all.length - 1) + (i < 0 ? 1 : 0)) % all.length]?.focus(); }
@@ -1994,11 +2008,36 @@
   }, true);
   // Typing and pasting inside the library stays inside the library.
   for (const type of ['keyup', 'keypress', 'paste', 'copy', 'cut', 'beforeinput']) {
-    addEventListener(type, (e) => { if (view !== 'closed' && e.composedPath().includes(host)) e.stopImmediatePropagation(); }, true);
+    addEventListener(type, (e) => { if (e.composedPath().includes(host)) e.stopImmediatePropagation(); }, true);
   }
   for (const type of ['input', 'change', 'click', 'mousedown', 'pointerdown', 'dragstart', 'dragover', 'dragenter', 'drop', 'focusin', 'focusout']) {
     host.addEventListener(type, (e) => e.stopPropagation());
   }
+
+  // ---------- the bar above Claude's message box ----------
+  // widget.js draws it. This is all it gets to know and do.
+  const widget = PLWidget({
+    h, btn, root, ready, mount, look, firstWords, mod: MOD, doing: doingText, clean: PLData.withoutBusiness, mark: () => logo().querySelector('svg'),
+    closed: () => view === 'closed', folders: () => lib.folders, folder: () => (lib.folders.find((f) => f.id === folderId) ?? lib.folders[0])?.id,
+    saved(body) { const p = allPrompts().find((x) => x.body.trim() === body); return p && { title: p.title, folder: folderOf(p.id).name }; },
+    // The same way as a prompt made in the library, so a deleted folder and a failed save are met there too.
+    async save(title, body, folder) {
+      if (!await welcome(true)) return { ok: false };
+      const twin = this.saved(body), d = Object.assign(makeDesk(null, folder), { title, body });
+      if (twin) return { ok: false, twin };
+      const ok = await saveDesk(d, false);
+      return { ok, problem: d.problem, folder: d.folder, place: lib.folders.find((f) => f.id === d.folder)?.name };
+    },
+    uses: () => usesText('this message', NOT_BUSINESS),
+    // Make it better, for a message that goes out once. Gives back the request, or a notice when there can't be one.
+    async optimize(text, on, again) {
+      if (text.length > AI_MAX) return { notice: trouble({ message: `${tooLong(text)} Shorten your message and try again.` }) };
+      await checkReady();
+      if (aiReady && !aiReady.ready) return { notice: trouble(null) };
+      return agreedFirst(again) ? { run: askClaude({ mode: 'improve', once: true, text }, { ...on, again, failed: (error) => on.failed(error && trouble(error)) }) } : null;
+    },
+    put: send,
+  });
 
   chrome.runtime.onMessage.addListener((m) => { if (m.type === 'open-library') { if (view === 'closed') open(); else if (!m.stay) leave(close); } });
   // The toolbar button was pressed while this page was still loading.

@@ -166,7 +166,7 @@ chrome.runtime.onConnect.addListener((port) => {
           const now = Date.now();
           if (text && now - sent < 120) return;
           sent = now;
-          tell({ type: 'progress', text: Prompter.soFar(text, job.mode) });
+          tell({ type: 'progress', text: Prompter.soFar(text, job.mode, job) });
         },
         onStep: (step) => tell({ type: 'step', step }),
       });

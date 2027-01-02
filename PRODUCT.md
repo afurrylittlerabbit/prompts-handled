@@ -16,12 +16,12 @@ Prompts Handled keeps a person's own prompts, each carrying their profiles, and 
 Ready-made prompts make everyone sound the same. Here the prompt carries the person's voice, facts and the reason customers pick them.
 
 ## Operating Context
-A panel over claude.ai, opened with Alt+Q or the toolbar icon. People go back and forth: use a prompt, notice something, change it by chatting, use it again.
+A panel over claude.ai, opened with Alt+Q or the toolbar icon, and a small bar right above Claude's message box, also on claude.ai/code. The bar takes what is typed in the chat: add it to the library, or let Claude optimize it there. People go back and forth: use a prompt, notice something, change it by chatting, use it again.
 
 ## Capabilities and Constraints
 - Chrome extension, plain JavaScript, no build step, no remote code. Permissions stay: storage, unlimitedStorage, clipboardWrite, claude.ai.
 - Everything is stored in the browser, and, if the person turns it on, in a backup file they pick. Saved libraries, voices, versions and backups from 1.x must keep working.
-- Never sends a message. Claude features use the person's own API key, after they agree once to what gets sent. What gets sent must not grow without asking again.
+- Never sends a message. Never replaces what someone typed in the chat unless they press the button that says so, and Undo brings it back. Claude features use the person's own API key, after they agree once to what gets sent. What gets sent must not grow without asking again.
 - Codes: {{Name}}, {{Name = start}}, {{Name: a | b}}.
 
 ## Brand Commitments
@@ -29,7 +29,7 @@ Name: Prompts Handled. By Digital Beacon. Colors come from digitalbeacon.one: ne
 
 ## Product Principles
 1. One prompt, one place: fill it in, change it and use it without leaving the screen.
-2. A profile describes a business, a persona, a brand voice, or a mix, and holds sections of its own for anything unusual. It is kept as Markdown. The picked one is in every prompt unless it is switched off, and more can be attached to a prompt in two presses.
+2. A profile describes a business, a persona, a brand voice, or a mix, and holds sections of its own for anything unusual. A custom one has only a name and its own sections, for whatever fits none of those. It is kept as Markdown. The picked one is in every prompt unless it is switched off, and more can be attached to a prompt in two presses.
 3. Building a profile is quick: just chat, a quick interview, or Grill me. In all three the person chats and Claude changes the profile. It can also be typed by hand.
 4. Nothing typed is ever lost by moving around.
 5. Show what goes into the chat, in plain words, before it goes.

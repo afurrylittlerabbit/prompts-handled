@@ -39,7 +39,8 @@ const KeyStore = (() => {
   // What the person agreed to may be sent. If that list ever grows, raise TERMS and everyone is asked again.
   // 2: what the person saved about their business, and searching the web for it.
   // 3: profiles can also describe a persona or a brand voice and hold sections of their own, and several can go with one prompt.
-  const TERMS = 3;
+  // 4: what is typed in Claude's own message box, when the person presses Optimize above it.
+  const TERMS = 4;
   const agreed = async () => (await run('readonly', (s) => s.get('agreed')))?.terms === TERMS;
   const agree = () => run('readwrite', (s) => s.put({ terms: TERMS, at: Date.now() }, 'agreed'));
   const model = () => run('readonly', (s) => s.get('model'));

@@ -47,7 +47,7 @@ In a Claude Code cloud session, run `npm ci` instead of `npm run setup`. The bro
 ## Words people see
 
 - Write for a business owner who isn't technical. Short, plain and specific.
-- Say: blank, profile, prompt, put in chat, fill in. Don't say: variable, token, insert, modal. Say "brand voice", never "voice" alone. (In the code, a profile is still called a `voice`, and its screen `business`.)
+- Say: variable, profile, prompt, put in chat, fill in. Don't say: blank, token, insert, modal. Say "brand voice", never "voice" alone. (In the code, a profile is still called a `voice`, and its screen `business`.)
 - Never show `{{ }}` outside the text editor.
 - An error says what happened and what to do next. Nothing typed is lost.
 - No em dashes. Use commas, colons, periods or parentheses.
