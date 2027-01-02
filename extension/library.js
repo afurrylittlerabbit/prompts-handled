@@ -105,6 +105,8 @@
     take(got);
     refresh();
   });
+  // Chrome's storage gives fields back in alphabetical order, so the same library would look changed. The order of lists does count.
+  const inOrder = (all) => JSON.stringify(all, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
   // A tab that was asleep or came back with the Back button may have missed changes from another tab.
   async function catchUp() {
     await ready;
@@ -112,7 +114,7 @@
     try {
       const got = await chrome.storage.local.get(['library', 'voices', 'theme']);
       if (saves === before) wear(themeIn(got.theme));
-      if (saves !== before || JSON.stringify([got.library ? PLData.modernize(PLData.cleanLibrary(got.library), (got.voices ?? voices).length > 0) : lib, got.voices ?? voices]) === JSON.stringify([lib, voices])) return;
+      if (saves !== before || inOrder([got.library ? PLData.modernize(PLData.cleanLibrary(got.library), (got.voices ?? voices).length > 0) : lib, got.voices ?? voices]) === inOrder([lib, voices])) return;
       take(got);
       refresh();
     } catch { /* The extension was updated. Saving will say so. */ }

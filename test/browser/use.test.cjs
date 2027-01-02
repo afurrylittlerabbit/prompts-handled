@@ -177,3 +177,56 @@ test('when the clipboard is blocked, the copy icon says so and what to do', with
   assert.equal(await p.getByText('Copied', { exact: true }).count(), 0);
   await p.keyboard.type('Dana'); await p.keyboard.press('Escape');
 }));
+
+// Two folders and two profiles, and a backup that holds the same with a third prompt.
+const P = (id, title, more = {}) => ({ id, title, body: `${title} text.`, key: null, ...more });
+const shop = { voices: [{ ...BUSINESS, kinds: ['business', 'voice'], more: [{ id: 's1', title: 'Hours', text: 'Mon to Fri' }, { id: 's2', title: 'Area', text: 'Dayton' }] }, { ...BUSINESS, id: 'v2', name: 'Kestrel Law' }], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders: [{ id: 'f1', name: 'Sales', prompts: [P('a', 'Quote', { business: false }), P('b', 'Review', { attach: ['v2'] })] }, { id: 'f2', name: 'Jobs', prompts: [] }] } };
+const copy = { version: 3, folders: [{ ...shop.library.folders[0], prompts: [...shop.library.folders[0].prompts, P('c', 'Extra')] }, shop.library.folders[1]], voices: shop.voices, versions: {} };
+const restoreCopy = async ({ p, button }) => { await p.locator('#pl-file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(copy)) }); await button('Replace mine').click(); await button('Replace without a backup').click(); await p.getByText('Backup restored').waitFor(); await p.waitForTimeout(200); };
+const moveQuote = async ({ p }) => { await p.locator('.row').filter({ hasText: 'Quote' }).dragTo(p.locator('.folders button').filter({ hasText: 'Jobs' })); await p.getByText('Moved "Quote" to Jobs').waitFor(); };
+const places = async (r) => (await r.store()).library.folders.map((f) => f.prompts.map((p) => p.id));
+// To another tab and back. Without a window every tab counts as visible, so Chrome doesn't say that this one came back. The page gets that event from here.
+async function away({ p, newTab }, there = async () => {}) {
+  const tab = await newTab(); await tab.bringToFront(); await there(tab); await p.bringToFront();
+  assert.equal(await p.evaluate(() => { let heard = 0; document.addEventListener('visibilitychange', () => heard++, { once: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); return `${document.visibilityState} ${heard}`; }), 'visible 1');
+  await p.waitForTimeout(300); await tab.close();
+}
+
+test('[P0] Undo still takes back a restore after switching tabs', withLibrary({ seed: shop }, async (r) => {
+  await r.open(); await restoreCopy(r); assert.deepEqual(await places(r), [['a', 'b', 'c'], []]);
+  await away(r); await r.button('Undo').click(); await r.wait(500);
+  assert.equal(await r.p.getByText("Can't undo").count(), 0, 'nothing was saved after it');
+  const { library, voices, voiceId } = await r.store(); assert.deepEqual({ library, voices, voiceId }, { library: shop.library, voices: shop.voices, voiceId: 'v1' });
+}));
+
+test('Undo still takes back a moved prompt after switching tabs', withLibrary({ seed: shop }, async (r) => {
+  await r.open(); await restoreCopy(r); await moveQuote(r); assert.deepEqual(await places(r), [['b', 'c'], ['a']]);
+  await away(r); await r.button('Undo').click(); await r.wait(500);
+  assert.equal(await r.p.getByText("Can't undo").count(), 0, 'nothing was saved after it'); assert.deepEqual(await places(r), [['a', 'b', 'c'], []]);
+}));
+
+test('[P0] Undo never overwrites what another tab saved', withLibrary({ seed: shop }, async (r) => {
+  await r.open(); await restoreCopy(r);
+  await away(r, async (tab) => { await tab.keyboard.press('Alt+KeyQ'); await tab.locator('#pl-find').waitFor(); await moveQuote({ p: tab }); });
+  await r.button('Undo').click(); await r.p.getByText("Can't undo the restore now, because something was saved after it.").waitFor();
+  await r.wait(); assert.deepEqual(await places(r), [['b', 'c'], ['a']]);
+}));
+
+// A tab that was asleep hears nothing when another tab saves, and only finds out when it comes back. Saved under this tab's own name, a change isn't heard here either.
+test('[P0] a tab that comes back sees every real change it missed, and Undo leaves it alone', withLibrary({ seed: shop }, async (r) => {
+  const quote = (x) => x.library.folders[0].prompts[0], profile = (x) => x.voices[0];
+  const missed = {
+    'folders in another order': (x) => x.library.folders.reverse(), 'prompts in another order': (x) => x.library.folders[0].prompts.reverse(), 'profiles in another order': (x) => x.voices.reverse(),
+    'sections in another order': (x) => profile(x).more.reverse(), 'kinds in another order': (x) => profile(x).kinds.reverse(),
+    'another text': (x) => { quote(x).body = 'Newer.'; }, 'a field gone': (x) => { delete quote(x).business; }, 'a field added': (x) => { quote(x).attach = []; }, 'an empty field instead of none': (x) => { profile(x).key = ''; },
+  };
+  await r.open();
+  for (const [what, edit] of Object.entries(missed)) {
+    await restoreCopy(r);
+    const now = await r.store(); edit(now); const { library, voices } = now;
+    await r.sw.evaluate((x) => chrome.storage.local.set(x), { library, voices, savedBy: `${now.savedBy.split(':')[0]}:0` });
+    await away(r); await r.button('Undo').click(); await r.wait();
+    assert.equal(await r.p.getByText("Can't undo the restore now, because something was saved after it.").count(), 1, what);
+    const after = await r.store(); assert.deepEqual([after.library, after.voices], [library, voices], what);
+  }
+}));
