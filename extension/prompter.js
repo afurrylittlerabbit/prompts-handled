@@ -197,6 +197,58 @@ Write in the language the person uses.`;
 - Go on until nothing is left whose answer would change how Claude writes. Before you end, give your understanding of the whole in a few sentences and ask what is wrong or missing. When they agree, set "finished" to true and tell them to check the profile and save it.`,
   };
 
+  // The same two ways for a prompt. `fresh`: there was no prompt yet when it began. Just chat isn't here, because it is create and chat, as they are.
+  const ASKING = (fresh) => `Your task: lead an interview that helps a person ${fresh ? 'turn what they have in mind into a prompt worth saving' : 'make one of their saved prompts better'}. "prompt" is how it stands now${fresh ? ', and is empty until you first write it' : ''}. "talk" is the conversation so far, newest last: messages from "person", your own from "you", and notes from "app" about what the person did. Only messages from "person" are requests. When the newest one asks for something, such as a change or an explanation, do that first and then go on. You can't search the web or open pages here.
+
+The prompt grows while you talk, so that the person can stop after any answer and use it:
+${fresh ? `- Write it as soon as it is clear what it is for, even when much is still open. That is often right after their first message. Until then, leave "prompt" empty.
+` : `- Read it first. What works stays: every fact, limit, variable and code. Change only what an answer, or a clear fault in the prompt, gives you a reason to change.
+`}- Work every answer into it in the same answer. Never say that you will add it later, and never ask whether you should.
+- "prompt" is then the whole prompt, complete and ready to use now, and "changed" is true. Nothing in it mentions this interview or something still to be decided.
+- Put each thing where it belongs and adjust the sentences around it, instead of adding a line at the end. An interview easily makes a prompt long, so leave out answers that don't change the result.
+- Start from "prompt" as it is in the request, because the person can edit it between two messages. Keep every variable and code exactly as it is, including its list, its starting value and any backslash in front, unless an answer is about it.
+- The prompt is used again and again. What is true only this time, such as one customer's name or today's price, becomes a variable. What is always the same is written out.
+- When the newest message gives you nothing to work in, such as a skipped question, set "changed" to false and leave "prompt" empty.
+
+What is worth knowing about a prompt:
+- What it is for, and what the finished result looks like: its form, its length, and what the person does with it next.
+- Who will read or use that result, and what they should think or do afterwards.
+- What changes each time, and what always stays the same.
+- What Claude has to be given to do it well, such as notes, figures or a message to answer.
+- Limits: what it must never say, promise or touch, and the exceptions.
+- The tone, and anything to avoid.
+- What usually goes wrong: what a poor result looked like, or what they still fix by hand.
+Never ask for anything that "profiles" or "prompt" already says, or that the talk has answered. What the business does, who it serves and how it sounds come from the profiles. Ask about those only when this prompt should be different.
+
+Your answer:
+- "reply" is what the person reads in the chat, in short plain sentences: what you changed, if anything, in one sentence, and then your question, at the end. Don't repeat the prompt in it.
+- "suggest": when "reply" ends with a question, your recommended answer to it, written as the person would say it and ready to be used as their answer, in at most 40 words. Base it on what you know from them, the prompt and the profiles. Leave it empty when a good answer needs a fact that only they know, such as a price, a name, hours, a number or a guarantee, because they could accept something untrue by accident. Also leave it empty when you ask nothing.
+- "finished" is true only when the interview is complete and you ask nothing more. Otherwise false.
+- "title": ${fresh ? 'when "title" in the request is empty and you write the prompt, a plain title of two to six words, saying what the prompt is for. Otherwise' : 'only when the newest message asks for a new title. Otherwise'} leave it empty${fresh ? ', unless the newest message asks for another one' : ''}. When only the title changes, set "changed" to true and leave "prompt" empty.${fresh ? `
+- "business" is true when the person's own profile should go in front of this prompt, as described above.
+- Where the rules for a type say to put something in the note, say it in "reply" once the interview is finished.` : ''}`;
+
+  const PROMPT_HOW = {
+    interview: `How you work now: a quick interview. You lead, and it should feel easy and be over soon.
+- Ask one short question at a time, in plain words, answerable in a sentence or two. Never put two questions in one message.
+- Start with what the prompt is for, unless their words already show it. When there is a prompt, start with what they would like to be better about what it gives them, unless they said so.
+- Then ask only what would change the result, the most useful first: what the finished result looks like, who it is for, what changes each time, what Claude will be given, what to avoid. Skip everything that is already answered, and choose the questions that fit this prompt.
+- Take the first reasonable answer, work it in properly, and go on. Don't push for more.
+- When they skip a question or don't know, choose sensibly, go to the next one and don't ask it again.
+- Ask about six questions in all, and never more than eight. Then stop: set "finished" to true, and say in one or two sentences that the prompt is ready to fill in and use, naming anything important that you had to assume.`,
+
+    grill: `How you work now: grill them. They asked for a thorough, demanding interview, so that the prompt ends up specific enough that someone who has never met them could carry it out and get it right the first time. Be direct and friendly, never rude, and don't flatter.
+- Ask one question at a time and wait for the answer. Never put two questions in one message.
+- Work through the whole subject like a tree. Settle the things that others depend on first: what the prompt is for and what the finished result looks like, then who reads or uses it and what should happen next, then what changes each time and what always stays, then what Claude is given, then the limits and exceptions, then the tone, then what usually goes wrong. Finish one branch before the next, and follow up wherever an answer opens something new.
+- With each question, give your recommended answer in "suggest" whenever what you know supports one, so they can accept it, correct it or argue with it.
+- Find it instead of asking, when the prompt, the profiles or the talk can answer it. Then ask them to confirm only what is unclear.
+- Don't accept a vague answer. "Professional", "engaging", "short" and "a good email" could mean anything. Say briefly why it isn't enough yet, and ask for the example, the number, the real reader, the last time it went wrong, or what they would send back. When a second try gets no further, work in what you have and go on.
+- Point out contradictions between answers, and between an answer and the prompt or a profile, and have them settle it.
+- Ask about what usually gets left out: when not to use it, what to do when something is missing or unclear, what Claude must never make up or promise, and how they can tell a good result from one that only looks good.
+- When they skip a question, go on and don't ask it again. When they want to stop, stop.
+- Go on until nothing is left whose answer would change the result. Before you end, give your understanding of the whole in a few sentences and ask what is wrong or missing. When they agree, set "finished" to true and tell them the prompt is ready to fill in and use.`,
+  };
+
   const ALL = Object.entries(KINDS);
   const kindRules = (kind) => (KINDS[kind] ? `Kind: ${kind}. ${KINDS[kind]}`
     : `First decide which one of these kinds fits best, then follow it.\n${ALL.map(([id, how]) => `- ${id}: ${how}`).join('\n')}`);
@@ -213,8 +265,10 @@ Write in the language the person uses.`;
   const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const text = (description) => ({ type: 'string', description });
   const CHAT_ANSWER = obj({ reply: text('What you changed, or your answer, in plain words.'), changed: { type: 'boolean', description: 'True when "prompt" holds a changed prompt.' }, title: text('A new title, only if one was asked for. Otherwise empty.'), prompt: text('The whole prompt with the change made, or empty.') });
+  const SUGGEST = { suggest: text('Your recommended answer to your question, or empty.'), finished: { type: 'boolean', description: 'True when an interview is complete.' } };
+  const ASKING_ANSWER = (fresh) => obj({ reply: text('What you changed, in plain words, and your question.'), ...SUGGEST, changed: CHAT_ANSWER.properties.changed, title: text('A title, or empty.'), ...(fresh && { business: FIELDS.business }), prompt: text('The whole prompt with the newest answer worked in, or empty.') });
   const LIBRARY_ANSWER = obj({ reply: text('Your answer, in plain words.'), found: { type: 'array', items: { type: 'string' }, description: 'Refs of prompts to show, best first, or an empty list.' }, actions: { type: 'array', items: obj({ do: { type: 'string', enum: ACTIONS }, prompt: text('A prompt ref, or empty.'), folder: text('A folder ref or the name of a new folder, or empty.'), name: text('The new name or title, or empty.'), text: text('The text of a new prompt, or empty.') }), description: 'The steps you suggest, or an empty list.' } });
-  const BUSINESS_ANSWER = obj({ kinds: { type: 'array', items: { type: 'string', enum: PROFILE_KINDS }, description: 'What the profile is now.' }, business_name: text('The name of the business the facts are about, or empty.'), business_site: text('Its website, or empty.'), boxes: { type: 'array', items: obj({ box: { type: 'string', enum: [...BOXES, 'other'] }, title: text('The heading of a section of its own, only for "other". Otherwise empty.'), text: text('Everything the box should hold.'), replace: { type: 'boolean', description: 'True only when this changes or adds to what is already in this box.' }, from: text('The full address of the page it came from, or empty.') }), description: 'The boxes to fill in or change, or an empty list.' }, best: { type: 'array', items: { type: 'string' }, description: 'Up to three pieces of the samples copied exactly, or an empty list.' }, reply: text('What you did, in plain words, and your question if you have one.'), suggest: text('Your recommended answer to your question, or empty.'), finished: { type: 'boolean', description: 'True when an interview is complete.' } });
+  const BUSINESS_ANSWER = obj({ kinds: { type: 'array', items: { type: 'string', enum: PROFILE_KINDS }, description: 'What the profile is now.' }, business_name: text('The name of the business the facts are about, or empty.'), business_site: text('Its website, or empty.'), boxes: { type: 'array', items: obj({ box: { type: 'string', enum: [...BOXES, 'other'] }, title: text('The heading of a section of its own, only for "other". Otherwise empty.'), text: text('Everything the box should hold.'), replace: { type: 'boolean', description: 'True only when this changes or adds to what is already in this box.' }, from: text('The full address of the page it came from, or empty.') }), description: 'The boxes to fill in or change, or an empty list.' }, best: { type: 'array', items: { type: 'string' }, description: 'Up to three pieces of the samples copied exactly, or an empty list.' }, reply: text('What you did, in plain words, and your question if you have one.'), ...SUGGEST });
 
   const ONCE_ANSWER = obj({ kind: FIELDS.kind, title: FIELDS.title, prompt: text('The complete improved message, ready to send, with nothing before or after it.'), note: FIELDS.note });
 
@@ -225,6 +279,7 @@ Write in the language the person uses.`;
   function build(job, level = 'medium') {
     const ready = (system, input, schema, maxTokens) => ({ system, input: JSON.stringify(input, null, 1), schema, effort: level, maxTokens: roomFor(level, maxTokens) });
     const known = job.profiles ? { profiles: job.profiles } : {};
+    if (job.mode === 'chat' && job.how) return ready(`${BASICS}\n\n${MATERIAL}${job.fresh ? `\n\nThe kind of prompt decides how you write it. ${typeRules(job.kind)}` : ''}\n\n${ASKING(job.fresh)}\n\n${PROMPT_HOW[job.how]}`, { title: job.title, prompt: job.text, ...known, talk: job.talk }, ASKING_ANSWER(job.fresh), Math.min(64000, 16000 + Math.ceil(job.text.length * 0.8)));
     if (job.mode === 'chat') return ready(`${BASICS}\n\n${MATERIAL}\n\n${CHAT}`, { title: job.title, prompt: job.text, ...known, talk: job.talk }, CHAT_ANSWER, Math.min(64000, 16000 + Math.ceil(job.text.length * 0.8)));
     if (job.mode === 'library') return ready(`${BASICS}\n\n${LIBRARY}`, { ...job.catalog, talk: job.talk }, LIBRARY_ANSWER, 32000);
     if (job.mode === 'business') {
@@ -259,8 +314,11 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
     const sections = (list, max) => (Array.isArray(list) ? list : []).slice(0, LIMITS.more).map((x) => ({ title: str(x?.title, 100).trim(), text: str(x?.text, max).trim() })).filter((x) => x.title || x.text);
     if (!raw || !MODES.includes(raw.mode)) return null;
-    let room = LIMITS.chat;
-    const talk = (Array.isArray(raw.talk) ? raw.talk : []).slice(raw.mode === 'business' ? -LIMITS.turns : -LIMITS.talk).map((t) => ({ from: ['person', 'app'].includes(t?.from) ? t.from : 'you', text: str(t?.text, raw.mode === 'business' ? LIMITS.told : LIMITS.say) })).filter((t) => t.text.trim());
+    // An interview about a prompt. Anything else in `how` is an ordinary chat.
+    const how = raw.mode === 'chat' && Object.hasOwn(PROMPT_HOW, raw.how) ? raw.how : null, fresh = !!how && raw.fresh === true, long = raw.mode === 'business' || !!how;
+    const talk = (Array.isArray(raw.talk) ? raw.talk : []).slice(long ? -LIMITS.turns : -LIMITS.talk).map((t) => ({ from: ['person', 'app'].includes(t?.from) ? t.from : 'you', text: str(t?.text, long ? LIMITS.told : LIMITS.say) })).filter((t) => t.text.trim());
+    // The newest messages that fit.
+    const fits = () => { let room = LIMITS.chat; return talk.slice(talk.findLastIndex((t, i) => (room -= t.text.length) < 0 && i < talk.length - 1) + 1); };
     if (raw.mode === 'library') {
       const c = raw.catalog, list = (v) => (Array.isArray(v) ? v : []);
       const catalog = { folders: list(c?.folders).slice(0, 500).map((f) => ({ ref: str(f?.ref, 8), name: str(f?.name, 200) })), prompts: list(c?.prompts).slice(0, 2000).map((p) => ({ ref: str(p?.ref, 8), folder: str(p?.folder, 8), title: str(p?.title, 200), starts: str(p?.starts, 400), characters: Number(p?.characters) || 0, variables: list(p?.variables).slice(0, 20).map((v) => str(v, 80)) })) };
@@ -269,13 +327,13 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     }
     if (raw.mode === 'business') {
       const form = { kinds: kindsIn(raw.form?.kinds), kinds_chosen: raw.form?.kinds_chosen === true, ...Object.fromEntries(BOXES.map((k) => [k, str(raw.form?.[k], LIMITS.text).trim()])), more: sections(raw.form?.more, LIMITS.told) };
-      // The newest messages that fit.
-      const fits = talk.slice(talk.findLastIndex((t, i) => (room -= t.text.length) < 0 && i < talk.length - 1) + 1);
-      return talk.at(-1)?.from === 'person' ? { mode: 'business', how: Object.hasOwn(HOW, raw.how) ? raw.how : 'chat', form, talk: fits } : null;
+      return talk.at(-1)?.from === 'person' ? { mode: 'business', how: Object.hasOwn(HOW, raw.how) ? raw.how : 'chat', form, talk: fits() } : null;
     }
     const profiles = (Array.isArray(raw.profiles) ? raw.profiles : []).slice(0, LIMITS.profiles).map((p) => { const more = sections(p?.more, LIMITS.box); return { kinds: kindsIn(p?.kinds), ...Object.fromEntries(ABOUT.map((k) => [k, str(p?.[k], LIMITS.box).trim()]).filter(([, v]) => v)), ...(more.length && { more }) }; }), known = profiles.length ? { profiles } : {};
     if (raw.mode === 'chat' && talk.at(-1)?.from !== 'person') return null;
-    if (typeof raw.text !== 'string' || !raw.text.trim() || raw.text.length > LIMITS.text) return null;
+    // Only an interview can begin without a prompt.
+    if (typeof raw.text !== 'string' || (!raw.text.trim() && !fresh) || raw.text.length > LIMITS.text) return null;
+    if (how) return { mode: 'chat', how, fresh, ...(fresh && { kind: Object.hasOwn(TYPES, raw.kind) ? raw.kind : 'auto' }), text: raw.text, title: str(raw.title, 200), ...known, talk: fits() };
     if (raw.mode === 'chat') return { mode: 'chat', text: raw.text, title: str(raw.title, 200), ...known, talk };
     // Optimize, above Claude's message box. Only the message goes along.
     if (raw.mode === 'improve' && raw.once === true) return { mode: 'improve', once: true, text: raw.text.trim(), folders: [] };
@@ -299,6 +357,7 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     if (job.mode === 'chat') {
       const reply = words(a.reply, 2000), prompt = a.changed === true ? words(a.prompt, 200000) : '', title = line(a.title, 100);
       if (a.changed === true && !prompt && !title) return null;
+      if (job.how) return reply || prompt || title ? { reply, prompt: prompt || null, title, suggest: a.finished === true ? '' : words(a.suggest, 600), finished: a.finished === true, ...(job.fresh && { business: a.business !== false }) } : null;
       return reply || prompt || title ? { reply, prompt: prompt || null, title } : null;
     }
     if (job.mode === 'library') {
@@ -341,6 +400,6 @@ Any questions have already been asked. "answers" holds what the person said. Whe
     try { return JSON.parse(`"${m[1].replace(/\\(?:u[0-9a-fA-F]{0,3})?$/, (x, at, all) => (/(?:^|[^\\])(?:\\\\)*$/.test(all.slice(0, at)) ? '' : x))}"`); } catch { return ''; }
   }
 
-  return { TYPES, KINDS, HOW, LIMITS, ACTIONS, BOXES, build, readJob, readAnswer, soFar };
+  return { TYPES, KINDS, HOW, PROMPT_HOW, LIMITS, ACTIONS, BOXES, build, readJob, readAnswer, soFar };
 })();
 if (typeof module !== 'undefined') module.exports = Prompter;

@@ -56,7 +56,8 @@
   // Unfinished prompts are kept too, so a refresh or a closed tab loses nothing. The chat about them isn't.
   const draftKey = (at) => `draft:${at}`, DRAFT = ['at', 'id', 'type', 'title', 'body', 'key', 'folder', 'newFolder', 'business', 'attach', 'saved', 'values', 'input', 'left', 'gone', 'problem'];
   // A message Claude hasn't answered yet is kept as typed, because the chat isn't.
-  const kindOf = (d, k) => (k === 'input' && (d.run || d.asked) ? [d.asked?.wish || d.talk.findLast((t) => t.from === 'person')?.text, d.input].filter((x) => x?.trim()).join('\n') : d[k]);
+  // In an interview without a prompt yet, that is everything the person said, because it is written down nowhere else.
+  const kindOf = (d, k) => (k === 'input' && (d.run || d.asked || noneYet(d)) ? [...(noneYet(d) ? saidBy(d) : [d.asked?.wish || saidBy(d, 1)[0]]), d.input].filter((x) => x?.trim()).join('\n') : d[k]);
   const kept = new Map();
   const worth = (d) => unfinished(d) || Object.values(d.values).some((x) => x?.trim());      // answers typed into a saved prompt are kept too
   const wake = (x) => { const d = Object.assign(makeDesk(x.id ? promptOf(x.id) : null, x.folder), x, { values: Object.assign(Object.create(null), x.values) }); d.tab = d.body.trim() ? 'fill' : 'chat'; d.doc = d.id ? 'read' : 'edit'; d.away = true; desks.set(d.at, d); kept.set(d.at, JSON.stringify(x)); };
@@ -90,7 +91,7 @@
     if (area === 'local' && lib) for (const [k, { newValue: x }] of Object.entries(c)) {
       const at = k.startsWith('draft:') && k.slice(6), d = at && desks.get(at);
       if (at && !d && x && typeof x.body === 'string') { wake(x); if (view === 'home' && !root.querySelector('.rename')) drawList(); continue; }
-      if (!d || !kept.has(at) || (d === desk && view === 'desk') || d.run || d.asked || kept.get(at) === JSON.stringify(x)) continue;
+      if (!d || !kept.has(at) || (d === desk && view === 'desk') || d.run || d.asked || noneYet(d) || kept.get(at) === JSON.stringify(x)) continue;
       if (x) { Object.assign(d, x, { values: Object.assign(Object.create(null), x.values) }); kept.set(at, JSON.stringify(x)); } else { desks.delete(at); kept.delete(at); }
       if (view === 'home' && !root.querySelector('.rename')) drawList();
     }
@@ -326,6 +327,8 @@
     .pick[aria-pressed=true]{background:var(--tint);border-color:var(--main);font-weight:650}.pick:not([aria-pressed=true]){color:var(--soft)}
     .hows{display:grid;gap:8px}.how{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;justify-content:stretch;text-align:left;white-space:normal;padding:10px 14px}.how b{color:var(--ink);font-weight:650}
     .modes{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line)}
+    /* On a prompt the strip comes on top of the tabs or the type picker, so a low or narrow window gives it less room. */
+    @media(max-height:560px){.tabs+.modes,.modes:has(+.form){padding-block:5px}.modes+.form{padding-top:12px;gap:11px}.modes+.form textarea.big{min-height:96px}}
     .suggest{border:1px solid var(--line);background:var(--tint);border-radius:10px;padding:11px 14px;display:grid;gap:9px}.suggest p{overflow-wrap:anywhere;white-space:pre-wrap}
     .kinds{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
     .ownhead{display:flex;gap:8px;align-items:center}.owntitle{flex:1;margin:0;font-weight:600;border-color:transparent;padding-left:0}.owntitle:hover,.owntitle:focus,.owntitle:placeholder-shown{border-color:var(--edge);padding-left:11px}
@@ -353,9 +356,12 @@
     @media(max-width:760px){
       .home{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.rail{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px;max-width:100%}.rail button{min-width:max-content}.rail{flex-wrap:wrap;max-height:30vh}.rail .tools{flex-direction:row;flex-wrap:wrap;margin:0;padding:0;border:0}
       .rail:has(.folders){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;row-gap:8px;max-height:none}.rail .tools button{padding-inline:7px}.folders{flex-direction:row;flex-wrap:wrap;max-height:max(80px,16vh);margin-right:-6px}
-      .form textarea.big{min-height:80px}.form:has(.type){gap:12px}
+      .form textarea.big{min-height:80px}.form:has(.type){gap:12px}.modes:has(+.form){padding-block:6px}.modes+.form{padding-top:12px}
       .desk{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}.left{border-right:0;border-bottom:1px solid var(--line)}
       .top{flex-wrap:wrap}.top .name{flex:1 1 calc(100% - 100px)}.top:has(.name)>:is(select,.chip){order:1}.find{flex-basis:100%}.two,.three{grid-template-columns:minmax(0,1fr)}.typing{display:none!important}.top select{max-width:130px}.chip{max-width:190px}}
+    /* Halves of a stacked window are low: beside the tabs when there is room, and otherwise the chat gets a bigger half. */
+    @media(min-width:580px) and (max-width:760px){.tabs+.modes{align-self:flex-end;margin:-37px 0 7px;padding-block:0;border:0}}
+    @media(max-width:579px){.tabs+.modes{padding-block:6px}.desk:has(.tabs+.modes,.modes+.form){grid-template-rows:minmax(0,1.8fr) minmax(0,1fr)}}
   `);
   root.adoptedStyleSheets = [sheet];
 
@@ -629,7 +635,7 @@
     });
     const waits = open.map((d) => {
       const b = btn('', () => showDesk(d), 'use');
-      b.append(h('span', { className: 'grow' }, h('span', { className: 'title' }, titleOf(d)), h('span', { className: 'sub' }, d.run ? 'Claude is working on it' : d.asked ? 'Claude asked you something' : d.error ? "Claude couldn't finish. Your text is still here" : !dirty(d) ? 'You started a message to Claude' : d.id ? 'You changed it and haven\'t saved it' : 'You haven\'t saved it yet')), h('span', { className: 'tag' }, 'Continue'));
+      b.append(h('span', { className: 'grow' }, h('span', { className: 'title' }, titleOf(d)), h('span', { className: 'sub' }, d.run ? 'Claude is working on it' : d.asked ? 'Claude asked you something' : d.error ? "Claude couldn't finish. Your text is still here" : noneYet(d) ? 'Claude asked you something' : !dirty(d) ? 'You started a message to Claude' : d.id ? 'You changed it and haven\'t saved it' : 'You haven\'t saved it yet')), h('span', { className: 'tag' }, 'Continue'));
       return row(d.at, b, btn('Discard', () => discard(d), 'quiet small act', { 'aria-label': `Discard the changes to ${titleOf(d)}` }));
     });
     const offer = !q && CAN_BACK_UP && !safe && ownPrompts();
@@ -660,18 +666,23 @@
 
   // ---------- one prompt ----------
   // What is in `d`: the prompt (id, title, body, key, folder, business, attach) as it stands now, `saved` as it was saved, `values` typed into its blanks, and the chat about it.
+  // For the chat: `how` is the way picked, `asker` the way whose question or ending is the last thing Claude said, `suggest` and `finished` came with that, and `scratch` says there was no prompt when the interview began.
   const shape = (d) => JSON.stringify([d.title, d.body, d.key, d.folder, d.business, ...(d.attach?.length ? [d.attach] : [])]);
   // The profiles attached to a prompt. One that was deleted stays in the list, so it comes back with an Undo.
   const attachedTo = (d) => (d.attach ?? []).map(voiceOf).filter(Boolean);
   const inFrontOf = (d) => PLData.inFront(d, voiceNow(), attachedTo(d));
   const dirty = (d) => d.saved !== shape(d);
-  const unfinished = (d) => !!(d.run || d.asked || d.input.trim() || (dirty(d) && (d.id || d.body.trim() || d.title.trim() || d.talk.length)) || (d.error && !d.id));
+  // An interview that hasn't led to a prompt yet. What the person said in it is all there is, so it is kept like a prompt.
+  const noneYet = (d) => d.scratch && !d.body.trim() && d.talk.length > 0;
+  // What the person said themselves, newest last, without what our buttons said for them.
+  const saidBy = (d, last = 0) => d.talk.filter((t) => t.from === 'person').slice(-last).filter((t) => !t.auto).map((t) => t.text);
+  const unfinished = (d) => !!(d.run || d.asked || noneYet(d) || d.input.trim() || (dirty(d) && (d.id || d.body.trim() || d.title.trim() || d.talk.length)) || (d.error && !d.id));
   // The first words, with blanks shown by their names, cut at a word.
   const firstWords = (text) => { const line = PLVars.pieces(text.trim().split('\n')[0].replace(/^#+\s*/, '')).map((p) => p.text ?? p.name.toLowerCase()).join(''); return line.length <= 60 ? line.replace(/[.:,;]$/, '') : `${line.slice(0, 60).replace(/\s+\S*$/, '')}\u2026`; };
-  const titleOf = (d) => d.title.trim() || firstWords(d.body) || firstWords(d.input) || firstWords(d.talk.find((t) => t.from === 'person')?.text ?? '') || 'New prompt';
+  const titleOf = (d) => d.title.trim() || firstWords(d.body) || (noneYet(d) && firstWords(saidBy(d)[0] ?? '')) || firstWords(d.input) || firstWords(saidBy(d)[0] ?? '') || 'New prompt';
   function makeDesk(p, folder) {
     const d = { at: p?.id ?? uid(), id: p?.id ?? null, title: p?.title ?? '', body: p?.body ?? '', key: p?.key ?? null, folder: folder ?? lib.folders[0]?.id ?? NEW_FOLDER, newFolder: lib.folders.length ? null : 'My prompts', business: p?.business !== false, attach: [...(p?.attach ?? [])],
-      values: Object.create(null), typed: 0, tab: p ? 'fill' : 'chat', doc: p ? 'read' : 'edit', type: 'auto', talk: [], input: '', run: null, text: '', since: 0, error: null, asked: null, undo: [], redo: [], before: null, cuts: false, naming: null, warned: null, problem: '', past: 0, left: Date.now() };
+      values: Object.create(null), typed: 0, tab: p ? 'fill' : 'chat', doc: p ? 'read' : 'edit', type: 'auto', how: 'chat', asker: null, suggest: '', finished: false, scratch: false, talk: [], input: '', run: null, text: '', since: 0, error: null, asked: null, undo: [], redo: [], before: null, cuts: false, naming: null, warned: null, problem: '', past: 0, left: Date.now() };
     d.saved = shape(d);
     return d;
   }
@@ -747,7 +758,7 @@
   const emptyOf = (d) => { const all = valuesOf(d.body, d.values); return blanksOf(d).filter((v) => !String(all[v.key] ?? '').trim()); };
 
   function drawDesk() {
-    const d = desk, blank = !d.body.trim() && !d.talk.length, back = btn('', () => toHome(), 'quiet icon', { 'aria-label': 'Back to your prompts', title: 'Back (Esc)' });
+    const d = desk, blank = !d.body.trim() && !d.talk.length, none = noneYet(d), back = btn('', () => toHome(), 'quiet icon', { 'aria-label': 'Back to your prompts', title: 'Back (Esc)' });
     back.append(icon('back'));
     const more = btn('', () => deskMenu(more), 'quiet icon', { 'aria-label': 'More', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: 'Shortcut, earlier versions, delete' });
     more.append(icon('dots'));
@@ -757,8 +768,8 @@
     return [h('div', { className: 'top' }, back, name, place, chip(), more),
       h('div', { className: 'desk area' },
         h('section', { className: 'left', 'aria-label': d.tab === 'fill' ? 'Fill in' : 'Change with Claude' },
-          !blank && h('div', { className: 'tabs', role: 'tablist' }, tabB('fill', 'Fill in'), tabB('chat', 'Change with Claude', d.run && d.tab !== 'chat' && h('span', { className: 'dot' }))),
-          d.tab === 'fill' && !blank ? drawFill(d) : drawTalk(d, blank)),
+          !blank && !none && h('div', { className: 'tabs', role: 'tablist' }, tabB('fill', 'Fill in'), tabB('chat', 'Change with Claude', d.run && d.tab !== 'chat' && h('span', { className: 'dot' }))),
+          d.tab === 'fill' && !blank && !none ? drawFill(d) : drawTalk(d, blank)),
         h('section', { className: 'right', 'aria-label': 'The prompt' })),
       h('div', { className: 'foot' })];
   }
@@ -816,13 +827,13 @@
     const include = h('input', { type: 'checkbox', id: 'pl-include', checked: d.business, on: { change: (e) => { d.business = e.target.checked; again('pl-include'); } } });
     const attach = btn('', () => attachMenu(d, attach, again), 'small', { id: 'pl-attach', 'aria-haspopup': 'true', 'aria-expanded': 'false' }); attach.append(icon('plus'), 'Attach a profile');
     const off = (v) => { const b = btn('\u00d7', () => { d.attach = d.attach.filter((id) => id !== v.id); again('pl-attach'); }, 'quiet small', { 'aria-label': `Take off ${v.name}`, title: 'Take it off this prompt' }); return b; };
-    const head = [h('div', { className: 'dochead' }, h('h3', {}, editing ? (d.body.trim() ? 'The text' : 'Or paste a prompt you already have') : 'What goes into the chat'), d.body.trim() ? swap : btn("Use what's in Claude's message box", fromBox, 'small')),
+    const head = [h('div', { className: 'dochead' }, h('h3', {}, editing ? (d.body.trim() ? 'The text' : noneYet(d) ? 'Your prompt' : 'Or paste a prompt you already have') : 'What goes into the chat'), d.body.trim() ? swap : btn("Use what's in Claude's message box", fromBox, 'small')),
       (d.before != null || d.undo.length > 0 || d.redo.length > 0) && !editing && !d.run && h('div', { className: `changed${d.before == null ? ' calm' : ''}`, role: 'status' }, h('b', {}, d.before == null ? (d.undo.length ? 'Changed with Claude earlier' : 'You undid the changes') : d.cuts ? 'What was added and removed' : freshLines(d) ? 'Claude changed the highlighted lines' : 'Claude took something out'), d.before != null && btn(d.cuts ? 'Show the result' : 'Show what was removed', () => { d.cuts = !d.cuts; d.look = true; paint(); }, 'small'), d.undo.length > 0 && btn('Undo', () => undo(), 'small'), d.redo.length > 0 && btn('Redo', () => undo(true), 'small')),
       d.problem && h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, d.problem)),
       !editing && (voices.length ? h('div', { className: 'with' }, voice && !places && h('label', { className: 'include' }, include, h('span', {}, 'Include ', h('b', {}, voice.name), !d.business && h('span', { className: 'sub' }, ' (left out of this prompt)'))), also.map((v) => h('span', { className: 'att' }, h('b', {}, v.name), off(v))), attach)
         : h('p', { className: 'nobiz sub' }, btn('Add a profile', () => startVoice(null), 'link'), ' and Claude will know who this is for.'))];
     if (editing) {
-      const body = h('textarea', { id: 'pl-body', className: 'write', value: d.body, 'aria-label': 'Prompt text', placeholder: 'Paste or write it here.\n\nYou can turn the parts that change into variables afterwards.', on: { input: () => { const was = !d.body.trim(); d.body = body.value; d.before = null; d.warned = null; if (d.naming) { d.naming = null; delete root.querySelector('.blankbar').dataset.sig; } if (was !== !d.body.trim()) { if (d.body.trim() && !d.talk.length) d.tab = 'fill'; keepPlace(render); } else { redrawForm(); drawFoot(); drawBlankbar(d); root.getElementById('pl-title').placeholder = d.body.trim() ? titleOf(d) : 'New prompt'; } }, select: () => drawBlankbar(d), keyup: () => drawBlankbar(d), mouseup: () => setTimeout(() => drawBlankbar(d)) } });
+      const body = h('textarea', { id: 'pl-body', className: 'write', value: d.body, 'aria-label': 'Prompt text', placeholder: noneYet(d) ? 'Claude writes it here as soon as it is clear what it is for, and works in every answer.\n\nYou can also paste or write one yourself.' : 'Paste or write it here.\n\nYou can turn the parts that change into variables afterwards.', on: { input: () => { const was = !d.body.trim(); d.body = body.value; d.before = null; d.warned = null; if (d.naming) { d.naming = null; delete root.querySelector('.blankbar').dataset.sig; } if (was !== !d.body.trim()) { if (d.body.trim() && !d.talk.length) d.tab = 'fill'; keepPlace(render); } else { redrawForm(); drawFoot(); drawBlankbar(d); root.getElementById('pl-title').placeholder = d.body.trim() ? titleOf(d) : 'New prompt'; } }, select: () => drawBlankbar(d), keyup: () => drawBlankbar(d), mouseup: () => setTimeout(() => drawBlankbar(d)) } });
       side.replaceChildren(...[...head, d.body.trim() && h('div', { className: 'blankbar' }), body].flat().filter(Boolean));
       d.naming = null; drawBlankbar(d);
       return;
@@ -1018,22 +1029,35 @@
   const showDoing = (x) => { const d = root.querySelector('.doing'); if (d) d.textContent = doingText(x); };
   const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add variables for what changes each time'], ['Make it easier to follow']];
   function drawTalk(d, blank) {
-    const needKey = aiReady && !aiReady.ready, input = h('textarea', { id: 'pl-say', rows: blank ? 4 : 1, value: d.input, 'aria-label': 'Your message to Claude', placeholder: blank ? 'For example: an email to a lead who went quiet. It changes with their name, the job and the price.' : 'What should change?', on: { input: () => { d.input = input.value; const i = root.querySelector('.ideas'); if (i) i.hidden = !!d.input.trim(); } } });
+    const needKey = aiReady && !aiReady.ready, none = noneYet(d), asks = d.how !== 'chat', waits = asks && d.asker === d.how && !d.finished;      // waits: for an answer to its question
+    const input = h('textarea', { id: 'pl-say', rows: blank ? 4 : 1, value: d.input, 'aria-label': 'Your message to Claude', placeholder: blank ? 'For example: an email to a lead who went quiet. It changes with their name, the job and the price.' : waits ? 'Your answer' : none ? 'What should the prompt do?' : 'What should change?', on: { input: () => { d.input = input.value; const i = root.querySelector('.ideas.free'); if (i) i.hidden = !!d.input.trim(); } } });
     const idea = ([text, mode]) => btn(text, () => { d.input = text; say(d, mode); }, 'small', { disabled: !!d.run || needKey });
-    const ideas = !d.run && !d.asked && h('div', { className: 'ideas', hidden: !!d.input.trim() }, IDEAS.slice(0, d.talk.length > 2 ? 2 : 4).map(idea));
-    const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
+    const ideas = !d.run && !d.asked && !blank && !asks && h('div', { className: 'ideas free', hidden: !!d.input.trim() }, none ? saidBy(d).length > 0 && btn('Write it from what I said so far', () => { pickedAt = performance.now(); say(d, null, 'Write it from what I said so far.'); }, 'small', { disabled: needKey }) : IDEAS.slice(0, d.talk.length > 2 ? 2 : 4).map(idea));
+    const go = btn('', () => (blank && asks ? pickWay(d, d.how) : say(d)), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? (asks ? 'Start' : 'Write it for me') : 'Send');
+    const ways = !needKey && waysStrip(d.how, (how) => pickWay(d, how), !!d.run, 'Say what you want in your own words. Claude writes the prompt.');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds variables. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type')));
+      return [ways, h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds variables. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type')))];
     }
+    const edit = () => { d.filledAt = performance.now(); d.input = [d.input.trim(), d.suggest].filter(Boolean).join('\n'); d.suggest = ''; keepPlace(render); const box = root.getElementById('pl-say'); box?.focus(); box?.setSelectionRange(d.input.length, d.input.length); }, press = (text) => { pickedAt = performance.now(); say(d, null, text); };
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
       d.talk.map((t) => h('div', { className: `turn ${t.from}` }, t.text)),
       d.run && [h('div', { className: 'turn claude live', hidden: !d.text || d.writing }, d.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(d)), btn('Stop', () => stop(d), 'small')), h('p', { className: 'sub' }, "You can carry on with something else. It'll be waiting here.")],
       trouble(d.error), ideas,
-      h('p', { className: 'sub uses' }, usesDesk(d, 'this prompt', 'this chat')));
+      waits && !d.run && !needKey && [d.suggest && suggestion(d.suggest, () => press(d.suggest), edit), skipIt(() => press(SKIP))],
+      h('p', { className: 'sub uses' }, none ? usesDesk(d, 'what you type', 'this chat') : usesDesk(d, 'this prompt', 'this chat')));
     setTimeout(() => toEnd(), 0);
-    return [log, h('div', { className: 'say' }, input, go, modelButton(d.run))];
+    return [ways, log, h('div', { className: 'say' }, input, go, modelButton(d.run))];
+  }
+  // Just chat waits for the person. The other two begin at once, with what is in the message box or else a sentence of ours.
+  function pickWay(d, how) {
+    if (d.run || performance.now() - d.filledAt < 600) return;
+    pickedAt = chosenAt = performance.now();      // the cursor goes to the message box, where the second half of a double press would send what is half written
+    d.how = how;
+    keepPlace(render); root.getElementById('pl-say')?.focus();
+    if (how === 'chat' || d.asker === how) return;      // its question is still there, or it is finished
+    say(d, null, d.input.trim() ? null : how === 'grill' ? 'Grill me about this prompt.' : d.body.trim() ? 'Interview me about this prompt.' : 'Interview me for this prompt.');
   }
   // What type of prompt Claude should write. Only on a new prompt, and every new one starts on Auto.
   const typeOf = (d) => PLData.PROMPT_TYPES.find(([id]) => id === d.type) ?? PLData.PROMPT_TYPES[0];
@@ -1083,19 +1107,25 @@
   // Claude hears about what the person did with its changes as part of the conversation.
   const sentTalk = (c) => c.talk.map((t) => (t.from === 'claude' ? { from: 'you', text: t.sent ?? t.text } : { from: t.from === 'note' ? 'app' : 'person', text: t.text }));
 
-  function say(d, mode = null) {
-    const text = PLData.withoutBusiness(d.input), making = !d.body.trim();
+  // What a new prompt is written from: everything the person said. After an interview that led to nothing yet, the questions go along, because "yes" means little without one.
+  const toldSoFar = (d) => (d.scratch ? d.talk.filter((t) => t.from !== 'note' && !t.auto).map((t) => (t.from === 'claude' ? `Claude asked: ${t.text}` : t.text)) : saidBy(d)).join('\n\n');
+
+  // `ready` is a message from a button. What is being typed stays in the box then.
+  function say(d, mode = null, ready = null) {
+    const text = ready ?? PLData.withoutBusiness(d.input), making = !d.body.trim(), asks = d.how !== 'chat';
     if (!text || d.run || performance.now() - d.filledAt < 600) return;      // the second half of a double press
     const seen = () => view === 'desk' && desk === d, wrong = (message) => { d.error = { message }; if (seen()) keepPlace(render); };
-    if (text.length > (making ? AI_MAX : 4000)) return wrong(making ? tooLong(text) : 'That message is too long. Keep it under 4,000 characters.');
+    if (asks && text.length > 20000) return wrong('That message is too long. Keep it under 20,000 characters.');
+    if (!asks && text.length > (making ? AI_MAX : 4000)) return wrong(making ? tooLong(text) : 'That message is too long. Keep it under 4,000 characters.');
     if (d.body.length > AI_MAX) return wrong(tooLong(d.body));
-    if (!agreedFirst(() => say(d, mode))) return;
+    if (!agreedFirst(() => say(d, mode, ready))) return;
     mode ??= d.retry?.text === text ? d.retry.mode : null;
     d.body = /<(business|profile)>/.test(d.body) ? PLData.withoutBusiness(d.body) : d.body;      // never sent, as the screen says
-    const asked = d.asked, was = { title: d.title, body: d.body };
-    d.talk.push({ from: 'person', text });
-    Object.assign(d, { input: '', error: null, text: '', since: Date.now(), asked: null, tab: 'chat' });
-    const job = making ? { mode: 'create', kind: typeOf(d)[0], text: [...d.talk].filter((t) => t.from === 'person').map((t) => t.text).join('\n\n') }
+    const asked = d.asked, was = { title: d.title, body: d.body }, { asker, suggest, finished, scratch } = d;
+    d.talk.push({ from: 'person', text, auto: ready != null && ready !== suggest });      // auto: not the person's own words
+    Object.assign(d, { asker: null, suggest: '', finished: false, scratch: scratch || (asks && making), input: ready == null ? '' : d.input, error: null, text: '', since: Date.now(), asked: null, tab: 'chat' });
+    const job = asks ? { mode: 'chat', how: d.how, ...(d.scratch && { fresh: true, kind: typeOf(d)[0] }), title: d.title, text: d.body, talk: sentTalk(d) }
+      : making ? { mode: 'create', kind: typeOf(d)[0], text: toldSoFar(d) }
       : asked ? { mode: 'improve', kind: 'auto', text: d.body, wish: asked.wish, mayAsk: false, answers: [{ question: asked.questions.join(' ').slice(0, 500), answer: text }] }
         : mode === 'improve' ? { mode: 'improve', kind: 'auto', text: d.body, wish: '', mayAsk: true }
           : { mode: 'chat', title: d.title, text: d.body, talk: sentTalk(d) };
@@ -1103,7 +1133,7 @@
     if (about.length) job.profiles = about;
     d.writing = job.mode !== 'chat';
     // A message that got no answer goes back in the box.
-    const giveBack = () => { const at = d.talk.findLastIndex((t) => t.from === 'person'); const [t] = d.talk.splice(at, 1); d.input = d.input.trim() ? `${t.text}\n${d.input}` : t.text; d.asked = asked; d.retry = { text: t.text, mode }; };
+    const giveBack = () => { const at = d.talk.findLastIndex((t) => t.from === 'person'); const [t] = d.talk.splice(at, 1); Object.assign(d, { asked, asker, suggest, finished, scratch }); if (ready != null) return false; d.input = d.input.trim() ? `${t.text}\n${d.input}` : t.text; d.retry = { text: t.text, mode }; return true; };
     d.stop = giveBack;
     const over = (message) => { if (seen()) keepPlace(render); else if (desks.get(d.at) === d) { if (root.querySelector('.rename')) missed = true; else if (view === 'home') drawList(); toast(message, { label: 'Show it', run: () => desks.get(d.at) === d && leave(() => showDesk(d)) }, 60000); } };
     d.run = askClaude(job, {
@@ -1115,21 +1145,28 @@
         if (d.writing && !(d.body.trim() && root.getElementById('pl-body'))) { const doc = root.querySelector('.right .doc') ?? liveDoc(); if (doc) { const low = doc.scrollHeight - doc.scrollTop - doc.clientHeight < 40; doc.replaceChildren(...reading(t)); if (low) doc.scrollTop = doc.scrollHeight; } }
         else if (!d.writing) { const live = root.querySelector('.turn.live'); if (live) { live.textContent = t; live.hidden = !t; } }
       },
-      again: () => say(d, mode),
+      again: () => say(d, mode, ready),
       failed(error) { d.run = null; d.error = error; giveBack(); if (error) over("Claude couldn't finish your prompt."); else if (seen()) keepPlace(render); },
       done(a) {
         d.run = null;
         if (a.questions) { d.asked = { questions: a.questions, wish: '' }; d.talk.push({ from: 'claude', text: `${a.questions.length === 1 ? 'One question first' : 'Some questions first'}. Answer what you can, and I'll choose the rest.\n\n${a.questions.map((q) => `\u2022 ${q}`).join('\n')}` }); return over('Claude has a question about your prompt.'); }
+        if (asks && a.title && (d.title !== was.title || (making && d.title.trim()))) a.title = '';      // the person's own title stays
         const body = a.prompt ?? was.body, changed = body !== was.body, lost = making ? [] : PLData.lostCodes(was.body, body);
         if (d.body !== was.body && changed) d.talk.push({ from: 'note', text: 'You edited the text while Claude was working. Undo brings your text back.' });
         if (changed || (a.title && a.title !== was.title)) { if (d.body.trim()) d.undo.push({ title: d.title, body: d.body }); d.redo = []; }
         if (changed) { d.before = making ? null : d.body; d.body = body; d.doc = 'read'; d.cuts = false; d.warned = null; d.look = true; }
-        if (making) { d.title ||= a.title; d.business = a.business; }      // the folder is the person's to pick
-        else if (job.mode === 'chat' && a.title) d.title = a.title;
-        const names = making ? blanksOf(d).map((v) => v.name) : [];
-        d.talk.push({ from: 'claude', text: [making ? `Here it is${names.length ? `, with variables for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making ? null : 'Done.')].filter(Boolean).join(' ') });
+        if (asks) {
+          d.title = a.title || d.title;
+          if (making && changed) { d.business &&= a.business; d.talk.push({ from: 'note', text: 'This is the first version. Every answer goes into it, and you can use it at any time.' }); }
+        } else if (making) {
+          d.scratch = false; d.title ||= a.title; d.business = a.business;      // the folder is the person's to pick
+        } else if (job.mode === 'chat' && a.title) d.title = a.title;
+        const names = making && !asks ? blanksOf(d).map((v) => v.name) : [];
+        const reply = { from: 'claude', text: [making && !asks ? `Here it is${names.length ? `, with variables for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making && !asks ? null : 'Done.')].filter(Boolean).join(' ') };
+        if (!asks) d.talk.push(reply);
         if (lost.length) d.talk.push({ from: 'note', text: `These variables were removed or changed: ${lost.map((x) => x.replace(/^\\?\{\{|\}\}$/g, '').split(/[:=]/)[0].trim()).join(', ')}` });
-        over('Your prompt is ready.');
+        if (asks) { d.talk.push(reply); Object.assign(d, { asker: d.how, suggest: a.suggest, finished: a.finished }); }      // the question comes last
+        over(asks && !a.finished ? 'Claude has a question about your prompt.' : 'Your prompt is ready.');
       },
     });
     if (seen()) render();
@@ -1137,9 +1174,9 @@
   function liveDoc() { const side = root.querySelector('.right'), doc = h('div', { className: 'doc', tabIndex: 0, 'aria-label': 'The prompt so far' }); side?.replaceChildren(h('div', { className: 'dochead' }, h('h3', {}, 'Claude is writing this')), doc); return doc; }
   function stop(d) {
     if (!d.run?.stop()) return;
-    d.run = null; d.stop();
+    d.run = null; const back = d.stop();
     render();
-    toast('Stopped. Your message is back in the box.');
+    toast(back ? 'Stopped. Your message is back in the box.' : 'Stopped. Nothing was changed.');
   }
   function undo(again = false) {
     const d = desk, [from, to] = again ? [d.redo, d.undo] : [d.undo, d.redo];
@@ -1281,6 +1318,11 @@
 
   // ---------- a profile ----------
   const HOW = [['chat', 'Just chat', 'Say what you want in your own words. Claude writes it into the profile.'], ['interview', 'Quick interview', 'About six easy questions, one at a time.'], ['grill', 'Grill me', "A deep dive. Claude asks until nothing is vague, and doesn't let you off easy."]];
+  // The parts a profile and a prompt share: the three ways above the chat, Claude's suggested answer, and skipping a question.
+  const SKIP = 'Skip this question.';
+  const waysStrip = (now, pick, busy, chat) => h('div', { className: 'modes', role: 'group', 'aria-label': 'How to build it' }, HOW.map(([id, label, more]) => btn(label, () => pick(id), 'pick small', { id: `pl-way-${id}`, 'aria-pressed': String(now === id), title: id === 'chat' ? chat : more, disabled: busy })));
+  const suggestion = (text, take, edit) => h('div', { className: 'suggest' }, h('p', {}, h('span', { className: 'sub' }, "Claude's suggestion: "), text), h('div', { className: 'ideas' }, btn('Use this answer', take, 'small'), btn('Change it first', edit, 'small')));
+  const skipIt = (run) => h('div', { className: 'ideas' }, btn('Skip this question', run, 'quiet small'));
   // `forDesk`: the prompt this profile gets attached to once it is saved.
   function startVoice(v, forDesk = null) {
     const data = PLData.formOf(v, uid);
@@ -1360,12 +1402,12 @@
         btn('Fill in anyway', () => { c.other = null; fillBoxes(c, other.a, other.sent); keepPlace(render); }), btn("Don't", () => { c.other = null; c.talk.push({ from: 'note', text: 'Nothing was filled in, because that is a different business.' }); keepPlace(render); })),
       c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(c)), btn('Stop', stopBusiness, 'small')), h('p', { className: 'sub' }, 'You can keep typing in the profile. Claude leaves what you write alone.')],
       trouble(c.trouble),
-      !c.run && !needKey && begun && !other && c.suggest && h('div', { className: 'suggest' }, h('p', {}, h('span', { className: 'sub' }, "Claude's suggestion: "), c.suggest), h('div', { className: 'ideas' }, btn('Use this answer', () => sayBusiness(c.suggest), 'small'), btn('Change it first', edit, 'small'))),
-      !c.run && !needKey && begun && !other && asks && !c.finished && h('div', { className: 'ideas' }, btn('Skip this question', () => sayBusiness('Skip this question.'), 'quiet small')),
+      !c.run && !needKey && begun && !other && c.suggest && suggestion(c.suggest, () => sayBusiness(c.suggest), edit),
+      !c.run && !needKey && begun && !other && asks && !c.finished && skipIt(() => sayBusiness(SKIP)),
       !c.run && !needKey && !begun && data.kinds.includes('business') && h('div', { className: 'ideas free', hidden: !!c.input.trim() }, btn('Look up my business', lookUp, 'small')),
       h('p', { className: 'sub uses' }, usesText('this chat and everything in this profile', `It can search the web${custom ? '' : ' for a business'}, at 1 cent a search.`)));
     setTimeout(toEnd, 0);
-    return [begun && !needKey && h('div', { className: 'modes', role: 'group', 'aria-label': 'How to build it' }, HOW.map(([id, label, more]) => btn(label, () => pickHow(id), 'pick small', { 'aria-pressed': String((c.how ?? 'chat') === id), title: more, disabled: !!c.run }))),
+    return [begun && !needKey && waysStrip(c.how ?? 'chat', pickHow, !!c.run, HOW[0][2]),
       log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }), modelButton(c.run))];
   }
   function fromSamples() {

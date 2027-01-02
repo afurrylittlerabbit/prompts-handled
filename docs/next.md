@@ -26,6 +26,7 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 - [ ] Build a business profile with Just chat: ask Claude to look it up. Check that what it filled in is true, that the "Found on" links open the right pages, and what the searches cost in the Claude Console. Try a name that several businesses share.
 - [ ] Do both at once: type in a box while Claude works, then ask for a change, then Undo.
 - [ ] Build one profile with Quick interview and one with Grill me, as a persona or a brand voice. Check that it asks one thing at a time, that the suggested answers hold no made-up facts, that vague answers are pushed back in Grill me, and that it ends by itself. Haiku 5.5 is the standard choice, so try it with that first.
+- [ ] Write one new prompt with Quick interview and improve a saved one with Grill me. Check that the first version comes early, that every answer ends up in the text, that variables and facts stay, and that it ends by itself. Start with Haiku 5.5.
 - [ ] Pick Custom and have Claude build a profile for something that is no business, persona or brand voice, such as how you answer reviews. Check that the sections fit, that it asks what the profile is for when you don't say, and that it stays Custom.
 - [ ] Attach two profiles to a prompt and use it.
 - [ ] Fill in the empty boxes from a writing sample.

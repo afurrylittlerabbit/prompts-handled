@@ -14,6 +14,7 @@
 | `test/browser/backup.test.cjs` | The backup that updates by itself: the offer, saving, older copies, saying no |
 | `test/browser/backup-trouble.test.cjs` | The same, when things go wrong: a lost file, a failed save, an old file, moving it |
 | `test/browser/model.test.cjs` | Switching between the Claude models and the thinking levels in every chat, and the model in Settings |
+| `test/browser/interview.test.cjs` | Just chat, Quick interview and Grill me for a prompt: starting, switching, stopping, Undo, leaving before there is a prompt, small windows |
 | `test/browser/type.test.cjs` | Picking the type of a new prompt: what each one sends, the keyboard, a refresh, small windows |
 | `test/browser/widget.test.cjs` | The bar above the message box: where it goes, adding, optimizing and exactly what that sends, Undo, dragging, Enter. Also on a page shaped like a Claude Code screen |
 | `test/browser/insert.test.cjs` | The message box, on the same kind of editor claude.ai uses |

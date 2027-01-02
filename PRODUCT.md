@@ -30,7 +30,7 @@ Name: Prompts Handled. By Digital Beacon. Colors come from digitalbeacon.one: ne
 ## Product Principles
 1. One prompt, one place: fill it in, change it and use it without leaving the screen.
 2. A profile describes a business, a persona, a brand voice, or a mix, and holds sections of its own for anything unusual. A custom one has only a name and its own sections, for whatever fits none of those. It is kept as Markdown. The picked one is in every prompt unless it is switched off, and more can be attached to a prompt in two presses.
-3. Building a profile is quick: just chat, a quick interview, or Grill me. In all three the person chats and Claude changes the profile. It can also be typed by hand.
+3. Building a profile is quick: just chat, a quick interview, or Grill me. In all three the person chats and Claude changes the profile. It can also be typed by hand. The same three ways work on a prompt, new or saved: the prompt grows on the right with every answer.
 4. Nothing typed is ever lost by moving around.
 5. Show what goes into the chat, in plain words, before it goes.
 6. Every screen ends in using the prompt.
