@@ -7,7 +7,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 | File | Runs in | Does |
 |---|---|---|
 | `library.js` | claude.ai, apart from the page's own scripts | The whole library: every screen, saving, the keyboard |
-| `widget.js` | same | The small bar above Claude's message box: where it is, when it shows, and its card (`PLWidget`). Prompts, saving and Claude stay in `library.js` |
+| `widget.js` | same | The small bar above Claude's message box: where it is, when it shows, and its short messages (`PLWidget`). Its buttons open the library. Also `PLDrag`, which drags the bar here and the library in `library.js` |
 | `data.js` | same | Profiles, versions, backups, search, and building the finished text (`PLData`). No screens or storage, so Node can test it. The background and the settings page load it too, for backups |
 | `variables.js` | same | Reads variables: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Finds Claude's message box and puts text in it. It has to be in the page to reach Claude's editor |
@@ -24,7 +24,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 
 - **library.js and insert.js:** page events `prompt-library:insert` and `prompt-library:result`, with an id. The answer is `ok`, `no-box` or `failed`. On anything but `ok`, the prompt is copied to the clipboard.
 - **insert.js and widget.js:** `prompt-library:find` asks which box is the message box, and insert.js answers at once with `prompt-library:box` on that box. So the bar is always at the box a prompt would go in. `swap: true` in an `insert` event puts the text in place of everything in the box, and `back: true` undoes that. widget.js reads the box right before, in the same go, so nothing typed can get lost in between.
-- **library.js and widget.js:** the end of library.js hands widget.js the few things it may know and do, and nothing else. library.js calls `update()` when the library opens or closes, and `key()` for keys pressed in the bar or its card.
+- **library.js and widget.js:** the end of library.js hands widget.js the few things it may know and do, and nothing else. library.js calls `update()` when the library opens or closes, `letGo()` right before it opens, `key()` for keys pressed in the bar, `read()` to see what is in Claude's box, and `replaced()` when a prompt took the place of the message, for Undo.
 - **library.js and background.js:** small messages (`open-library`, `loaded`, `ai-ready`, `ai-model`, `ai-agree`, `open-settings`), and one connection named `ai` for each request to Claude. Closing the connection stops the request. Three at most for each tab. `ai-ready` answers with the picked model and the list to pick from, and `ai-model` switches it. The library waits for that answer before it opens a connection, so a message never goes to the model before.
 - **Trust:** background.js accepts `ai` connections and `ai-model` only from claude.ai's top frame, and key requests only from the settings page. `ai-model` takes an id from `MODELS` and changes nothing else. `readJob` lets through only the fields it knows.
 
@@ -46,9 +46,13 @@ A **desk** is one open prompt: its text, what was typed in its variables (`value
 
 ## The bar above the message box
 
-Nothing runs while the page is still. Any sign of change (the page's own elements, a size, a scroll, typing) makes `tick()` look at every frame for a quarter of a second, and for as long as the box moves. `check()` runs at most five times a second: which box, its border (`frameOf()`), whether something of Claude's is over it (`covered()`), whether anything is typed, and light or dark. `arrange()` puts the bar and the card in place.
+Nothing runs while the page is still. Any sign of change (the page's own elements, a size, a scroll, typing) makes `tick()` look at every frame for a quarter of a second, and for as long as the box moves. `check()` runs at most five times a second: which box, its border (`frameOf()`), whether something of Claude's is over it (`covered()`), whether anything is typed, and light or dark. `arrange()` puts the bar and its message in place.
 
-`card` is what the card shows: `add`, `run`, `done`, `wrong` or `said`. Optimize is the job of Make it better with `once: true`. `readJob()` then lets through the message and nothing else, and `filledIn()` makes sure no variable comes back.
+The buttons call `fromBar()` in library.js, which opens the ordinary screens: `askNew()` for Optimize, `newDesk()` for Add to library, or the saved prompt when there is one with the same text. The desk keeps the whole message (`was`) and the button (`way`). The same button on the same message goes back to that desk while it is unfinished. As long as `was` is exactly what is in Claude's box, the main button says it replaces the message, and `putIn()` swaps it.
+
+## Moving the library
+
+`panelAt` is where the person dragged it, counted from the middle of the window. `putPanel()` is the one place that moves the `dialog`, and keeps it in sight without changing `panelAt`. The grip is in the `dialog`, beside the `frame`, so drawing a screen again never takes it away during a drag. Without room to move, the `dialog` has no `loose` class, and then there is no grip and no dragging.
 
 ## The shadow root
 
@@ -68,6 +72,7 @@ In `chrome.storage.local`, on this computer only:
 | `used` | When each prompt was last used |
 | `savedBy` | Which tab saved last, so a tab ignores its own saves |
 | `theme` | `light` or `dark`, once the person has picked. Anything else means automatic. Never in a backup. The settings page keeps a copy in its own `localStorage`, so it opens in the right colors |
+| `panel` | Where the person dragged the library: `{ x, y }`, counted from the middle of the window. Nothing when it was never moved. Never in a backup |
 | `widget` | Where the person moved the bar above the message box: `{ x, y, below }`, counted from that box. Nothing when it was never moved. Never in a backup |
 | `welcome`, `news` | Notices not seen yet |
 | `backup` | How the automatic backup is doing: `{ on, at, name, problem }`. Nothing until the person was asked. `problem` is `access`, `gone` or `failed`. Never in a backup |

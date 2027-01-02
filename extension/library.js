@@ -54,7 +54,7 @@
     if (had && !voiceNow() && view !== 'closed') toast(`${had.name} was deleted in another tab. Pick another profile.`);      // voiceId stays, so it comes back with an Undo there
   }
   // Unfinished prompts are kept too, so a refresh or a closed tab loses nothing. The chat about them isn't.
-  const draftKey = (at) => `draft:${at}`, DRAFT = ['at', 'id', 'type', 'title', 'body', 'key', 'folder', 'newFolder', 'business', 'attach', 'saved', 'values', 'input', 'left', 'gone', 'problem'];
+  const draftKey = (at) => `draft:${at}`, DRAFT = ['at', 'id', 'type', 'title', 'body', 'key', 'folder', 'newFolder', 'business', 'attach', 'saved', 'values', 'input', 'left', 'gone', 'problem', 'was', 'way'];
   // A message Claude hasn't answered yet is kept as typed, because the chat isn't.
   const kindOf = (d, k) => (k === 'input' && (d.run || d.asked) ? [d.asked?.wish || d.talk.findLast((t) => t.from === 'person')?.text, d.input].filter((x) => x?.trim()).join('\n') : d[k]);
   const kept = new Map();
@@ -77,7 +77,7 @@
     // The profile picked last is where a new tab starts. After that, each tab keeps its own, so another tab can't swap it.
     voiceId = voiceOf(got.voiceId)?.id ?? (!('voiceId' in got) && voices.length === 1 ? voices[0].id : null);
     used = got.used ?? {};
-    theme = themeIn(got.theme);
+    theme = themeIn(got.theme); panelAt = placeIn(got.panel);
     safe = got.backup ?? null;
     for (const [k, x] of Object.entries(got)) if (k.startsWith('draft:') && typeof x?.body === 'string' && lib) { const d = Object.assign(makeDesk(x.id ? promptOf(x.id) : null, x.folder), x, { values: Object.assign(Object.create(null), x.values) }); d.tab = d.body.trim() ? 'fill' : 'chat'; d.doc = d.id ? 'read' : 'edit'; d.away = true; desks.set(d.at, d); kept.set(d.at, JSON.stringify(x)); }
     // Once, and saved at once with the earlier versions, so nothing made later is ever taken for an old prompt.
@@ -86,6 +86,7 @@
   });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area === 'local' && c.used?.newValue) used = c.used.newValue;
+    if (area === 'local' && c.panel) { panelAt = placeIn(c.panel.newValue); putPanel(); }      // moved in another tab
     // An unfinished prompt that was carried on, saved or discarded in another tab.
     if (area === 'local' && lib) for (const [k, { newValue: x }] of Object.entries(c)) {
       const at = k.startsWith('draft:') && k.slice(6), d = at && desks.get(at);
@@ -201,7 +202,8 @@
   host.id = 'prompt-library-host';
   const root = host.attachShadow({ mode: 'open' });
   const frame = h('div', { className: 'frame' });
-  const dialog = h('dialog', { 'aria-label': 'Prompts Handled' }, frame);
+  const grip = h('button', { type: 'button', id: 'pl-grip', className: 'grip', 'aria-label': 'Move this window. Use the arrow keys, or press twice to put it back in the middle', title: 'Drag to move. Double-click to put it back' });
+  const dialog = h('dialog', { 'aria-label': 'Prompts Handled' }, grip, frame);
   const toastEl = h('div', { className: 'toast', role: 'status', popover: 'manual' });
   const askBox = h('dialog', { className: 'ask', role: 'alertdialog', 'aria-labelledby': 'pl-ask', 'aria-describedby': 'pl-ask-more' });
   root.append(dialog, askBox, toastEl);
@@ -241,6 +243,10 @@
     .push{margin-left:auto}.grow{flex:1}
 
     .top{position:relative;display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+    /* "loose": there is room to move the panel. The grip stays when a screen is drawn again, so it isn't part of any of them. */
+    .grip{position:absolute;z-index:1;top:12px;left:4px;width:28px;min-height:39px;padding:0;border-color:transparent;background:transparent;touch-action:none}dialog:not(.loose)>.grip{display:none}
+    .grip::before{content:"";width:9px;height:15px;background:radial-gradient(circle,var(--soft) 1.4px,transparent 1.9px) 0 0/5px 5px}
+    .loose>.grip,.loose .top{cursor:grab}.loose .top{padding-left:36px;touch-action:none;user-select:none;-webkit-user-select:none}.top .menu{cursor:default}.moving,.moving *{cursor:grabbing!important}
     .find{position:relative;flex:1}.find svg{position:absolute;left:13px;top:13px;color:var(--soft);pointer-events:none}.find input{margin:0;height:42px;padding-left:38px;font-size:16px}
     .chip{max-width:300px}.chip strong{overflow:hidden;text-overflow:ellipsis;font-weight:600}.chip span{color:var(--soft);flex:none}
     .top>.chip,.top>.main{min-height:42px}
@@ -367,10 +373,15 @@
     // Inside the library while it is open, because everything outside it can't be clicked then.
     (dialog.open ? dialog : root).append(toastEl);
     toastEl.showPopover();
-    const foot = dialog.open && root.querySelector('.talk>.acts, .say, .foot')?.getBoundingClientRect().top;      // just above the buttons, never over them
-    toastEl.style.bottom = foot ? `${Math.round(innerHeight - foot + 12)}px` : '';
+    placeToast();
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.matches(':popover-open') && toastEl.hidePopover(), ms ?? (action ? 10000 : 4500));
+  }
+
+  // In the middle of the panel, wherever that is, and just above its buttons, never over them.
+  function placeToast() {
+    const r = dialog.open && dialog.getBoundingClientRect(), foot = r && root.querySelector('.talk>.acts, .say, .foot')?.getBoundingClientRect().top;
+    toastEl.style.left = r ? `${Math.round(r.left + r.width / 2)}px` : ''; toastEl.style.bottom = foot ? `${Math.round(innerHeight - foot + 12)}px` : '';
   }
 
   function mount() {
@@ -405,7 +416,7 @@
   askBox.addEventListener('close', () => { if (!askBox.open) answer?.(false); });
   askBox.addEventListener('mousedown', (e) => {
     const b = askBox.getBoundingClientRect();
-    if (e.target === askBox && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) answer?.(false);
+    if (e.target === askBox && !second(e) && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) answer?.(false);
   });
 
   // ---------- open, close ----------
@@ -416,7 +427,7 @@
     if (next) view = next;
     else if (desk && desks.has(desk.at) && !desk.parked && (unfinished(desk) || Object.keys(desk.values).length) && Date.now() - desk.left < FRESH) { view = 'desk'; desk.warned = null; meetSaved(desk); }
     else { view = 'home'; query = ''; selected = null; folderId = lib.folders.some((f) => f.id === folderId) ? folderId : null; }
-    if (!dialog.open) { dialog.showModal(); catchUp(); }
+    if (!dialog.open) { widget.letGo(); dialog.showModal(); putPanel(); catchUp(); }
     widget.update();
     render();
     checkReady();
@@ -458,9 +469,38 @@
   dialog.addEventListener('mousedown', (e) => {
     const r = dialog.getBoundingClientRect();
     const outside = e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
-    if (outside) leave(close);
+    if (outside) { if (!second(e)) leave(close); }
     else if (menu && !e.composedPath().some((n) => n === menu || n === menu.opener)) closeMenu(false);
   });
+
+  // ---------- moving the panel ----------
+  let panelAt = null;             // where the person dragged it: { x, y }, counted from the middle of the window. Nothing when it was never moved
+  const placeIn = (p) => (Number.isFinite(p?.x) && Number.isFinite(p?.y) ? { x: p.x, y: p.y } : null);
+  // How far it can go from the middle. The 16 and 20 are the margins its largest size leaves, so a panel that fills the window stays put.
+  const panelRoom = () => ({ x: Math.max(0, (innerWidth - dialog.offsetWidth) / 2 - 16), y: Math.max(0, (innerHeight - dialog.offsetHeight) / 2 - 20) });
+  // Keeps it in sight. `panelAt` stays as it was, so the panel goes back there when the window gets bigger again.
+  function putPanel() {
+    if (!dialog.open) return { x: 0, y: 0 };
+    const room = panelRoom(), [x, y] = ['x', 'y'].map((k) => Math.round(Math.max(-room[k], Math.min(room[k], panelAt?.[k] ?? 0))));
+    dialog.classList.toggle('loose', room.x + room.y >= 1);
+    dialog.style.inset = x || y ? `${y}px ${-x}px ${-y}px ${x}px` : '';      // moves the middle it is centered on
+    if (toastEl.matches(':popover-open')) placeToast();
+    return { x, y };
+  }
+  function movePanel(x, y) { panelAt = { x, y }; panelAt = putPanel(); }
+  let panelSaving;
+  function keepPanel() { clearTimeout(panelSaving); panelSaving = setTimeout(() => { try { (panelAt ? chrome.storage.local.set({ panel: panelAt }) : chrome.storage.local.remove('panel')).catch(() => {}); } catch { /* The extension was updated. */ } }, 200); }
+  function dragPanel() {
+    if (!dialog.classList.contains('loose')) return null;
+    const was = panelAt, from = putPanel();
+    return { move(x, y) { dialog.classList.add('moving'); movePanel(from.x + x, from.y + y); }, end(ok) { dialog.classList.remove('moving'); if (ok) return keepPanel(); panelAt = was; putPanel(); } };
+  }
+  PLDrag(grip, dragPanel);
+  // The empty part of the top bar works too, but never anything in it that can be pressed or typed in. While a folder is being named, a press there finishes that.
+  PLDrag(dialog, (e) => (e.target.closest?.('.top') && !e.target.closest('input,select,button,textarea,a,label,.menu') && !root.querySelector('.rename') ? dragPanel() : null));
+  let gripAt = -1e9;
+  grip.addEventListener('click', (e) => { const twice = e.timeStamp - gripAt < 500; gripAt = twice ? -1e9 : e.timeStamp; if (twice) { panelAt = null; putPanel(); keepPanel(); } });
+  addEventListener('resize', putPanel);
 
   const waiting = new Map();
   document.addEventListener('prompt-library:result', (e) => {
@@ -671,7 +711,7 @@
   const titleOf = (d) => d.title.trim() || firstWords(d.body) || firstWords(d.input) || firstWords(d.talk.find((t) => t.from === 'person')?.text ?? '') || 'New prompt';
   function makeDesk(p, folder) {
     const d = { at: p?.id ?? uid(), id: p?.id ?? null, title: p?.title ?? '', body: p?.body ?? '', key: p?.key ?? null, folder: folder ?? lib.folders[0]?.id ?? NEW_FOLDER, newFolder: lib.folders.length ? null : 'My prompts', business: p?.business !== false, attach: [...(p?.attach ?? [])],
-      values: Object.create(null), typed: 0, tab: p ? 'fill' : 'chat', doc: p ? 'read' : 'edit', type: 'auto', talk: [], input: '', run: null, text: '', since: 0, error: null, asked: null, undo: [], redo: [], before: null, cuts: false, naming: null, warned: null, problem: '', past: 0, left: Date.now() };
+      values: Object.create(null), typed: 0, tab: p ? 'fill' : 'chat', doc: p ? 'read' : 'edit', type: 'auto', talk: [], input: '', run: null, text: '', since: 0, error: null, asked: null, undo: [], redo: [], before: null, cuts: false, naming: null, warned: null, problem: '', past: 0, was: null, way: null, left: Date.now() };
     d.saved = shape(d);
     return d;
   }
@@ -709,6 +749,27 @@
     return !!d.body;
   }
   function askNew(text) { const d = newDesk(); d.input = text; d.filledAt = performance.now(); query = ''; render(); const box = root.getElementById('pl-say'); box?.setSelectionRange(text.length, text.length); }
+  // Optimize and Add to library, in the bar above Claude's message box: the usual screen, with the message in it. Nothing is sent or saved by this.
+  // The prompt remembers the whole message (`was`) and which button it was (`way`), so it can take the message's place later, and pressing again goes back to it.
+  let cameAt = -1e9, coming = false;
+  const came = () => { cameAt = pickedAt = performance.now(); };
+  // The second half of a double press on the bar. It must not land on whatever opened there.
+  const second = (e) => e.detail > 1 && performance.now() - cameAt < 500;
+  async function fromBar(way, text, was) {
+    if (coming || view !== 'closed') return;
+    coming = true; came();
+    const ok = await welcome(true).finally(() => { coming = false; });
+    if (!ok || view !== 'closed') return;
+    came();
+    const old = [...desks.values()].find((d) => d.way === way && d.was === was && unfinished(d)), twin = !old && way === 'add' && allPrompts().find((p) => p.body.trim() === text);
+    if (old) showDesk(old); else if (twin) openDesk(twin); else if (way === 'add') newDesk(text); else askNew(text);
+    Object.assign(desk, { was, way });
+    if (!twin) return;
+    await ready;      // the panel is open then, and the message belongs in it
+    toast(`You already have this prompt. It's in ${folderOf(twin.id).name}.`);
+  }
+  // Whether the message a prompt came from is still all there is in Claude's box.
+  const replaces = (d) => d.was != null && widget.read() === d.was;
   // Nothing is asked when leaving: unfinished prompts wait on the first screen.
   function leaveDesk() { if (view === 'desk' && desk) { desk.left = Date.now(); if (!desk.id && !unfinished(desk)) desks.delete(desk.at); } }
   async function discard(d) {
@@ -924,7 +985,8 @@
     if (!foot || view !== 'desk') return;
     const has = !!d.body.trim(), changed = dirty(d), voice = voiceNow(), named = voices.length > 1 && voice && (PLData.addsBusiness(d) || PLData.usesVoice(d.body)) ? ` for ${voice.name}` : '';
     const toFill = d.tab === 'chat' && has && emptyOf(d).length > 0;
-    const put = btn(toFill ? 'Fill in the variables' : d.warned ? 'Put it in anyway' : `${changed ? 'Save and put' : 'Put'} in chat${named}`, () => (toFill ? toBlanks() : putIn()), 'main', { disabled: !has || (d.run && d.tab === 'chat'), title: `${MOD}+Enter` });
+    d.swap = has && replaces(d);      // putIn() only replaces the message when the button said so
+    const put = btn(toFill ? 'Fill in the variables' : d.warned ? (d.swap ? 'Replace it anyway' : 'Put it in anyway') : d.swap ? `${changed ? 'Save and replace' : 'Replace'} my message` : `${changed ? 'Save and put' : 'Put'} in chat${named}`, () => (toFill ? toBlanks() : putIn()), 'main', { disabled: !has || (d.run && d.tab === 'chat'), title: `${MOD}+Enter` });
     const copy = btn('', copyIt, 'quiet icon', { disabled: put.disabled, 'aria-label': 'Copy the prompt', title: 'Copy the prompt' }); copy.append(icon('copy'));
     const onField = d.tab === 'fill' && has && blanksOf(d).length > 0;
     foot.replaceChildren(...[hint('Esc', 'Your prompts', () => toHome()),
@@ -949,8 +1011,9 @@
     }
     if (dirty(d)) { if (!await saveDesk(d, false)) return; if (view !== 'desk' || desk !== d) return; }
     const text = PLData.finished(PLData.assemble(d, valuesOf(d.body, d.values), voice, attachedTo(d)));
+    const swap = d.swap && replaces(d), late = d.swap && !swap && widget.read();      // read and replaced in one go, so nothing can be typed in between
     close(by); wasUsed(d.id);
-    if (await send(text)) { if (Object.values(d.values).some(Boolean)) d.last = d.values; if (view !== 'desk' || desk !== d) { d.values = Object.create(null); d.back = false; } d.before = null; }
+    if (await send(text, swap ? { swap } : {})) { if (swap) widget.replaced(d.was); else if (late) toast('The message in the chat had changed, so it is still there, above your prompt.'); if (Object.values(d.values).some(Boolean)) d.last = d.values; if (view !== 'desk' || desk !== d) { d.values = Object.create(null); d.back = false; } d.before = null; }
   }
 
   // The same text putIn() sends, for pasting anywhere. Nothing is saved or cleared.
@@ -1221,7 +1284,7 @@
 
   // What went wrong, or that a key is needed, with the way to fix it.
   function trouble(error) {
-    const needKey = aiReady && !aiReady.ready, swap = view !== 'closed' && !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
+    const needKey = aiReady && !aiReady.ready, swap = !needKey && aiReady?.models && ['not-allowed', 'no-model'].includes(error?.code);
     const fix = needKey || ['no-key', 'bad-key', 'no-credit', 'workspace', 'not-allowed', !swap && 'no-model', 'limit', 'blocked'].includes(error?.code);
     if (error) return h('div', { className: 'notice wrong', role: 'alert' }, h('p', {}, error.code && h('b', {}, "Claude couldn't do this. "), error.message, error.ref && h('small', {}, `Reference for Claude support: ${error.ref}`)), swap && btn('Switch model', () => root.getElementById('pl-model')?.click()), fix && btn('Open Settings', openSettings, needKey ? 'main' : ''));
     return needKey && h('div', { className: 'notice' }, h('p', {}, h('b', {}, 'This part needs your own Claude API key. '), 'Add one in Settings, then come back to this tab. Everything else works without it.'), btn('Open Settings', openSettings, 'main'));
@@ -1231,7 +1294,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you press Optimize above Claude's message box, what is typed in that box. A profile in it is left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you press Optimize or Add to library above Claude's message box, what is typed there opens here. It's only sent if you then ask Claude for something, and the profiles that go with that prompt are sent along\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");
@@ -1924,6 +1987,9 @@
       return;
     }
     if (combo === lib.openKey) { stop(); return leave(close); }
+    if (/^(Enter| )$/.test(e.key) && performance.now() - cameAt < 500) return stop();      // pressed twice on the bar. Here it would use a prompt, or end up in its text
+    const by = active === grip && { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[combo];
+    if (by) { stop(); const at = putPanel(); movePanel(at.x + by[0], at.y + by[1]); return keepPanel(); }
 
     if (menu) {
       const all = [...menu.querySelectorAll('button')], i = all.indexOf(active);
@@ -2017,26 +2083,9 @@
   // ---------- the bar above Claude's message box ----------
   // widget.js draws it. This is all it gets to know and do.
   const widget = PLWidget({
-    h, btn, root, ready, mount, look, firstWords, mod: MOD, doing: doingText, clean: PLData.withoutBusiness, mark: () => logo().querySelector('svg'),
-    closed: () => view === 'closed', folders: () => lib.folders, folder: () => (lib.folders.find((f) => f.id === folderId) ?? lib.folders[0])?.id,
-    saved(body) { const p = allPrompts().find((x) => x.body.trim() === body); return p && { title: p.title, folder: folderOf(p.id).name }; },
-    // The same way as a prompt made in the library, so a deleted folder and a failed save are met there too.
-    async save(title, body, folder) {
-      if (!await welcome(true)) return { ok: false };
-      const twin = this.saved(body), d = Object.assign(makeDesk(null, folder), { title, body });
-      if (twin) return { ok: false, twin };
-      const ok = await saveDesk(d, false);
-      return { ok, problem: d.problem, folder: d.folder, place: lib.folders.find((f) => f.id === d.folder)?.name };
-    },
-    uses: () => usesText('this message', NOT_BUSINESS),
-    // Make it better, for a message that goes out once. Gives back the request, or a notice when there can't be one.
-    async optimize(text, on, again) {
-      if (text.length > AI_MAX) return { notice: trouble({ message: `${tooLong(text)} Shorten your message and try again.` }) };
-      await checkReady();
-      if (aiReady && !aiReady.ready) return { notice: trouble(null) };
-      return agreedFirst(again) ? { run: askClaude({ mode: 'improve', once: true, text }, { ...on, again, failed: (error) => on.failed(error && trouble(error)) }) } : null;
-    },
-    put: send,
+    h, btn, root, ready, mount, look, mod: MOD, clean: PLData.withoutBusiness, mark: () => logo().querySelector('svg'),
+    closed: () => view === 'closed', put: send, from: fromBar,
+    open() { if (view === 'closed') { came(); open(); } },
   });
 
   chrome.runtime.onMessage.addListener((m) => { if (m.type === 'open-library') { if (view === 'closed') open(); else if (!m.stay) leave(close); } });

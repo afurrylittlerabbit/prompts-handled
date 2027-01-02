@@ -115,10 +115,10 @@ Black and off-white do the work. Every color says something about the text it si
 The system face, so the panel feels native on every computer. In the panel: 18 for titles, 16 in the search box, 15 for everything read or pressed, 13 for notes, 12 for key names. The settings page reads at 16, with a 24 heading.
 
 ## Layout
-Home: 216px of folders, then the list. Only the folders scroll, with a bar that always shows when there are more. All prompts, New folder and the options below them never move. A prompt: 42% for filling in or chatting, 58% for the document. Panel at most 1080 by 740. At 760px and below the folders become a wrapping row and the two halves stack.
+Home: 216px of folders, then the list. Only the folders scroll, with a bar that always shows when there are more. All prompts, New folder and the options below them never move. A prompt: 42% for filling in or chatting, 58% for the document. Panel at most 1080 by 740, in the middle of the window until it is dragged. At 760px and below the folders become a wrapping row and the two halves stack.
 
 ## Elevation & Depth
-Flat inside. Only things that float cast a shadow: the panel, menus, questions, messages, and the bar above Claude's message box with its card. A shadow doesn't show on black, so in dark, menus and questions have a clear edge as well.
+Flat inside. Only things that float cast a shadow: the panel, menus, questions, messages, and the bar above Claude's message box. A shadow doesn't show on black, so in dark, menus and questions have a clear edge as well.
 
 ## Shapes
 Controls 8px, rows 10px, the panel 14px, marks 4px.
@@ -138,7 +138,9 @@ The logo is the icon redrawn at 23px, then the name in the system face at 15, se
 - **Card in the list:** one at a time, above the rows, for something worth doing once: the backup first, then a profile. It goes away once answered.
 - **Backup line:** under Back up now and Restore. It says that automatic backup is on, or what is wrong with one underlined word that fixes it. Red only when it stopped by itself.
 - **Bar above the message box:** 8px above Claude's box, at its right edge. Only our mark while nothing is typed. Then a grip, Add to library and Optimize, in 13px bold words, each 32px high. White, or black in dark, with a clear edge, because it sits on someone else's page. It never covers a window or menu of Claude's.
-- **Its card:** opens above the bar, or below when there is more room. While it is open the bar is only the grip and our mark, so no button is there twice. Claude's version is there to read first. Replace my message is the one filled button. What happened is said in a line in the same spot, with Undo.
+- **What the bar opens:** the library itself, never a card of its own. Our mark opens home, Add to library the prompt screen and Optimize the New prompt screen, both with the message in them. What happened is said in one line by the bar, with Undo.
+- **Replace my message:** the main button on a prompt that came from the bar, as long as that message is still in Claude's box. With unsaved changes it says Save and replace my message.
+- **Grip of the library:** the same dots as on the bar, at the left of the top bar on every screen. The empty part of the top bar drags it too. It always stays in the window, and pressing the grip twice puts it back in the middle. Where the library fills the window there is no grip.
 - **Messages:** sit above the bottom buttons, never over them. Deleting a prompt, folder or profile offers Undo. Discarding unsaved work and removing the key ask first instead.
 
 ## Do's and Don'ts

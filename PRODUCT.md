@@ -16,7 +16,7 @@ Prompts Handled keeps a person's own prompts, each carrying their profiles, and 
 Ready-made prompts make everyone sound the same. Here the prompt carries the person's voice, facts and the reason customers pick them.
 
 ## Operating Context
-A panel over claude.ai, opened with Alt+Q or the toolbar icon, and a small bar right above Claude's message box, also on claude.ai/code. The bar takes what is typed in the chat: add it to the library, or let Claude optimize it there. People go back and forth: use a prompt, notice something, change it by chatting, use it again.
+A panel over claude.ai, opened with Alt+Q or the toolbar icon, and a small bar right above Claude's message box, also on claude.ai/code. The bar opens what is typed in the chat in that same panel: to save it, or to have Claude optimize it. People go back and forth: use a prompt, notice something, change it by chatting, use it again.
 
 ## Capabilities and Constraints
 - Chrome extension, plain JavaScript, no build step, no remote code. Permissions stay: storage, unlimitedStorage, clipboardWrite, claude.ai.

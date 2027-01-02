@@ -10,8 +10,9 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 - [ ] Put a prompt in an empty box, then below something already typed. Nothing sends by itself, also when Enter is pressed twice.
 - [ ] The bar above the message box, on a new chat, in a running chat and in a project: it sits just above the border, covers nothing, follows the box when it grows or the sidebar opens, and goes away under Claude's windows and menus.
 - [ ] The same on claude.ai/code, on the start screen and in a session. Its real markup could not be checked, so look whether the bar finds the right box at all, before and after clicking in it.
-- [ ] Optimize a real message with Haiku 5.5: every name and number is still there, no questions, nothing in brackets. Replace, Undo, and press Enter twice right after. Try it with a list and with a file attached too.
-- [ ] Add to library from the bar, drag the bar with a mouse and by touch, refresh, and check that it is where it was left.
+- [ ] Press Optimize on a real message: the create screen opens with it, and nothing is sent yet. Write it with Haiku 5.5, save and replace the message, Undo, and press Enter twice right after. Try it with a list and with a file attached too.
+- [ ] Add to library from the bar, and press it again on the same message. Drag the bar with a mouse and by touch, refresh, and check that it is where it was left.
+- [ ] Drag the library by its grip and by the empty part of its top bar, with a mouse and by touch. Close it, refresh, and check that it is where it was left, also in a smaller window. Press the grip twice.
 - [ ] Set up the automatic backup in regular Chrome, on Windows and on a Mac. Chrome should offer "Allow on every visit". Close Settings, change a prompt, wait ten seconds, and check in Settings that the last backup is from just now. Do it once more after quitting Chrome.
 - [ ] Delete the backup file and change a prompt. The note "Backups stopped" should appear. Press Fix.
 - [ ] On a second computer, or in another Chrome profile, use "I already have a backup" with that file. Check that everything came back and that the file still updates.

@@ -22,9 +22,11 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The part that changes each time is called a variable, not a blank.** The owner chose the word because it says what it is. In the code it is still often `blank`.
 - **Empty variables stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
 - **Selected words become today's answer, not the default.** If "Dana" became the starting value, the next customer's email could go out with her name in it. Answers are cleared after use for the same reason, with "Use your last answers" to bring them back.
-- **The bar above the message box has two buttons, and no more.** The owner asked for adding and optimizing right there next to the chat. Everything else is one shortcut away in the library.
-- **Optimize is Make it better for a message that goes out once.** The chat holds the person's real details and nothing is filled in afterwards, so Claude may not add variables or ask questions. A variable that slips in becomes its starting value or a visible `[Name]`. What Make it better itself sends is unchanged.
-- **Optimize sends the message and nothing else.** Profiles and folder names stay here. A profile already in the message is taken out first and put back in front afterwards.
+- **The bar above the message box has two buttons, and no more.** The owner asked for adding and optimizing right there next to the chat. Everything else is one shortcut away in the library, and our mark opens that while nothing is typed.
+- **The bar's buttons open the real screens.** In 2.7.0 the bar had small cards of its own for optimizing and adding. The owner wanted Optimize to work exactly like the create screen, and the library to be dragged like the bar. So there is one place to write a prompt and one to save it.
+- **Optimize sends nothing by itself.** It opens the create screen with the message in it, and Write it for me sends it. From there it is a prompt like any other, with its profiles and variables. A profile that was already in the message is taken out first.
+- **The button says so before it replaces the message.** The message is still in Claude's box, and putting the prompt below it would leave it there twice. So the button replaces it, but only while the box holds exactly that message. It also says "Save and" when it saves, because people who only want to replace a message should know that the prompt goes in the library.
+- **The library stays a window over the page that has to be closed,** also now that it can be dragged. Everything that keeps Enter and other keys away from Claude rests on that.
 - **Claude's version never replaces the message by itself.** When something was typed in the meantime, the button says so first.
 - **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.
 
@@ -37,10 +39,12 @@ Read this before removing something that looks unnecessary. Most of it was learn
 
 - **Enter is swallowed for half a second after a prompt goes in** (`closedBy`, `closedAt`). Otherwise a double press sends the message. It counts from when the text landed, because long prompts take time.
 - **Enter does nothing for half a second after Enter in a menu** (`chosenAt`). Picking a model puts the cursor back in the message box, so a double press would send a half-written message and cost money.
-- **Keys pressed in the bar or its card stop there, and Enter pressed there is swallowed for half a second afterwards.** Its buttons give the cursor back to Claude's box, where a second or held Enter would send.
+- **Keys pressed in the bar stop there, and Enter pressed there is swallowed for half a second afterwards.** Its buttons give the cursor back to Claude's box, where a second or held Enter would send.
 - **`insert.js` decides which box the bar belongs to.** Two ways of finding it would sooner or later disagree, and then the bar would read one box and fill another.
 - **The bar hangs on the border around Claude's editor,** not on the editor, or it would cover the top of the box. Its place is counted from the message box, from its top or bottom, whichever was closer, because the box moves and grows.
-- **Undo after Optimize puts back the editor's own document,** not its text, so a list comes back as a list.
+- **Undo after Replace my message puts back the editor's own document,** not its text, so a list comes back as a list.
+- **A second press on the bar does nothing for half a second** (`cameAt`). It would land on whatever opened there: on a prompt in the list, in its text, or outside the library, which closes it.
+- **The library is moved by changing what it is centered in** (`inset`), not with a transform, so it stays centered when its size changes, and menus still open beside their button.
 - **The bar waits a moment before it goes away when there is no box.** Claude swaps its box for a new one now and then, and it would blink.
 - **Warnings ignore a second press for 600 ms** (`warnedAt`), so a double click can't skip them.
 - **`insert.js` uses the editor first, typing second.** The second way runs only if the first changed nothing, so text is never doubled. Deleting text with a divider in the box could count as Enter and send, so in that case it adds below instead.

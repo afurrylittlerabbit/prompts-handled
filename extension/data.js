@@ -7,6 +7,7 @@
 //   versions:<id>   [{ at, title, body }] earlier versions of one prompt, newest first
 //   savedBy         which tab saved last, so a tab can ignore its own saves coming back
 //   widget          where the bar above Claude's message box was moved to: { x, y, below }, counted from that box. Never in a backup
+//   panel           where the library was dragged to: { x, y }, counted from the middle of the window. Never in a backup
 //   backup          how the automatic backup is doing: { on, at, name, problem }. Nothing at all until the person was asked. Written by background.js, see backup.js
 // The API key and the chosen model are NOT here, because the script on claude.ai can read this storage. See keystore.js.
 const PLData = (() => {

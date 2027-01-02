@@ -2,7 +2,7 @@
 const { test, before } = require('node:test'), assert = require('assert/strict'), path = require('path'), { withLibrary, BUSINESS } = require('./helpers.cjs');
 const folders = [{ id: 'f1', name: 'Sales', prompts: [{ id: 'p1', title: 'Spring offer', body: 'Write a spring offer.\n\nKeep it short.', key: null }] }, { id: 'f2', name: 'Jobs', prompts: [] }];
 const seed = { voices: [{ ...BUSINESS, samples: 'Hi there, Ana here.' }], voiceId: 'v1', library: { version: 2, openKey: 'Alt+KeyQ', folders } }, own = { seed };
-const BETTER = { kind: 'writing', title: 'Quote follow-up', prompt: 'Write a short email to Dana about the $1,450 quote.\n\nAsk what is holding it up.', note: 'I said what it should do.' };
+const BETTER = { kind: 'writing', business: false, title: 'Quote follow-up', prompt: 'Write a short email to Dana about the $1,450 quote.\n\nAsk what is holding it up.', note: 'I said what it should do.' };
 const near = (a, b, by = 2) => Math.abs(a - b) <= by;
 
 // A page like a screen of Claude Code in the browser: a sidebar, a diff with its own text areas, and the message box at the bottom in a rounded frame.
@@ -23,11 +23,10 @@ const button = (r, name) => r.p.getByRole('button', { name, exact: true });
 const message = (r) => r.p.locator('.box').evaluate((b) => b.value ?? [...b.children].map((x) => x.textContent).join('\n'));
 const type = async (r, text) => { await r.p.locator('.box').click(); await r.p.keyboard.type(text); await button(r, 'Optimize').waitFor(); };
 const agree = (r) => r.p.getByRole('button', { name: 'I agree, send it' }).click();
-// Types, presses Optimize, agrees and waits for the new version.
-async function optimized(r, text = 'write a email to dana about the $1,450 quote', more) {
-  await r.claude(BETTER); if (more) await r.answer(BETTER, more);
-  await type(r, text); await button(r, 'Optimize').click(); await agree(r);
-}
+const panel = (r) => r.p.locator('dialog[open]:not(.ask)'), sayBox = (r) => r.p.locator('#pl-say');
+// Opens the message with a button of the bar, and waits until a second press counts again.
+const press = async (r, name) => { await button(r, name).click(); await panel(r).waitFor(); await r.wait(700); };
+const write = async (r) => { await button(r, 'Write it for me').click(); await agree(r); };
 const inView = async (r, x) => { const b = await x.boundingBox(), { width, height } = r.p.viewportSize(); return b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height; };
 
 test('it sits just above the message box, is only our mark until something is typed, and moves nothing on the page', withLibrary(own, async (r) => {
@@ -35,9 +34,7 @@ test('it sits just above the message box, is only our mark until something is ty
   const box = await r.p.locator('.box').boundingBox(), b = await at(r);
   assert.ok(near(b.x + b.width, box.x + box.width) && near(box.y - b.y - b.height, 8), JSON.stringify([b, box]));
   assert.equal(await bar(r).getByRole('button').count(), 1); assert.ok(b.width < 45);
-  await bar(r).getByRole('button').click(); await card(r).getByText('Type your prompt in the chat first').waitFor();
   await type(r, 'hi');
-  assert.equal(await r.p.getByText('Type your prompt in the chat first').first().count(), 0, 'the hint goes away');
   const wide = await at(r); assert.ok(near(wide.x + wide.width, box.x + box.width));
   for (const x of await bar(r).getByRole('button').all()) { const s = await x.boundingBox(); assert.ok(s.width >= 32 && s.height >= 32); }
   assert.deepEqual(await r.p.locator('.box').boundingBox(), box, 'the page did not move');
@@ -81,11 +78,11 @@ test('with several text areas it stays with the message box, also while another 
   const { p } = r, f = await p.locator('.composer').boundingBox();
   await type(r, 'fix the login page'); await p.locator('#diff').click(); await p.keyboard.type('this line is odd'); await r.wait(500);
   const b = await at(r); assert.ok(near(b.x + b.width, f.x + f.width));
-  await button(r, 'Add to library').click(); assert.equal(await p.locator('#w-name').inputValue(), 'fix the login page');
+  await press(r, 'Add to library'); assert.equal(await p.locator('#pl-body').inputValue(), 'fix the login page');
 }));
 test('a message box without a telling name gets the bar once it is used', withLibrary({ seed, page: CODE('<textarea class=box rows=1 placeholder="Describe a task"></textarea>') }, async (r) => {
   await r.claude(BETTER); await r.wait(400); assert.equal(await bar(r).isVisible(), false);
-  await type(r, 'fix it\nnow'); await button(r, 'Optimize').click(); await agree(r); await button(r, 'Replace my message').click(); await r.wait(500);
+  await type(r, 'fix it\nnow'); await press(r, 'Optimize'); await write(r); await button(r, 'Save and replace my message').click(); await r.wait(500);
   assert.equal(await message(r), BETTER.prompt); await button(r, 'Undo').click(); await r.wait(400);
   assert.equal(await message(r), 'fix it\nnow');
 }));
@@ -94,122 +91,92 @@ test('no room above: it goes below, and it is always on the screen', withLibrary
   await r.p.evaluate(() => { const b = document.querySelector('.box'); document.body.style.display = 'block'; document.querySelector('h1').remove(); b.style.width = '600px'; }); await r.wait(500);
   const box = await r.p.locator('.box').boundingBox(), b = await at(r); assert.ok(near(b.y, box.y + box.height + 8), JSON.stringify([b, box]));
   await r.p.locator('.box').evaluate((x) => { x.style.minHeight = '390px'; }); await r.wait(500); assert.ok(await inView(r, bar(r)));
-  await type(r, 'hello'); await button(r, 'Add to library').click(); await r.wait(); assert.ok(await inView(r, card(r)));
+  await type(r, 'hello'); await press(r, 'Add to library'); await button(r, 'Save and replace my message').click(); await button(r, 'Undo').waitFor(); await r.wait(); assert.ok(await inView(r, card(r)));
 }));
 
-test('add to library: a name, a folder and Save, without the big panel', withLibrary(own, async (r) => {
+test('our mark opens the library, like the toolbar icon, and the cursor goes back to the chat', withLibrary(own, async (r) => {
+  const { p } = r; await bar(r).waitFor(); await p.locator('.box').click();
+  await bar(r).getByRole('button', { name: 'Open your prompts' }).click(); await p.locator('#pl-find').waitFor(); assert.equal(await p.evaluate(() => document.getElementById('prompt-library-host').shadowRoot.activeElement.id), 'pl-find');
+  await p.keyboard.press('Escape'); await bar(r).waitFor(); assert.equal(await p.evaluate(() => document.activeElement.className), 'box');
+  // With the keyboard, pressed twice and held: nothing in the library is used.
+  await bar(r).getByRole('button').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await r.wait(200); for (let i = 0; i < 5; i++) { await p.keyboard.down('Enter'); await r.wait(40); } await p.keyboard.up('Enter');
+  await r.wait(300); assert.ok(await p.locator('#pl-find').isVisible()); assert.equal(await r.box(), '');
+  await p.keyboard.press('Escape'); await r.wait(600); assert.equal(await p.evaluate(() => document.activeElement.className), 'box', 'not on the bar, which was hidden'); assert.equal(await r.sent(), 0);
+}));
+
+test('add to library opens the usual screen with every line in it, and nothing is saved until Save', withLibrary(own, async (r) => {
   const { p } = r;
-  await type(r, 'write a reminder'); await p.keyboard.press('Shift+Enter'); await p.keyboard.press('Shift+Enter'); await p.keyboard.type('for Saturday'); await r.wait();
-  await button(r, 'Add to library').click();
-  assert.equal(await p.locator('#w-name').inputValue(), 'write a reminder'); assert.equal(await p.locator('dialog[open]').count(), 0);
-  await p.keyboard.type('Saturday reminder'); await p.locator('#w-folder').selectOption({ label: 'Jobs' }); await button(r, 'Save').click();
-  await p.getByText('Added to Jobs', { exact: true }).first().waitFor();
-  const lib = (await r.store()).library, [saved] = lib.folders[1].prompts;
-  assert.equal(saved.title, 'Saturday reminder'); assert.match(saved.body, /^write a reminder\s+for Saturday$/); assert.equal(lib.version, 2);
-  await r.open(); await p.locator('.row').filter({ hasText: 'Saturday reminder' }).waitFor(); await p.keyboard.press('Escape');
-  // The same text again.
-  await bar(r).waitFor(); await button(r, 'Add to library').click(); await p.getByText('It\'s saved as "Saturday reminder" in Jobs.').waitFor();
-  await p.keyboard.press('Escape'); assert.equal(await card(r).isVisible(), false); assert.equal((await r.prompts()).length, 2);
+  await type(r, 'write a reminder'); await p.keyboard.press('Shift+Enter'); await p.keyboard.press('Shift+Enter'); await p.keyboard.type('for Saturday'); await r.wait(); const typed = await message(r);
+  await press(r, 'Add to library'); assert.match(await p.locator('#pl-body').inputValue(), /^write a reminder\s+for Saturday$/); assert.equal((await r.prompts()).length, 1);
+  await p.locator('#pl-title').fill('Saturday reminder'); await p.getByLabel('Folder').selectOption({ label: 'Jobs' }); await button(r, 'Save').click(); await p.getByText('Saved in Jobs').waitFor();
+  const [saved] = (await r.store()).library.folders[1].prompts; assert.equal(saved.title, 'Saturday reminder'); assert.match(saved.body, /^write a reminder\s+for Saturday$/);
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await bar(r).waitFor(); assert.equal(await message(r), typed); assert.equal(await p.evaluate(() => document.activeElement.className), 'box');
+  // The same text again: the saved prompt, and no second one.
+  await press(r, 'Add to library'); await p.getByText("You already have this prompt. It's in Jobs.").waitFor(); assert.equal(await p.locator('#pl-title').inputValue(), 'Saturday reminder');
+  await p.keyboard.press('Escape'); assert.equal(await p.getByText('Not finished').count(), 0); assert.equal((await r.prompts()).length, 2);
 }));
-test('add to library keeps every line, and very long text', withLibrary(real, async (r) => {
-  const long = `First\n\n${'a long line. '.repeat(9000)}\nLast`;
-  await r.p.evaluate((t) => window.put(t), long); await r.wait(500); await button(r, 'Add to library').click(); await r.p.keyboard.press('Enter'); await r.p.getByText('Added to Sales', { exact: true }).first().waitFor();
-  assert.equal((await r.prompts()).at(-1).body, long);
-  await r.p.evaluate(() => window.ed.commands.setContent('<p>Do this:</p><ul><li><p>one</p></li><li><p>two</p></li></ul><ol><li><p>three</p></li></ol><p></p><p>End</p>')); await r.wait(500);
-  await button(r, 'Add to library').click(); await r.p.keyboard.press('Enter'); await r.wait(400);
-  assert.equal((await r.prompts()).at(-1).body, 'Do this:\n- one\n- two\n1. three\n\nEnd');
-}));
-test('add to library without folders, after a folder was deleted elsewhere, and when saving fails', withLibrary({ seed: { ...seed, library: { ...seed.library, folders: [] } } }, async (r) => {
-  const { p, sw } = r;
-  await type(r, 'first one'); await button(r, 'Add to library').click(); await p.getByText('It goes in a new folder called "My prompts".').waitFor(); await p.keyboard.press('Enter');
-  await p.getByText('Added to My prompts', { exact: true }).first().waitFor();
-  await p.locator('.box').click(); await p.keyboard.type(' and more'); await button(r, 'Add to library').click();
-  await sw.evaluate((f) => chrome.storage.local.set({ library: { version: 2, openKey: 'Alt+KeyQ', folders: f } }), folders); await r.wait();
-  await p.keyboard.press('Enter'); await p.getByText('The folder you chose was deleted.').waitFor(); assert.equal(await p.locator('#w-folder').inputValue(), 'f1');
-  // The browser can't store it.
-  const page = await r.ctx.newCDPSession(p), worlds = []; page.on('Runtime.executionContextCreated', ({ context }) => worlds.push(context)); await page.send('Runtime.enable');
-  const run = (expression) => page.send('Runtime.evaluate', { contextId: worlds.find((w) => w.name === 'Prompts Handled').id, expression });
-  await run('console.warn = () => {}; window.setWas = chrome.storage.local.set; chrome.storage.local.set = () => Promise.reject(new Error("full")); 0');
-  await p.locator('#w-name').fill('Kept name'); await button(r, 'Save').click(); await p.getByText('Not saved. Copy anything you typed').waitFor();
-  assert.equal(await p.locator('#w-name').inputValue(), 'Kept name'); assert.equal((await r.prompts()).length, 1);
-  await run('delete chrome.storage.local.set; chrome.storage.local.set = window.setWas; 0'); await button(r, 'Save').click(); await p.getByText('Added to Sales', { exact: true }).first().waitFor();
+test('add to library keeps a list and very long text', withLibrary(real, async (r) => {
+  const { p } = r, add = async () => { await r.wait(500); await press(r, 'Add to library'); await button(r, 'Save').click(); await p.getByText('Saved in Sales').waitFor(); const { body } = (await r.prompts()).at(-1); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await bar(r).waitFor(); return body; };
+  const long = `First\n\n${'a long line. '.repeat(9000)}\nLast`; await p.evaluate((t) => window.put(t), long); assert.equal(await add(), long);
+  await p.evaluate(() => window.ed.commands.setContent('<p>Do this:</p><ul><li><p>one</p></li><li><p>two</p></li></ul><ol><li><p>three</p></li></ol><p></p><p>End</p>')); assert.equal(await add(), 'Do this:\n- one\n- two\n1. three\n\nEnd');
 }));
 test('nothing is kept before someone new agreed to it', withLibrary({}, async (r) => {
-  const { p } = r; await type(r, 'my very first prompt'); await button(r, 'Add to library').click(); await p.keyboard.press('Enter');
-  await r.button('Not now').click(); await r.wait(); assert.ok(!(await r.prompts()).some((x) => x.body === 'my very first prompt'));
-  await button(r, 'Save').click(); await r.button('I agree, start').click(); await p.getByText('Added to Getting started', { exact: true }).first().waitFor();
-  assert.ok((await r.prompts()).some((x) => x.body === 'my very first prompt')); assert.equal(await r.sent(), 0);
+  const { p } = r, kept = async () => JSON.stringify(await r.store()).includes('my very first prompt'); await type(r, 'my very first prompt');
+  await button(r, 'Add to library').dblclick(); await r.button('Not now').waitFor(); assert.equal(await panel(r).count(), 0); await r.wait(1800); assert.equal(await kept(), false, 'not as an unfinished prompt either');
+  await r.button('Not now').click(); await r.wait(); assert.equal(await panel(r).count(), 0); assert.equal(await message(r), 'my very first prompt');
+  await button(r, 'Optimize').click(); await r.button('I agree, start').click(); await p.getByText('Tell Claude what you need').waitFor(); await r.wait(2000); assert.equal(await kept(), true); assert.equal(await r.sent(), 0);
 }));
 
-test('optimize: asks first, sends only the message, and replaces it when told to. Undo brings it back', withLibrary(real, async (r) => {
-  const { p } = r, lines = () => p.evaluate(() => window.lines());
-  await r.claude(BETTER);
-  await p.evaluate(() => window.ed.commands.setContent('<p>mail dana, $1,450</p><ul><li><p>since Tuesday</p></li></ul>')); const html = await p.evaluate(() => window.ed.getHTML());
-  await button(r, 'Optimize').click(); await p.getByText("When you press Optimize above Claude's message box").waitFor(); assert.equal((await r.calls()).length, 0);
-  await r.button('Not now').click(); await r.wait(); assert.equal((await r.calls()).length, 0); assert.equal(await card(r).isVisible(), false);
-  await button(r, 'Optimize').click(); await agree(r); await button(r, 'Replace my message').waitFor();
-  const [call, ...rest] = await r.calls(); assert.equal(rest.length, 0);
-  assert.deepEqual(JSON.parse(call.messages[0].content), { prompt: 'mail dana, $1,450\n- since Tuesday' }); assert.equal(call.messages.length, 1); assert.equal(call.model, 'claude-haiku-5-5'); assert.ok(!call.tools);
-  for (const x of ['Rivera', 'Ana', 'Sales', 'Spring offer']) assert.ok(!JSON.stringify(call).includes(x), x);
-  assert.ok(!('questions' in call.output_config.format.schema.properties));
-  assert.deepEqual((await lines())[0], 'mail dana, $1,450', 'not replaced yet');
-  assert.equal(await p.locator('.w-text').innerText(), BETTER.prompt);
-  await button(r, 'Replace my message').click(); await r.wait(400);
-  assert.deepEqual(await lines(), BETTER.prompt.split('\n'));
-  await button(r, 'Undo').click(); await r.wait(400); assert.equal(await p.evaluate(() => window.ed.getHTML()), html, 'with its list');
-  // The editor's own undo works too.
-  await button(r, 'Optimize').click(); await button(r, 'Replace my message').click(); await r.wait(500); await p.evaluate(() => window.ed.commands.undo()); assert.equal(await p.evaluate(() => window.ed.getHTML()), html);
-  assert.equal(await r.sent(), 0);
+test('optimize opens the create screen with the message in it, and sends nothing until asked. Pressed again, it goes back there', withLibrary(own, async (r) => {
+  const { p } = r; await r.claude(BETTER); await type(r, 'email dana');
+  await button(r, 'Optimize').dblclick(); await p.getByText('Tell Claude what you need').waitFor(); await r.wait(700); assert.ok(await panel(r).isVisible(), 'the second click closed nothing');
+  assert.equal(await sayBox(r).inputValue(), 'email dana'); assert.equal(await p.getByRole('button', { name: 'I agree, send it' }).count(), 0);
+  await sayBox(r).press('End'); await p.keyboard.type(' about the quote'); await p.keyboard.press('Escape'); await p.getByText('You started a message to Claude').waitFor(); await p.keyboard.press('Escape');
+  await press(r, 'Optimize'); assert.equal(await sayBox(r).inputValue(), 'email dana about the quote', 'the one from before'); assert.equal((await r.calls()).length, 0);
+  // Also after a refresh, when Claude kept the message.
+  await r.wait(1700); await p.reload(); await bar(r).waitFor(); await type(r, 'email dana'); await press(r, 'Optimize'); assert.equal(await sayBox(r).inputValue(), 'email dana about the quote');
+  await button(r, 'Write it for me').click(); await p.getByText('When you press Optimize or Add to library above').waitFor(); assert.equal((await r.calls()).length, 0); await agree(r); await button(r, 'Save and replace my message').waitFor();
+  const [call, ...rest] = await r.calls(), sent = JSON.parse(call.messages[0].content); assert.equal(rest.length, 0); assert.match(JSON.stringify(sent), /email dana about the quote/); assert.match(JSON.stringify(sent), /Rivera Plumbing/); assert.doesNotMatch(JSON.stringify(call), /Ana/);
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await press(r, 'Optimize'); assert.equal(await p.locator('#pl-title').inputValue(), BETTER.title, 'what Claude wrote is still there');
+  await p.keyboard.press('Escape'); assert.equal(await p.locator('.row').filter({ hasText: 'Continue' }).count(), 1, 'no copies'); await p.keyboard.press('Escape');
+  await p.locator('.box').click(); await p.keyboard.press('Control+End'); await p.keyboard.type(' today'); await press(r, 'Optimize'); assert.equal(await sayBox(r).inputValue(), 'email dana today', 'another message is another prompt'); assert.equal(await r.sent(), 0);
+}));
+test('without a key the create screen says what it needs, and the message is kept', withLibrary(own, async (r) => {
+  const { p } = r; await type(r, 'email dana'); await press(r, 'Optimize'); await p.getByText('This part needs your own Claude API key.').waitFor();
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await r.claude(BETTER); await press(r, 'Optimize'); assert.equal(await sayBox(r).inputValue(), 'email dana'); assert.equal(await message(r), 'email dana');
 }));
 
-test('a profile in the message is not sent, and stays in front', withLibrary(real, async (r) => {
-  const { p } = r; await r.claude(BETTER);
-  const front = `<profile>\n# Business and brand voice: Rivera Plumbing\n\n## Who signs\nAna Rivera, owner\n</profile>\n\nDo this for the business described above. Use its facts, and when you write for it, sound like it.\n\n`;
-  await p.evaluate((t) => window.put(t), `${front}email dana`); await button(r, 'Optimize').click(); await agree(r); await button(r, 'Replace my message').waitFor();
-  assert.deepEqual(JSON.parse((await r.calls())[0].messages[0].content), { prompt: 'email dana' });
-  await p.getByText('The profile that is in your message stays in front of it.').waitFor(); await button(r, 'Replace my message').click(); await r.wait(400);
-  assert.equal((await p.evaluate(() => window.lines())).join('\n'), front + BETTER.prompt);
+test('Replace my message takes its place, and Undo brings it back with its list', withLibrary(real, async (r) => {
+  const { p } = r, lines = () => p.evaluate(() => window.lines()), html = () => p.evaluate(() => window.ed.getHTML()); await r.claude(BETTER);
+  await p.evaluate(() => window.ed.commands.setContent('<p>mail dana, $1,450</p><ul><li><p>since Tuesday</p></li></ul>')); const was = await html();
+  await r.wait(500); await press(r, 'Optimize'); assert.equal(await sayBox(r).inputValue(), 'mail dana, $1,450\n- since Tuesday'); await write(r); await button(r, 'Save and replace my message').waitFor(); assert.equal(await html(), was, 'not replaced yet');
+  await button(r, 'Save').click(); await p.getByText('Saved in Sales').waitFor(); await button(r, 'Replace my message').click(); await p.getByText('Your message was replaced.').first().waitFor(); assert.equal(await panel(r).count(), 0);
+  assert.deepEqual(await lines(), BETTER.prompt.split('\n')); assert.equal((await r.prompts()).at(-1).body, BETTER.prompt);
+  await button(r, 'Undo').click(); await p.getByText('Your own message is back.').first().waitFor(); assert.equal(await html(), was);
+  // The same with the keyboard, and the editor's own undo.
+  await r.wait(600); await press(r, 'Optimize'); await write(r).catch(() => {}); await button(r, 'Save and replace my message').waitFor(); await p.keyboard.press('Control+Enter'); await p.getByText('Your message was replaced.').first().waitFor();
+  await p.evaluate(() => window.ed.commands.undo()); assert.equal(await html(), was); await button(r, 'Undo').click(); await p.getByText('You changed the message after that, so it was left alone.').first().waitFor(); assert.equal(await html(), was); assert.equal(await r.sent(), 0);
 }));
-
-test('what was typed while Claude worked is never replaced without saying so', withLibrary(own, async (r) => {
-  const { p } = r; await optimized(r, 'email dana', { delay: 60 }); await button(r, 'Stop').waitFor();
-  await p.locator('.box').click(); await p.keyboard.press('Control+End'); await p.keyboard.type(' today');
-  assert.match(await message(r), /email dana today/);
-  await button(r, 'Replace it anyway').waitFor(); await p.getByText('You changed your message after you pressed Optimize.').waitFor();
-  assert.equal(await p.evaluate(() => document.activeElement.className), 'box', 'the answer does not take the cursor');
-  await p.keyboard.type(' please'); await r.wait(700); await button(r, 'Replace it anyway').click(); await r.wait(300); assert.match(await message(r), /email dana today please/, 'changed again, so it asks again');
-  await r.wait(500); await button(r, 'Replace it anyway').click(); await r.wait(500); assert.equal(await r.box(), BETTER.prompt.replace(/\s+/g, ' '));
-  await p.keyboard.type(' Thanks'); await button(r, 'Undo').click(); await p.getByText('You changed the message after that, so it was left alone.').first().waitFor(); assert.match(await r.box(), /Thanks$/);
+test('a message that changed in the meantime is never replaced', withLibrary(own, async (r) => {
+  const { p } = r, put = (text) => p.locator('.box p').first().evaluate((x, t) => { x.textContent = t; }, text); await type(r, 'email dana'); await press(r, 'Add to library');
+  await button(r, 'Save and replace my message').waitFor(); await put('something newer'); await button(r, 'Save and replace my message').click(); await p.getByText('The message in the chat had changed').waitFor();
+  assert.match(await r.box(), /^something newer .*email dana$/); await r.wait(600);
+  // Known before the press: then the button says so, and it is an ordinary prompt.
+  await p.locator('.box').evaluate((b) => { b.innerHTML = '<p>email bob</p>'; }); await r.wait(500); await press(r, 'Add to library'); await p.keyboard.press('Escape'); await put('email bob soon'); await p.keyboard.press('Enter'); await button(r, 'Save and put in chat').waitFor(); assert.equal(await p.getByText('replace my message').count(), 0);
+  // And the other way around: a button that said "put in chat" doesn't replace.
+  await put('email bob'); await button(r, 'Save and put in chat').click(); await r.wait(500); assert.match(await r.box(), /^email bob .*email bob$/); assert.equal(await r.sent(), 0);
 }));
-
-test('Stop, Keep mine and Escape leave the message as it was', withLibrary(own, async (r) => {
-  const { p } = r; await optimized(r, 'email dana', { delay: 150 }); await button(r, 'Stop').click(); await p.getByText('Stopped. Your message is as it was.').first().waitFor();
-  await button(r, 'Optimize').click(); await button(r, 'Stop').waitFor(); await p.keyboard.press('Escape'); await r.wait(); assert.equal(await button(r, 'Stop').count(), 0);
-  await r.answer(BETTER); await button(r, 'Optimize').click(); await button(r, 'Keep mine').click(); assert.equal(await card(r).isVisible(), false);
-  assert.equal(await p.evaluate(() => document.activeElement.className), 'box'); assert.equal(await message(r), 'email dana');
+test('variables that are still empty stop it once, and a double press replaces nothing', withLibrary(own, async (r) => {
+  const { p } = r; await type(r, 'email dana'); await r.claude({ ...BETTER, prompt: 'Email {{Name}}.' }); await press(r, 'Optimize'); await write(r); await button(r, 'Fill in the variables').click();
+  await button(r, 'Save and replace my message').dblclick(); await p.getByText('Still empty: Name').waitFor(); await r.wait(300); assert.equal(await message(r), 'email dana'); await r.wait(500);
+  await button(r, 'Replace it anyway').waitFor(); await p.locator('.field').fill('Dana'); await button(r, 'Save and replace my message').click(); await r.wait(500); assert.equal(await r.box(), 'Email Dana.');
 }));
-
-test("Claude's version can go in the library too, and no code ever reaches the chat", withLibrary(own, async (r) => {
-  const { p } = r; await optimized(r, 'email dana'); await button(r, 'Replace my message').waitFor(); await button(r, 'Add to library').click();
-  assert.equal(await p.locator('#w-name').inputValue(), 'Quote follow-up'); await p.keyboard.press('Enter'); await button(r, 'Replace my message').waitFor(); await p.getByText('Added to Sales').first().waitFor();
-  assert.equal((await r.prompts()).find((x) => x.title === 'Quote follow-up').body, BETTER.prompt);
-  await button(r, 'Keep mine').click(); await r.answer({ ...BETTER, prompt: 'Email {{Name}} in {{City = Dayton}}, {{Tone: friendly | formal}}.' }); await button(r, 'Optimize').click(); await button(r, 'Replace my message').click(); await r.wait(500);
-  assert.equal(await r.box(), 'Email [Name] in Dayton, friendly.');
-}));
-
-test('no key, errors, too much text and three at once are said in plain words, and the message stays', withLibrary(own, async (r) => {
-  const { p } = r; await type(r, 'email dana'); await button(r, 'Optimize').click(); await p.getByText('This part needs your own Claude API key.').waitFor();
-  const [settings] = await Promise.all([r.ctx.waitForEvent('page'), button(r, 'Open Settings').click()]); await settings.close(); await button(r, 'Close').click();
-  await r.claude(BETTER); await r.answer({}, { kind: 'no-credit' }); await button(r, 'Optimize').click(); await agree(r); await p.getByText("there's no API credit left").waitFor(); await button(r, 'Open Settings').waitFor();
-  for (const [kind, say] of [['offline', "Couldn't reach Claude"], ['nonsense', "Claude's answer couldn't be used"], ['no-model', "can't use Haiku"]]) { await r.answer({}, { kind }); await button(r, 'Try again').click(); await p.getByText(say).waitFor(); }
-  await button(r, 'Close').click(); assert.equal(await message(r), 'email dana');
-  const calls = (await r.calls()).length;
-  await p.locator('.box p').evaluate((x) => { x.textContent = 'word '.repeat(13000); }); await r.wait(400); await button(r, 'Optimize').click(); await p.getByText('Claude can take up to 60,000 here. Shorten your message').waitFor();
-  assert.equal((await r.calls()).length, calls); await button(r, 'Close').click();
-  // Three other requests are running in this tab.
-  const page = await r.ctx.newCDPSession(p), worlds = []; page.on('Runtime.executionContextCreated', ({ context }) => worlds.push(context)); await page.send('Runtime.enable'); await r.answer(BETTER, { delay: 900 });
-  await page.send('Runtime.evaluate', { contextId: worlds.find((w) => w.name === 'Prompts Handled').id, expression: "window.busy = [1, 2, 3].map(() => { const c = chrome.runtime.connect({ name: 'ai' }); c.postMessage({ mode: 'improve', text: 'x' }); return c; }); 0" });
-  await p.locator('.box p').evaluate((x) => { x.textContent = 'email dana'; }); await r.wait(500); await button(r, 'Optimize').click(); await p.getByText('Claude is already working on three things in this tab.').waitFor(); assert.equal(await r.sent(), 0);
+test('a profile in the message is not sent, and the one that goes with the prompt takes its place', withLibrary(real, async (r) => {
+  const { p } = r; await r.claude({ ...BETTER, business: true });
+  await p.evaluate((t) => window.put(t), `<profile>\n# Business and brand voice: Old Name Plumbing\n\n## Who signs\nAna Rivera, owner\n</profile>\n\nDo this for the business described above. Use its facts, and when you write for it, sound like it.\n\nemail dana`); await r.wait(500);
+  await press(r, 'Optimize'); assert.equal(await sayBox(r).inputValue(), 'email dana'); await write(r); await button(r, 'Save and replace my message').click(); await r.wait(500);
+  const [call] = await r.calls(); assert.doesNotMatch(JSON.stringify(call), /Old Name|Ana Rivera/); const now = (await p.evaluate(() => window.lines())).join('\n'); assert.doesNotMatch(now, /Old Name/); assert.match(now, /Rivera Plumbing/); assert.equal(now.match(/<profile>/g).length, 1); assert.ok(now.endsWith(BETTER.prompt));
+  await p.evaluate(() => window.put('<profile>\n# Persona: Beth\n</profile>')); await r.wait(500); await button(r, 'Optimize').click(); await p.getByText('Type your prompt in the chat first.').first().waitFor(); assert.equal(await panel(r).count(), 0);
 }));
 
 test('dragging moves it, is not a click, is remembered from the message box, and two presses put it back', withLibrary(own, async (r) => {
@@ -221,7 +188,7 @@ test('dragging moves it, is not a click, is remembered from the message box, and
   await p.evaluate(() => { document.querySelector('.box').parentElement.style.marginTop = '200px'; }); await r.wait(500); assert.ok(near((await at(r)).y, now.y + 100), 'it goes along with the box');
   const tab = await r.newTab(); await tab.locator('.w-bar').waitFor(); const b2 = await tab.locator('.box').boundingBox(), o = await tab.locator('.w-bar').boundingBox(); assert.ok(near(o.x + o.width, b2.x + b2.width - 300), 'another tab'); await p.bringToFront();
   await drag(-3000, -3000); assert.ok(await inView(r, bar(r)), 'never off the screen');
-  await drag(40, 40); assert.equal(await card(r).isVisible(), false);
+  await drag(40, 40); assert.equal(await panel(r).count(), 0);
   await grip.dblclick(); await r.wait(500); now = await at(r); const box = await p.locator('.box').boundingBox(); assert.ok(near(now.x + now.width, box.x + box.width) && near(box.y - now.y - now.height, 8)); assert.ok(!('widget' in await r.store()));
   await grip.focus(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowUp'); await r.wait(500); assert.ok(near((await at(r)).x, now.x - 16)); assert.deepEqual((await r.store()).widget, { x: -16, y: -16, below: false });
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await r.wait(500); assert.ok(near((await at(r)).x, now.x)); assert.equal(await r.sent(), 0);
@@ -232,14 +199,15 @@ test('a remembered place that is off the screen or broken is put right, and neve
   await r.sw.evaluate(() => chrome.storage.local.set({ widget: { x: 'no', y: null } })); await r.wait(500); const b = await at(r), box = await r.p.locator('.box').boundingBox(); assert.ok(near(b.x + b.width, box.x + box.width));
 }));
 
-test('Enter never sends, held or pressed twice, and keys in the card stay out of the page', withLibrary(code, async (r) => {
+test('Enter never sends, held or pressed twice, and keys in the library stay out of the page', withLibrary(code, async (r) => {
   const { p } = r, keys = () => p.evaluate(() => window.keys), hold = async () => { for (let i = 0; i < 6; i++) { await p.keyboard.down('Enter'); await r.wait(40); } await p.keyboard.up('Enter'); };
-  await r.claude(BETTER); await type(r, 'email dana'); let was = await keys();
-  await button(r, 'Add to library').click(); await p.keyboard.type('k/ name?'); await hold(); await r.wait(300); await p.getByText('Added to Sales', { exact: true }).first().waitFor();
-  assert.equal(await keys(), was, 'not one key reached the page'); assert.equal((await r.prompts()).at(-1).title, 'k/ name?');
-  await button(r, 'Optimize').focus(); await p.keyboard.press('Enter'); await p.getByRole('button', { name: 'I agree, send it' }).focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Enter');
-  const go = button(r, 'Replace my message'); await go.waitFor(); await go.focus(); await hold(); await p.keyboard.press('Enter'); await r.wait(300); assert.equal(await r.box(), BETTER.prompt.replace(/\s+/g, ' ')); assert.equal(await r.sent(), 0);
-  await button(r, 'Undo').focus(); await hold(); await p.keyboard.press('Enter'); await r.wait(300); assert.equal(await r.box(), 'email dana'); assert.equal(await r.sent(), 0); assert.equal(await keys(), was);
+  await r.claude(BETTER); await type(r, 'email dana'); const was = await keys();
+  // Add: the same Enter, or a second one, doesn't end up in the text.
+  await button(r, 'Add to library').focus(); await hold(); await r.wait(100); await p.keyboard.press('Enter'); await r.wait(700); assert.equal(await p.locator('#pl-body').inputValue(), 'email dana'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await bar(r).waitFor(); await r.wait(600);
+  await button(r, 'Optimize').focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await r.wait(700); assert.equal(await p.getByRole('button', { name: 'I agree, send it' }).count(), 0, 'nothing was asked of Claude'); assert.equal(await sayBox(r).inputValue(), 'email dana');
+  await p.keyboard.press('Enter'); await p.getByRole('button', { name: 'I agree, send it' }).focus(); await p.keyboard.press('Enter');
+  const go = button(r, 'Save and replace my message'); await go.waitFor(); await go.focus(); await hold(); await p.keyboard.press('Enter'); await r.wait(300); assert.equal(await r.box(), BETTER.prompt.replace(/\s+/g, ' ')); assert.equal(await r.sent(), 0);
+  await button(r, 'Undo').focus(); await hold(); await p.keyboard.press('Enter'); await r.wait(300); assert.equal(await r.box(), 'email dana'); assert.equal(await r.sent(), 0); assert.equal(await keys(), was, 'not one key reached the page');
   await r.wait(600); await p.keyboard.press('Enter'); assert.equal(await r.sent(), 1, 'later, Enter is the person\'s own again');
 }));
 
