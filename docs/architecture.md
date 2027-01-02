@@ -50,7 +50,7 @@ In `chrome.storage.local`, on this computer only:
 | Name | Holds |
 |---|---|
 | `library` | `{ version, openKey, folders: [{ id, name, prompts: [{ id, title, body, key, business, attach }] }] }`. `business: false` leaves the picked profile out. `attach` holds the ids of other profiles that always go with the prompt |
-| `voices` | The profiles. Boxes are in `VOICE_FIELDS` in `data.js`, `kinds` says what a profile is, and `more` holds its own sections as `{ id, title, text }`. One without `kinds` is from before they existed, and is a business with its brand voice |
+| `voices` | The profiles. Boxes are in `VOICE_FIELDS` in `data.js`, `kinds` says what a profile is, and `more` holds its own sections as `{ id, title, text }`. `custom` is never together with another kind, and such a profile has only a name and `more`. Versions that don't know it open it as a business with its sections. One without `kinds` is from before they existed, and is a business with its brand voice |
 | `voiceId` | The profile picked last. Each tab then keeps its own |
 | `versions:<id>` | Up to 50 earlier versions of a prompt, newest first |
 | `draft:<id>` | An unfinished prompt or its answers. Shared between tabs, never in a backup |

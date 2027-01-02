@@ -8,7 +8,7 @@
 
   const starter = () => ({ version: 2, openKey: 'Alt+KeyQ', folders: [{ id: uid(), name: 'Getting started', prompts: [PLData.EXAMPLE, ...PLData.MORE].map((p) => ({ id: uid(), key: null, ...p })) }] });
 
-  // A "voice" in the code is called a profile on screen: a business, a persona, a brand voice, or a mix.
+  // A "voice" in the code is called a profile on screen: a business, a persona, a brand voice, a mix, or a custom one with only sections of its own.
   let lib = null, voices = [], voiceId = null, used = {};
   let view = 'closed';            // closed | home | desk | business | past | organize
   let folderId = null;            // null: all prompts
@@ -1284,13 +1284,13 @@
   const NOTE = { signer: 'on your emails', why: 'over everyone else' };
   // The chat and the profile stand side by side. Both change the same boxes, and either can be used alone.
   function drawBusiness() {
-    const { data, undo: steps } = voiceEdit, last = steps.at(-1);
+    const { data, undo: steps } = voiceEdit, last = steps.at(-1), custom = PLData.isCustom(data);
     const fresh = (k, now) => (last?.was[k]?.[1] === now && now ? 'fresh' : ''), shown = (k) => { const kind = PLData.VOICE_FIELDS.find(([x]) => x === k)[2]; return !kind || data.kinds.includes(kind) || data[k].trim(); };
     const typed = (e, put) => { put(e.target.value); e.target.classList.remove('fresh'); };
     const box = (k, line = false) => shown(k) && h('label', {}, labelOf(k), NOTE[k] && h('small', {}, ` ${NOTE[k]}`),
       h(line ? 'input' : 'textarea', { id: `pl-voice-${k}`, className: fresh(k, data[k]), rows: line ? null : 1, value: data[k], placeholder: EG[k] ?? '', on: { input: (e) => typed(e, (v) => { data[k] = v; }) } }));
     const two = (...some) => { const all = some.filter(Boolean); return all.length > 1 ? h('div', { className: 'two' }, all) : all; };
-    const kind = ([k, label]) => btn(label, () => { const next = data.kinds.includes(k) ? data.kinds.filter((x) => x !== k) : [...data.kinds, k]; if (!next.length) return toast('A profile is at least one of these.'); data.kinds = PLData.kindsOf({ kinds: next }); voiceEdit.picked = true; keepPlace(render); root.getElementById(`pl-kind-${k}`)?.focus(); }, 'pick', { id: `pl-kind-${k}`, 'aria-pressed': String(data.kinds.includes(k)) });
+    const kind = ([k, label]) => btn(label, () => { const next = data.kinds.includes(k) ? data.kinds.filter((x) => x !== k) : k === 'custom' ? [k] : [...data.kinds, k]; if (!next.length) return toast('A profile is at least one of these.'); data.kinds = PLData.kindsOf({ kinds: next }); voiceEdit.picked = true; keepPlace(render); root.getElementById(`pl-kind-${k}`)?.focus(); }, 'pick', { id: `pl-kind-${k}`, 'aria-pressed': String(data.kinds.includes(k)) });
     const own = (x) => h('div', { className: 'own' }, h('div', { className: 'ownhead' }, h('input', { id: `pl-more-title-${x.id}`, className: 'owntitle', value: x.title, placeholder: 'Name this section', 'aria-label': 'Name of this section', on: { input: (e) => { x.title = e.target.value; } } }), btn('Remove', () => dropSection(x), 'quiet small', { 'aria-label': `Remove ${x.title.trim() || 'this section'}` })),
       h('textarea', { id: `pl-more-${x.id}`, className: fresh(`more:${x.id}`, x.text), rows: 1, value: x.text, 'aria-label': x.title.trim() || 'Text of this section', on: { input: (e) => typed(e, (v) => { x.text = v; }) } }));
     const back = btn('', () => leave(fromVoiceForm), 'quiet icon', { 'aria-label': 'Back', title: 'Back (Esc)' }); back.append(icon('back'));
@@ -1302,10 +1302,11 @@
           last && h('div', { className: 'changed', role: 'status' }, h('b', {}, `Claude changed: ${last.names.join(', ')}. Check it, then save.`), btn('Undo', undoBoxes, 'small', { disabled: !!voiceEdit.run })),
           voiceEdit.md ? h('div', { className: 'biz' }, voiceEdit.error && h('p', { className: 'err', role: 'alert' }, voiceEdit.error), h('pre', { className: 'md', tabIndex: 0, 'aria-label': 'The profile as Markdown' }, PLData.markdown(data))) : h('div', { className: 'biz' },
             voiceEdit.error && h('p', { className: 'err', role: 'alert' }, voiceEdit.error),
-            h('div', { role: 'group', 'aria-labelledby': 'pl-kinds' }, h('span', { className: 'lbl', id: 'pl-kinds' }, 'What is it? ', h('small', { className: 'sub' }, 'Pick one or more')), h('div', { className: 'kinds' }, Object.entries(PLData.KIND_NAMES).map(kind))),
+            h('div', { role: 'group', 'aria-labelledby': 'pl-kinds' }, h('span', { className: 'lbl', id: 'pl-kinds' }, 'What is it? ', h('small', { className: 'sub' }, 'Pick one or more, or Custom by itself')), h('div', { className: 'kinds' }, Object.entries(PLData.KIND_NAMES).map(kind))),
             two(box('name', true), box('site', true)), box('signer', true), box('does'), box('sells'), box('why'), box('facts'),
             box('who'), box('wants'), box('worries'), box('talks'), box('role'),
             box('tone'), two(box('use'), box('avoid')),
+            custom && !data.more.length && h('p', { className: 'sub' }, 'Tell Claude what this profile is for, or add sections yourself.'),
             data.more.map(own), h('div', {}, btn('Add a section', () => { const x = { id: uid(), title: '', text: '' }; data.more.push(x); keepPlace(render); root.getElementById(`pl-more-title-${x.id}`).focus(); }, 'small')),
             shown('samples') && h('div', { className: 'from' }, h('label', { htmlFor: 'pl-voice-samples' }, data.kinds.includes('business') ? 'Writing that sounds like you' : 'Writing in this voice'), h('p', { className: 'sub' }, 'Paste an email, a post, or an About page. Claude copies how it sounds.'),
               h('textarea', { id: 'pl-voice-samples', className: `tall ${fresh('samples', data.samples)}`, style: 'margin:0', value: data.samples, on: { input: (e) => typed(e, (v) => { data.samples = v; }) } }),
@@ -1330,8 +1331,8 @@
     sayBusiness(how === 'grill' ? 'Grill me about this profile.' : 'Interview me for this profile.');
   }
   function drawBusinessTalk() {
-    const c = voiceEdit, needKey = aiReady && !aiReady.ready, { other, data } = c, begun = c.talk.length > 0, asks = c.how === 'interview' || c.how === 'grill';
-    const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: !begun ? "For example: we're Rivera Plumbing in Dayton. Look us up." : asks && !c.finished ? 'Your answer' : 'What should be added or changed?', on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas.free'); if (i) i.hidden = !!c.input.trim(); } } });
+    const c = voiceEdit, needKey = aiReady && !aiReady.ready, { other, data } = c, custom = PLData.isCustom(data), begun = c.talk.length > 0, asks = c.how === 'interview' || c.how === 'grill';
+    const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: !begun ? (custom ? 'For example: how we answer reviews. Say thanks, keep it short, never argue.' : "For example: we're Rivera Plumbing in Dayton. Look us up.") : asks && !c.finished ? 'Your answer' : 'What should be added or changed?', on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas.free'); if (i) i.hidden = !!c.input.trim(); } } });
     // Claude can only look up what it can name, so without a name or website the person finishes the sentence.
     const lookUp = () => { if (data.name.trim() || data.site.trim()) return sayBusiness('Look up my business and fill in the empty boxes.'); c.input = 'Look up my business and fill in the boxes. We are called '; keepPlace(render); const say = root.getElementById('pl-say'); say.focus(); say.setSelectionRange(c.input.length, c.input.length); };
     const link = (url) => { let name = url; try { name = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: url }, name); };
@@ -1347,7 +1348,7 @@
       !c.run && !needKey && begun && !other && c.suggest && h('div', { className: 'suggest' }, h('p', {}, h('span', { className: 'sub' }, "Claude's suggestion: "), c.suggest), h('div', { className: 'ideas' }, btn('Use this answer', () => sayBusiness(c.suggest), 'small'), btn('Change it first', edit, 'small'))),
       !c.run && !needKey && begun && !other && asks && !c.finished && h('div', { className: 'ideas' }, btn('Skip this question', () => sayBusiness('Skip this question.'), 'quiet small')),
       !c.run && !needKey && !begun && data.kinds.includes('business') && h('div', { className: 'ideas free', hidden: !!c.input.trim() }, btn('Look up my business', lookUp, 'small')),
-      h('p', { className: 'sub uses' }, usesText('this chat and everything in this profile', 'It can search the web for a business, at 1 cent a search.')));
+      h('p', { className: 'sub uses' }, usesText('this chat and everything in this profile', `It can search the web${custom ? '' : ' for a business'}, at 1 cent a search.`)));
     setTimeout(toEnd, 0);
     return [begun && !needKey && h('div', { className: 'modes', role: 'group', 'aria-label': 'How to build it' }, HOW.map(([id, label, more]) => btn(label, () => pickHow(id), 'pick small', { 'aria-pressed': String((c.how ?? 'chat') === id), title: more, disabled: !!c.run }))),
       log, !needKey && h('div', { className: 'say' }, input, btn('Send', () => sayBusiness(), '', { disabled: !!c.run }), modelButton(c.run))];
@@ -1395,10 +1396,12 @@
   // Each step remembers what it changed, by box, as [before, after], so Undo takes back exactly that.
   function fillBoxes(c, a, sent) {
     const was = {}, links = new Map(), put = [], out = [], left = [], { data } = c, same = (x, y) => x.trim().toLowerCase() === y.trim().toLowerCase();
-    const known = (title) => PLData.VOICE_FIELDS.find(([, label]) => same(label, title))?.[0];
+    const kinds = a.kinds.length && a.kinds.join() !== data.kinds.join() && sent.kinds.join() === data.kinds.join(), custom = PLData.isCustom(kinds ? a : data);
+    // A custom profile has sections instead of boxes. Who signs and the writing samples keep their box even there, because a section is sent when Claude works on a prompt, and those two never are.
+    const boxed = (k) => !custom || ['name', 'signer', 'samples'].includes(k) || data[k].trim(), known = (title) => PLData.VOICE_FIELDS.find(([k, label]) => same(label, title) && boxed(k))?.[0];
     for (let x of a.boxes) {
-      if (x.box === 'other' && known(x.title)) x = { ...x, box: known(x.title) };
-      const own = x.box === 'other' ? data.more.find((s) => same(s.title, x.title)) : null, name = x.box === 'other' ? own?.title ?? x.title : labelOf(x.box);
+      if (x.box === 'other' && known(x.title) && !data.more.some((s) => same(s.title, x.title))) x = { ...x, box: known(x.title) }; else if (x.box !== 'other' && !boxed(x.box)) x = { ...x, box: 'other', title: labelOf(x.box) };
+      const own = x.box === 'other' ? data.more.find((s) => same(s.title, x.title)) ?? data.more.find((s) => s.id === sent.more.find((y) => same(y.title, x.title))?.id) : null, name = x.box === 'other' ? own?.title ?? x.title : labelOf(x.box);
       const old = x.box === 'other' ? own?.text ?? '' : data[x.box], then = x.box === 'other' ? (own && sent.more.find((s) => s.id === own.id)?.text) ?? '' : sent[x.box];
       if (old === x.text && (x.text || !own)) continue;
       if (old.trim() && (!x.replace || old !== then)) { left.push(name); continue; }
@@ -1409,7 +1412,6 @@
       (x.text ? put : out).push(name);
       if (x.from) links.set(x.from, [...(links.get(x.from) ?? []), name]);
     }
-    const kinds = a.kinds.length && a.kinds.join() !== data.kinds.join() && sent.kinds.join() === data.kinds.join();
     if (kinds) { was.kinds = [data.kinds, a.kinds]; data.kinds = a.kinds; c.picked = true; }
     const names = [...put, ...out, ...(kinds ? ['What it is'] : [])], maybe = PLData.compareBusiness(data.name, data.site, a.name, a.site) === 'maybe' ? a.name : '';
     c.talk.at(-1).links = [...links];
@@ -1468,14 +1470,15 @@
     const saved = { ...(other ?? data), ...Object.fromEntries(mine.map((k) => [k, data[k]])), id: voiceEdit.id ?? uid() }, isNew = !voiceOf(saved.id), made = !voiceEdit.id;
     const was = [voices, voiceId];
     voices = isNew ? [...voices, saved] : voices.map((v) => (v.id === saved.id ? saved : v));
-    // A new persona or brand voice never takes the place of the business that goes into every prompt.
+    // A new persona, brand voice or custom profile never takes the place of the business that goes into every prompt.
     const { back, forDesk } = voiceEdit, toDesk = made && forDesk && was[0].length > 0, picks = made && !toDesk && (!voiceNow() || PLData.kindsOf(saved).includes('business'));
     if (picks) voiceId = saved.id;
     if (!await write({ voices, voiceId })) { [voices, voiceId] = was; if (voiceEdit) voiceEdit.saving = false; return; }
     if (toDesk) forDesk.attach = [...forDesk.attach, saved.id];
     if (view !== 'business') return;
     fromVoiceForm();
-    toast(toDesk ? `Saved, and attached to this prompt.` : picks ? (back === 'desk' ? `Saved. ${saved.name} goes into this prompt now.` : `Saved. ${saved.name} goes into your prompts from now on.`) : made ? `Saved. Open a prompt and press Attach a profile to use ${saved.name}.` : `Saved ${saved.name}`);
+    const thin = PLData.isCustom(saved) && !PLData.markdown(saved).includes('\n') ? ' It has no sections yet, so Claude only gets its name.' : '';      // one line is only the heading
+    toast((toDesk ? `Saved, and attached to this prompt.` : picks ? (back === 'desk' ? `Saved. ${saved.name} goes into this prompt now.` : `Saved. ${saved.name} goes into your prompts from now on.`) : made ? `Saved. Open a prompt and press Attach a profile to use ${saved.name}.` : `Saved ${saved.name}${thin && '.'}`) + thin);
   }
   async function deleteVoice() {
     const { id } = voiceEdit, name = voiceOf(id)?.name ?? voiceEdit.data.name;
