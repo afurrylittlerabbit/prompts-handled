@@ -126,6 +126,20 @@ test('nothing is kept before someone new agreed to it', withLibrary({}, async (r
   await r.button('Not now').click(); await r.wait(); assert.equal(await panel(r).count(), 0); assert.equal(await message(r), 'my very first prompt');
   await button(r, 'Optimize').click(); await r.button('I agree, start').click(); await p.getByText('Tell Claude what you need').waitFor(); await r.wait(2000); assert.equal(await kept(), true); assert.equal(await r.sent(), 0);
 }));
+test('the toolbar button never opens the library over the first question, and works as always without it', withLibrary({}, async (r) => {
+  const { p } = r, yes = r.button('I agree, start'), asks = async (why) => { await r.wait(600); assert.equal(await panel(r).count(), 0, why); assert.ok(await yes.isVisible()); };
+  // What background.js sends, to this tab. A fresh install has opened one of its own. `stay`: pressed on another tab.
+  await p.evaluate(() => { document.title = 'This tab'; });
+  const toolbar = (more = {}) => r.sw.evaluate(async (m) => { const [tab] = await chrome.tabs.query({ url: 'https://claude.ai/*', title: 'This tab' }); await chrome.tabs.sendMessage(tab.id, { type: 'open-library', ...m }); }, more);
+  await r.claude(BETTER); await type(r, 'write a reminder'); await button(r, 'Optimize').click(); await yes.waitFor();
+  await toolbar(); await asks('the library opened over the question'); await toolbar(); await asks('pressed again'); await toolbar({ stay: true }); await asks('pressed on another tab');
+  await p.keyboard.press('Escape'); await yes.waitFor({ state: 'hidden' }); await r.wait(); assert.equal(await panel(r).count(), 0); assert.equal(await message(r), 'write a reminder');
+  // No question yet: it opens the library, which asks by itself. A second press closes both.
+  await toolbar(); await yes.waitFor(); assert.equal(await panel(r).count(), 1); await toolbar(); await yes.waitFor({ state: 'hidden' }); assert.equal(await panel(r).count(), 0);
+  await button(r, 'Optimize').click(); await yes.waitFor(); await toolbar(); await asks('asked a second time');
+  await yes.click(); await panel(r).waitFor(); assert.equal(await sayBox(r).inputValue(), 'write a reminder'); assert.equal(await message(r), 'write a reminder'); assert.equal(await r.sent(), 0);
+  await toolbar({ stay: true }); await r.wait(); assert.equal(await panel(r).count(), 1); await toolbar(); await panel(r).waitFor({ state: 'hidden' }); await toolbar(); await panel(r).waitFor(); assert.equal(await yes.count(), 0);
+}));
 
 test('optimize opens the create screen with the message in it, and sends nothing until asked. Pressed again, it goes back there', withLibrary(own, async (r) => {
   const { p } = r; await r.claude(BETTER); await type(r, 'email dana');

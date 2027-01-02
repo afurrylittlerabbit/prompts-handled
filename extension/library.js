@@ -2144,7 +2144,8 @@
     open() { if (view === 'closed') { came(); open(); } },
   });
 
-  chrome.runtime.onMessage.addListener((m) => { if (m.type === 'open-library') { if (view === 'closed') open(); else if (!m.stay) leave(close); } });
+  // The bar may be asking the first question while the library is closed. That one is answered first.
+  chrome.runtime.onMessage.addListener((m) => { if (m.type === 'open-library') { if (view === 'closed') { if (!answer) open(); } else if (!m.stay) leave(close); } });
   // The toolbar button was pressed while this page was still loading.
   Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'loaded' })).then((got) => { if (got?.open && view === 'closed') { const go = () => open(); document.body ? go() : addEventListener('DOMContentLoaded', go, { once: true }); } }, () => {});
 })();
