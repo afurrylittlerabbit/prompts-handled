@@ -8,14 +8,14 @@ async function written(r) {
   await r.open(); await r.claude(FIRST);
   await r.p.keyboard.type('email to a quiet lead'); await r.wait(); await r.p.keyboard.press('Enter'); await r.wait(800);
   assert.equal((await r.calls()).length, 0, 'the first Enter only fills the box');
-  await r.p.keyboard.press('Enter'); await r.button('I agree, send it').click(); await r.button('Fill in the blanks').waitFor();
+  await r.p.keyboard.press('Enter'); await r.button('I agree, send it').click(); await r.button('Fill in the variables').waitFor();
 }
 const ask = async (r, text, answer) => { await r.answer(answer); await r.p.locator('#pl-say').fill(text); await r.p.keyboard.press('Enter'); await r.wait(600); };
 
 test('Claude writes a prompt with blanks, and answers stay while it is changed by chat', withLibrary(own, async (r) => {
   const { p } = r;
   await written(r);
-  await r.button('Fill in the blanks').click(); await r.wait();
+  await r.button('Fill in the variables').click(); await r.wait();
   await p.keyboard.type('Dana'); await p.keyboard.press('Enter'); await p.keyboard.type('gutters');
   await p.getByRole('tab', { name: 'Change with Claude' }).click(); await r.wait();
   await ask(r, 'ask what is holding them up', change(`${FIRST.prompt}\n\nAsk what is holding them up.`, 'Added.'));

@@ -77,4 +77,7 @@ test("the accent red is only in the icon and once in the logo's mark, and Settin
 test('nothing tells a person about a button or a word from before 2.0.0', () => {
   for (const f of [...scripts, 'settings.html']) assert.doesNotMatch(read(`extension/${f}`), /Chat with (Claude|a prompt|your library)|library chat|variable names/, f);
 });
+test('the part that changes each time is called a variable, never a blank', () => {
+  for (const f of [...scripts.map((f) => `extension/${f}`), 'extension/settings.html', 'index.html']) assert.doesNotMatch(read(f), /(Make|Create|Name of|Give|Fill in|adds?|names of) (a |the |this )?blanks?\b|(into|in|for) a blank\b|[Bb]lanks (for|were) |become the blank|a "blank"/, f);
+});
 test("GitHub's page builder stays off, so {{ }} in the docs can't break the privacy page", () => assert.ok(fs.existsSync(path.join(root, '.nojekyll')) && fs.existsSync(path.join(root, 'index.html'))));

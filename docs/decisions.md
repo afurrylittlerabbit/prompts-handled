@@ -18,7 +18,8 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The picked profile is included by default.** In 1.7.1 it only went in if someone knew to add `{{Voice}}`. Almost nobody would.
 - **No single-letter shortcuts.** Typing "review" used to run the prompt on row R. The rest of the word landed in Claude's box, and Enter sent it. Letters now always go to the search box.
 - **Leaving never asks.** Unfinished prompts wait on the first screen. Only a half-filled profile asks, because it isn't kept.
-- **Empty blanks stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
+- **The part that changes each time is called a variable, not a blank.** The owner chose the word because it says what it is. In the code it is still often `blank`.
+- **Empty variables stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
 - **Selected words become today's answer, not the default.** If "Dana" became the starting value, the next customer's email could go out with her name in it. Answers are cleared after use for the same reason, with "Use your last answers" to bring them back.
 - **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.
 
@@ -40,7 +41,7 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **The business travels beside a prompt, never inside it.** Claude gets it as its own field (`aboutBusiness()`) and is told not to copy its facts into the text, because it is added above the prompt anyway and can be switched. `withoutBusiness()` also removes it from text pasted back in.
 - **The web tools are called `direct`.** Otherwise the results pass through a code step and we couldn't check which pages were really found. A link Claude gives that no search or page returned is dropped.
 - **Only the last piece of text in an answer counts.** Around a search, Claude can write other text first. A long search also comes back in parts (`pause_turn`), and has to be handed back exactly as it came.
-- **Blanks are named by what they ask for (`pl-fill-...`), not by position.** With positions, a blank added by Claude moved what was being typed into the wrong box.
+- **Boxes for variables are named by what they ask for (`pl-fill-...`), not by position.** With positions, a variable added by Claude moved what was being typed into the wrong box.
 - **The folder inside the zip is called "Prompt Library For Claude Chrome Extension".** That is the name on people's computers, so copying over it updates it.
 - **The toolbar button opens the library even in a tab from before the install.** It reloads the tab and opens once it has loaded (`open:<tab>`).
 

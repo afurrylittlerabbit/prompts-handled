@@ -8,7 +8,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 |---|---|---|
 | `library.js` | claude.ai, apart from the page's own scripts | The whole library: every screen, saving, the keyboard |
 | `data.js` | same | Profiles, versions, backups, search, and building the finished text (`PLData`). No screens or storage, so Node can test it. The background and the settings page load it too, for backups |
-| `variables.js` | same | Reads blanks: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
+| `variables.js` | same | Reads variables: `{{Name}}`, `{{Name = start}}`, `{{Name: a \| b}}` (`PLVars`) |
 | `insert.js` | claude.ai's own page (`world: MAIN`) | Puts text in Claude's message box. It has to be in the page to reach Claude's editor |
 | `background.js` | background | Toolbar button, settings requests, and every request to Claude |
 | `claude.js` | background | The only file that talks to Anthropic. Models, errors in plain words, streaming, and the web search that Anthropic runs for a profile. Its `MODELS` is the only list of model names and price marks |
@@ -29,7 +29,7 @@ Plain JavaScript in `extension/`, loaded by Chrome as it is.
 
 `view` is one of `closed`, `home`, `desk`, `business`, `past`, `organize`. `render()` draws the current one from scratch. `keepPlace(render)` does the same without losing the cursor or scroll position.
 
-A **desk** is one open prompt: its text, what was typed in its blanks (`values`), the chat about it (`talk`), and its Undo and Redo steps. `desks` holds every prompt opened in this tab, which is why going back and forth loses nothing. The functions to know:
+A **desk** is one open prompt: its text, what was typed in its variables (`values`), the chat about it (`talk`), and its Undo and Redo steps. `desks` holds every prompt opened in this tab, which is why going back and forth loses nothing. The functions to know:
 
 | Function | Answers |
 |---|---|

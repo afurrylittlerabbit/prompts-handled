@@ -41,12 +41,12 @@ test('a second prompt replaces the first, but never words the person typed', wit
   for (const x of ['Bo', 'My own words.', 'Cy']) assert.ok((await r.box()).includes(x), x);
 }));
 
-test('words become a blank by selecting them, and the next customer starts empty', withLibrary(own, async (r) => {
+test('words become a variable by selecting them, and the next customer starts empty', withLibrary(own, async (r) => {
   const { p } = r;
   await r.open(); await r.button('New prompt').first().click(); await r.wait();
   await p.locator('#pl-body').fill('Email Dana about Dana and the roof in Dayton.');
   await p.locator('#pl-body').evaluate((e) => { const i = e.value.indexOf('Dana'); e.focus(); e.setSelectionRange(i, i + 4); });
-  await r.button('Make a blank').click(); await r.wait(); await p.keyboard.type('Customer'); await p.keyboard.press('Enter'); await r.wait();
+  await r.button('Create a variable').click(); await r.wait(); await p.keyboard.type('Customer'); await p.keyboard.press('Enter'); await r.wait();
   assert.equal(await p.locator('#pl-body').inputValue(), 'Email {{Customer}} about {{Customer}} and the roof in Dayton.');
   assert.deepEqual(await r.blanks(), ['Dana']);
   await p.keyboard.press('Control+Enter'); await r.wait(900);
