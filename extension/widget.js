@@ -213,7 +213,7 @@ const PLWidget = (lib) => {
   Promise.all([lib.ready, chrome.storage.local.get('widget').then((got) => { place = placeIn(got.widget); })]).then(kick, () => {});
   chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.widget) { place = placeIn(c.widget.newValue); kick(); } });      // moved in another tab
   return {
-    el, key, read, replaced,
+    el, key, findBox, read, replaced,
     update() { checked = -1e9; kick(); },      // the library opened or closed
     letGo() { if (el.contains(root.activeElement)) box?.focus({ preventScroll: true }); },      // the library is about to open. It gives the cursor back to what had it, and the bar is hidden by then
   };

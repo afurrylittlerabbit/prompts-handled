@@ -120,6 +120,28 @@ test('add to library keeps a list and very long text', withLibrary(real, async (
   const long = `First\n\n${'a long line. '.repeat(9000)}\nLast`; await p.evaluate((t) => window.put(t), long); assert.equal(await add(), long);
   await p.evaluate(() => window.ed.commands.setContent('<p>Do this:</p><ul><li><p>one</p></li><li><p>two</p></li></ul><ol><li><p>three</p></li></ol><p></p><p>End</p>')); assert.equal(await add(), 'Do this:\n- one\n- two\n1. three\n\nEnd');
 }));
+// "Use what's in Claude's message box", on a new prompt: the same box and the same text as the bar. Gives back what is in the prompt then.
+const useBox = async (r) => { await r.open(); await r.button('New prompt').first().click(); await button(r, "Use what's in Claude's message box").click(); await r.wait(); return r.p.locator('#pl-body').inputValue(); };
+test("use what's in the message box keeps a list and its lines, the same as the bar", withLibrary(real, async (r) => {
+  const { p } = r, html = () => p.evaluate(() => window.ed.getHTML());
+  await p.evaluate(() => window.ed.commands.setContent('<p>Title: mail dana</p><ul><li><p>since Tuesday</p></li><li><p>leak</p></li></ul><p></p><ol><li><p>call</p></li></ol><p>End</p>')); const was = await html(); await r.wait(500);
+  const got = await useBox(r); assert.equal(got, 'Title: mail dana\n- since Tuesday\n- leak\n\n1. call\nEnd'); assert.equal(await p.locator('#pl-title').inputValue(), '');
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await bar(r).waitFor(); await r.wait(600); await press(r, 'Add to library'); assert.equal(await p.locator('#pl-body').inputValue(), got);
+  assert.equal(await html(), was); assert.equal(await r.sent(), 0);
+  // A profile in front is taken off.
+  await p.evaluate(() => window.ed.commands.setContent('<p>&lt;profile&gt;</p><p># Persona: Beth</p><p>&lt;/profile&gt;</p><p></p><p>email dana</p>')); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await bar(r).waitFor(); await r.wait(600); assert.equal(await useBox(r), 'email dana');
+}));
+test("use what's in the message box takes the message, not a longer text that is open beside it", withLibrary({ seed, page: CODE(EDIT).replace('<p style=', '<div id=paper contenteditable=true aria-label="Document"><p>A long document about something else, with many more words than the message.</p></div><p style=') }, async (r) => {
+  const { p } = r, none = "Claude's message box is empty. Type or paste your prompt here instead.";
+  await type(r, 'fix the login page'); await p.locator('#paper').click(); assert.equal(await useBox(r), 'fix the login page'); assert.equal(await message(r), 'fix the login page');
+  await p.reload(); await bar(r).waitFor(); assert.equal(await useBox(r), '', 'an empty message box, not the document'); await p.getByText(none).first().waitFor(); assert.equal(await r.sent(), 0);
+}));
+test("use what's in the message box still works where the bar finds no box", withLibrary({ seed, page: '<!doctype html><title>x</title><textarea rows=2>short</textarea><textarea rows=2>email dana\n\nabout the quote</textarea>' }, async (r) => {
+  const { p } = r; assert.equal(await bar(r).isVisible(), false); assert.equal(await useBox(r), 'email dana\n\nabout the quote');
+  // And when insert.js doesn't answer at all.
+  await p.reload(); await r.wait(500); await p.evaluate(() => { const [a, b] = document.querySelectorAll('textarea'); a.remove(); b.setAttribute('aria-label', 'Prompt'); addEventListener('prompt-library:find', (e) => e.stopImmediatePropagation(), true); }); assert.equal(await useBox(r), 'email dana\n\nabout the quote');
+  await p.reload(); await r.wait(500); await p.evaluate(() => document.querySelectorAll('textarea').forEach((x) => x.remove())); assert.equal(await useBox(r), ''); await p.getByText("Claude's message box is empty.").first().waitFor();
+}));
 test('nothing is kept before someone new agreed to it', withLibrary({}, async (r) => {
   const { p } = r, kept = async () => JSON.stringify(await r.store()).includes('my very first prompt'); await type(r, 'my very first prompt');
   await button(r, 'Add to library').dblclick(); await r.button('Not now').waitFor(); assert.equal(await panel(r).count(), 0); await r.wait(1800); assert.equal(await kept(), false, 'not as an unfinished prompt either');

@@ -932,10 +932,10 @@
   const reading = (text) => { const label = labels(text); return PLVars.pieces(text.replace(/\{\{?[^{}]*$/, '')).map((p) => p.text ?? h('mark', { className: 'blank' }, label(p))); };
   const freshLines = (d) => { const old = new Set(d.before.split('\n').map((x) => x.trim())); return d.body.split('\n').some((x) => x.trim() && !old.has(x.trim())); };
   function redrawForm() { const f = desk.body.trim() && root.querySelector('.left .form'); if (f) { const top = f.scrollTop, next = drawFill(desk); f.replaceWith(next); next.scrollTop = top; } }
-  // Reads Claude's message box, only when this button is pressed.
+  // Reads Claude's message box, only when this button is pressed. The bar knows which box that is and how to read it. Where it finds none, the one with the most text.
   function fromBox() {
     const box = [...document.querySelectorAll('[contenteditable="true"], textarea')].filter((el) => el.getBoundingClientRect().height > 0 && !el.closest('[aria-hidden="true"]')).sort((a, b) => b.textContent.length - a.textContent.length)[0];
-    let text = (box?.value ?? [...(box?.children ?? [])].map((p) => p.innerText.replace(/\n$/, '')).join('\n')).trim();
+    let text = widget.findBox() ? widget.read() : (box?.value ?? [...(box?.children ?? [])].map((p) => p.innerText.replace(/\n$/, '')).join('\n')).trim();
     text = PLData.withoutBusiness(text);
     if (!text) return toast("Claude's message box is empty. Type or paste your prompt here instead.");
     Object.assign(desk, { body: text, tab: 'fill', doc: 'edit' });
