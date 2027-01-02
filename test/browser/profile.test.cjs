@@ -48,6 +48,44 @@ test('the interview and Grill me start by themselves, suggest answers, and can b
   assert.equal(await r.button('Skip this question').count(), 0, 'nothing left to skip');
 }));
 
+// Agreed already, so a message that gets out by mistake would really be sent.
+const agreed = async (r) => { await r.sw.evaluate(() => KeyStore.agree()); await r.p.evaluate(() => dispatchEvent(new Event('focus'))); await r.wait(200); };
+// Enter twice on a button that moves the cursor to the message box, or Enter held down on it. Neither sends, and `text` waits in the box.
+const TWICE = ['press', 'press'], HELD = ['down', 'down', 'down', 'down', 'up'];
+async function unsent(r, button, keys, text, key = 'Enter') {
+  const say = r.p.locator('#pl-say'), n = (await r.calls()).length; await button.focus(); for (const k of keys) await r.p.keyboard[k](key); await r.wait(200);
+  assert.equal((await r.calls()).length, n, `${keys} sent something`); assert.equal(await say.inputValue(), text); assert.ok(await say.evaluate((x) => x === x.getRootNode().activeElement), 'the cursor is in the box'); assert.equal(await r.sent(), 0); await r.wait(500);
+}
+const lastSaid = async (r) => JSON.parse((await last(r)).messages[0].content).talk.at(-1).text;
+
+test('[P0] Enter pressed twice on Look up my business sends nothing until the sentence is finished', withLibrary({}, async (r) => {
+  await form(r, found([], { reply: 'Which city?' })); await agreed(r); const start = 'Look up my business and fill in the boxes. We are called ', look = r.button('Look up my business');
+  await unsent(r, look, TWICE, start); await r.p.locator('#pl-say').fill(''); await unsent(r, look, HELD, start); await r.p.locator('#pl-say').fill(''); await unsent(r, look, TWICE, start, 'NumpadEnter');
+  await r.p.keyboard.type('Rivera Plumbing'); await r.p.keyboard.press('Enter'); await r.wait(600); assert.equal((await r.calls()).length, 1); assert.equal(await lastSaid(r), `${start}Rivera Plumbing`); assert.equal(await r.p.locator('#pl-say').inputValue(), '');
+}));
+test('Look up my business still sends at once, and only once, when there is a name', withLibrary({}, async (r) => {
+  await form(r, found([], { reply: 'Which city?' })); await agreed(r); await field(r, 'name').fill('Rivera Plumbing'); await r.button('Look up my business').focus(); await r.p.keyboard.press('Enter'); await r.p.keyboard.press('Enter'); await r.wait(600);
+  assert.equal((await r.calls()).length, 1); assert.equal(await lastSaid(r), 'Look up my business and fill in the empty boxes.'); assert.equal(await r.sent(), 0);
+}));
+test('[P0] Enter or a click pressed twice on Change it first sends nothing, and the suggestion waits in the box', withLibrary({}, async (r) => {
+  const ask = found([], { reply: 'Who do you serve?', suggest: 'Homeowners' }); await form(r, ask); await agreed(r); await r.button(/^Quick interview/).click(); await r.button('Change it first').waitFor();
+  const again = async () => { if (await r.button('Change it first').count()) return; await r.p.locator('#pl-say').fill('Hmm'); await r.button('Send', { exact: true }).click(); await r.button('Change it first').waitFor(); };
+  for (const keys of [TWICE, HELD]) { await again(); await unsent(r, r.button('Change it first'), keys, 'Homeowners'); }
+  await again(); const n = (await r.calls()).length; await r.button('Change it first').dblclick(); await r.wait(200); assert.equal((await r.calls()).length, n, 'a double click'); assert.equal(await r.p.locator('#pl-say').inputValue(), 'Homeowners'); await r.wait(600);
+  await r.button('Send', { exact: true }).click(); await r.wait(600); assert.equal((await r.calls()).length, n + 1); assert.equal(await lastSaid(r), 'Homeowners'); assert.equal(await r.sent(), 0);
+  for (const name of ['Use this answer', 'Skip this question']) { const m = (await r.calls()).length; await r.button(name).focus(); await r.p.keyboard.press('Enter'); await r.p.keyboard.press('Enter'); await r.wait(600); assert.equal((await r.calls()).length, m + 1, `${name} sends at once, and once`); }
+}));
+test('[P0] Enter pressed twice on a way to build a profile never sends what is half written in the box', withLibrary({}, async (r) => {
+  const say = r.p.locator('#pl-say'), half = 'half a thou'; await form(r, found([], { reply: 'Who do you serve?' })); await agreed(r); await say.fill(half);
+  for (const keys of [TWICE, HELD]) await unsent(r, r.button(/^Just chat/), keys, half);
+  // A way that asks something sends its own message, once. The second press comes when the answer is already there.
+  await r.button(/^Quick interview/).focus(); await r.p.keyboard.press('Enter'); await r.button('Skip this question').waitFor(); await r.p.keyboard.press('Enter'); await r.wait(300);
+  assert.equal((await r.calls()).length, 1); assert.equal(await lastSaid(r), 'Interview me for this profile.'); assert.equal(await say.inputValue(), half); await r.wait(500);
+  // The same way again only brings its question back, and so does Just chat.
+  for (const name of ['Quick interview', 'Just chat']) for (const keys of [TWICE, HELD]) await unsent(r, r.button(name, { exact: true }), keys, half);
+  await r.p.keyboard.press('Enter'); await r.wait(600); assert.equal((await r.calls()).length, 2); assert.equal(await lastSaid(r), half); assert.equal(await say.inputValue(), ''); assert.equal(await r.sent(), 0);
+}));
+
 test('a failed start of an interview leaves the choice on screen', withLibrary({}, async (r) => {
   await form(r, {}, { kind: 'offline' });
   await r.button(/^Grill me/).click(); await r.button('I agree, send it').click(); await r.wait(600);

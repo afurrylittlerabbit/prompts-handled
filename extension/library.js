@@ -1452,10 +1452,13 @@
     c.data.more.splice(at, 1); keepPlace(render);
     if (x.text.trim()) toast(`Removed ${x.title.trim() || 'the section'}`, { label: 'Undo', run: () => { if (voiceEdit !== c || c.data.more.some((y) => y.id === x.id)) return; c.data.more.splice(at, 0, x); keepPlace(render); } });
   }
+  // The cursor goes to the message box, where the second half of a double press would send what is in it. After a mouse click there is no second Enter to stop, so Enter sends at once.
+  const pressedOnce = () => { pickedAt = performance.now(); if (held.has('Enter') || held.has('NumpadEnter')) chosenAt = pickedAt; };
   // Just chat waits for the person. The other two start with a question from Claude.
   function pickHow(how) {
     const c = voiceEdit;
     if (c.run) return;
+    pressedOnce();
     const same = c.how === how && c.talk.length > 0; c.how = how;
     if (how === 'chat' || same) { keepPlace(render); return root.getElementById('pl-say')?.focus(); }
     sayBusiness(how === 'grill' ? 'Grill me about this profile.' : 'Interview me for this profile.');
@@ -1464,9 +1467,9 @@
     const c = voiceEdit, needKey = aiReady && !aiReady.ready, { other, data } = c, custom = PLData.isCustom(data), begun = c.talk.length > 0, asks = c.how === 'interview' || c.how === 'grill';
     const input = h('textarea', { id: 'pl-say', rows: 1, value: c.input, 'aria-label': 'Your message to Claude', placeholder: !begun ? (custom ? 'For example: how we answer reviews. Say thanks, keep it short, never argue.' : "For example: we're Rivera Plumbing in Dayton. Look us up.") : asks && !c.finished ? 'Your answer' : 'What should be added or changed?', on: { input: () => { c.input = input.value; const i = root.querySelector('.ideas.free'); if (i) i.hidden = !!c.input.trim(); } } });
     // Claude can only look up what it can name, so without a name or website the person finishes the sentence.
-    const lookUp = () => { if (data.name.trim() || data.site.trim()) return sayBusiness('Look up my business and fill in the empty boxes.'); c.input = 'Look up my business and fill in the boxes. We are called '; keepPlace(render); const say = root.getElementById('pl-say'); say.focus(); say.setSelectionRange(c.input.length, c.input.length); };
+    const lookUp = () => { if (data.name.trim() || data.site.trim()) return sayBusiness('Look up my business and fill in the empty boxes.'); pressedOnce(); c.input = 'Look up my business and fill in the boxes. We are called '; keepPlace(render); const say = root.getElementById('pl-say'); say.focus(); say.setSelectionRange(c.input.length, c.input.length); };
     const link = (url) => { let name = url; try { name = new URL(url).hostname.replace(/^www\./, ''); } catch { /* shown as it is */ } return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', title: url }, name); };
-    const edit = () => { c.input = c.suggest; c.suggest = ''; keepPlace(render); const say = root.getElementById('pl-say'); say.focus(); say.setSelectionRange(c.input.length, c.input.length); };
+    const edit = () => { pressedOnce(); c.input = c.suggest; c.suggest = ''; keepPlace(render); const say = root.getElementById('pl-say'); say.focus(); say.setSelectionRange(c.input.length, c.input.length); };
     const log = h('div', { className: 'log', tabIndex: -1 },
       !begun && !c.run && h('div', {}, h('h3', {}, 'Build it with Claude'), h('p', { className: 'sub' }, 'Pick how. You can switch at any time, type in the profile yourself, and nothing is saved until you press Save.')),
       !begun && !c.run && !needKey && h('div', { className: 'hows' }, HOW.map(([id, label, more]) => { const b = btn('', () => pickHow(id), 'how pick', { 'aria-pressed': String(c.how === id) }); b.append(h('b', {}, label), h('span', { className: 'sub' }, more)); return b; })),
