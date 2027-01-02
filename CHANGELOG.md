@@ -2,6 +2,25 @@
 
 What changed for the person using it. Newest first.
 
+## 2.7.0
+
+January 2, 2027. Not in the Chrome Web Store yet. Tested on stand-ins for claude.ai and claude.ai/code with a fake Claude, not yet confirmed on the real sites.
+
+**A small bar above Claude's message box**
+- Type a prompt in the chat, then press **Add to library** or **Optimize**, right there. It is made for claude.ai and for Claude Code in the browser.
+- Optimize shows you the new version first. Your message changes only when you press Replace my message, and Undo brings yours back. You still press send.
+- In the way? Drag it by the dots. It remembers where you put it. Press the dots twice to put it back.
+- You'll be asked to agree to what gets sent once more, because Optimize sends what is typed in the message box.
+
+**Create a variable**
+- "Make a blank" is now "Create a variable". A variable is a part of your prompt that changes each time, such as a name or a price. Everything works as before.
+
+**A Custom profile**
+- Next to Business, Persona and Brand voice there is now Custom. Give it a name and your own sections, or chat with Claude and it makes them with you.
+
+**A simpler new prompt screen**
+- "Or start from one of these" and its three examples are gone. Everything else is the same.
+
 ## 2.6.0
 
 January 2, 2027. Not in the Chrome Web Store yet. Tested on a stand-in for claude.ai with a fake Claude, not yet confirmed on the real site.

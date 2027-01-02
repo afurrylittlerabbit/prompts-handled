@@ -2,7 +2,7 @@
 
 Work from the top. Take an item out when it is done, and say so in `CHANGELOG.md` if people will notice.
 
-## 1. Confirm 2.6.0 on the real claude.ai
+## 1. Confirm 2.7.0 on the real claude.ai
 
 The tests use a stand-in page and a fake Claude, so these need a person in Chrome with a real key:
 
@@ -34,7 +34,7 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 
 Turn anything that fails into a test before fixing it.
 
-## 2. Get 2.6.0 ready for the store
+## 2. Get 2.7.0 ready for the store
 
 See `docs/release.md`: privacy policy in both places, listing, privacy answers, screenshots.
 
