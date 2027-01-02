@@ -126,6 +126,19 @@ test('Haiku is used until another model is picked, and that choice is kept', wit
   assert.equal((await r.calls()).at(-1).model, 'claude-sonnet-5-6');
 }));
 
+test('[P0] several long messages that are too long together are sent without the oldest', withLibrary(own, async (r) => {
+  const TRIMMED = 'The oldest part of this chat was too long to send along.', log = () => r.p.locator('.log').innerText(), need = async () => JSON.parse((await r.calls()).at(-1).messages[0].content).need;
+  const again = async () => { if (await r.button('Edit the text').count()) await r.button('Edit the text').click(); await r.wait(); await r.p.locator('#pl-body').fill(''); await r.wait(200); };
+  const first = `First ${'a'.repeat(29994)}`, second = `Second ${'b'.repeat(29991)}`, third = `Third ${'c'.repeat(10000)}`;
+  await fresh(r); await ask(r, first, FIRST); assert.equal(await need(), first);
+  await again(); await ask(r, second, FIRST); assert.equal((await need()).length, 60000); assert.equal(await need(), `${first}\n\n${second}`, 'what just fits goes along whole'); assert.ok(!(await log()).includes(TRIMMED));
+  await again(); await ask(r, third, FIRST); assert.equal(await need(), `${second}\n\n${third}`); assert.match(await r.p.locator('.doc').innerText(), /Email First name about Job/);
+  const shown = await log(); for (const x of [first, second, third]) assert.ok(shown.includes(x), 'the chat keeps everything'); assert.equal(shown.split(TRIMMED).length, 2);
+  // One message that is too long by itself is still refused, and stays in the box.
+  const n = (await r.calls()).length, tooLong = 'd'.repeat(60001); await again(); await ask(r, tooLong, FIRST);
+  assert.equal((await r.calls()).length, n); assert.match(await r.p.locator('.notice.wrong').innerText(), /That's 60,001 characters\. Claude can take up to 60,000 here\./); assert.equal(await r.p.locator('#pl-say').inputValue(), tooLong);
+}));
+
 test('leaving while Claude works keeps the work', withLibrary(own, async (r) => {
   await written(r);
   await r.answer(change('Email {{First name}}. Slow but done.'), { delay: 400 }); await r.p.locator('#pl-say').fill('slowly'); await r.p.keyboard.press('Enter'); await r.wait(200);

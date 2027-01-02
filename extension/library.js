@@ -1174,7 +1174,12 @@
   const sentTalk = (c) => c.talk.map((t) => (t.from === 'claude' ? { from: 'you', text: t.sent ?? t.text } : { from: t.from === 'note' ? 'app' : 'person', text: t.text }));
 
   // What a new prompt is written from: everything the person said. After an interview that led to nothing yet, the questions go along, because "yes" means little without one.
-  const toldSoFar = (d) => (d.scratch ? d.talk.filter((t) => t.from !== 'note' && !t.auto).map((t) => (t.from === 'claude' ? `Claude asked: ${t.text}` : t.text)) : saidBy(d)).join('\n\n');
+  // When that is too long for one request, the oldest messages stay out. What the person said last never does.
+  const toldSoFar = (d) => {
+    const all = d.scratch ? d.talk.filter((t) => t.from !== 'note' && !t.auto).map((t) => (t.from === 'claude' ? `Claude asked: ${t.text}` : t.text)) : saidBy(d), last = saidBy(d).at(-1), whole = all.length;
+    while (all.length > 1 && all.join('\n\n').length > AI_MAX) all.splice(all.includes(last, 1) ? 0 : 1, 1);
+    return { text: all.join('\n\n'), cut: all.length < whole };
+  };
 
   // `ready` is a message from a button. What is being typed stays in the box then.
   function say(d, mode = null, ready = null) {
@@ -1190,8 +1195,9 @@
     const asked = d.asked, was = { title: d.title, body: d.body }, { asker, suggest, finished, scratch } = d;
     d.talk.push({ from: 'person', text, auto: ready != null && ready !== suggest });      // auto: not the person's own words
     Object.assign(d, { asker: null, suggest: '', finished: false, scratch: scratch || (asks && making), input: ready == null ? '' : d.input, error: null, text: '', since: Date.now(), asked: null, tab: 'chat' });
+    const told = !asks && making && toldSoFar(d);
     const job = asks ? { mode: 'chat', how: d.how, ...(d.scratch && { fresh: true, kind: typeOf(d)[0] }), title: d.title, text: d.body, talk: sentTalk(d) }
-      : making ? { mode: 'create', kind: typeOf(d)[0], text: toldSoFar(d) }
+      : making ? { mode: 'create', kind: typeOf(d)[0], text: told.text }
       : asked ? { mode: 'improve', kind: 'auto', text: d.body, wish: asked.wish, mayAsk: false, answers: [{ question: asked.questions.join(' ').slice(0, 500), answer: text }] }
         : mode === 'improve' ? { mode: 'improve', kind: 'auto', text: d.body, wish: '', mayAsk: true }
           : { mode: 'chat', title: d.title, text: d.body, talk: sentTalk(d) };
@@ -1226,6 +1232,7 @@
           if (making && changed) { d.business &&= a.business; d.talk.push({ from: 'note', text: 'This is the first version. Every answer goes into it, and you can use it at any time.' }); }
         } else if (making) {
           d.scratch = false; d.title ||= a.title; d.business = a.business;      // the folder is the person's to pick
+          if (told.cut) d.talk.push({ from: 'note', text: 'The oldest part of this chat was too long to send along.' });
         } else if (job.mode === 'chat' && a.title) d.title = a.title;
         const names = making && !asks ? blanksOf(d).map((v) => v.name) : [];
         const reply = { from: 'claude', text: [making && !asks ? `Here it is${names.length ? `, with variables for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making && !asks ? null : 'Done.')].filter(Boolean).join(' ') };

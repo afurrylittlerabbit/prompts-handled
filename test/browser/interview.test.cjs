@@ -116,6 +116,26 @@ test('Just chat writes the prompt from what was said so far, with the questions'
   const x = await sent(r); assert.equal(x.need, 'replies to bad reviews\n\nClaude asked: Is it for Google?\n\nYes\n\nClaude asked: Who writes them?'); assert.match(await doc(r), /Reply to Review/); assert.equal(await r.p.locator('.tabs').count(), 1);
 }));
 
+// Each answer may be 20,000 characters, and a request 60,000.
+const TRIMMED = 'The oldest part of this chat was too long to send along.', REVIEW = { kind: 'writing', title: 'Review reply', folder: 'Mail', business: true, prompt: 'Reply to {{Review}}.', note: 'Short.' };
+test('[P0] after a long interview, the prompt is still written, from the newest part that fits', withLibrary(own, async (r) => {
+  const said = ['a', 'b', 'c', 'd'].map((x) => `${x.toUpperCase()} starts ${x.repeat(19000)} ${x.toUpperCase()} ends`);
+  await fresh(r, asks('Question 1?')); await say(r).fill(said[0]); await press(r, 'Quick interview'); for (const i of [1, 2, 3]) await tell(r, said[i], asks(`Question ${i + 1}?`)); await press(r, 'Just chat');
+  // When it fails, nothing is gone and nothing is said about it.
+  await r.answer({}, { kind: 'offline' }); await press(r, 'Write it from what I said so far'); assert.match(await r.p.locator('.notice.wrong').innerText(), /Couldn't reach Claude/); assert.ok(!(await log(r)).includes(TRIMMED)); await r.wait(1700);
+  const draft = JSON.stringify(Object.entries(await r.store()).filter(([k]) => k.startsWith('draft:'))); for (const x of said) assert.ok(draft.includes(x), 'the draft keeps everything');
+  await r.answer(REVIEW); await press(r, 'Write it from what I said so far');
+  const x = await sent(r); assert.equal(x.need, ['Claude asked: Question 1?', said[1], 'Claude asked: Question 2?', said[2], 'Claude asked: Question 3?', said[3], 'Claude asked: Question 4?'].join('\n\n'), 'whole messages, without the oldest'); assert.match(await doc(r), /Reply to Review/);
+  const shown = await log(r); for (const x of said) assert.ok(shown.includes(x), 'the chat keeps everything'); assert.equal(shown.split(TRIMMED).length, 2, 'it says so once'); assert.ok(shown.indexOf(TRIMMED) < shown.indexOf('Here it is'));
+}));
+
+test('[P0] a question from Claude never pushes out the last thing the person said', withLibrary(own, async (r) => {
+  const long = `Start ${'a'.repeat(59980)} end`;
+  await fresh(r, REVIEW); await tell(r, long); await r.button('Edit the text').click(); await r.wait(); await r.p.locator('#pl-body').fill(''); await r.wait(200);
+  await r.answer(asks('Question 1?')); await press(r, 'Quick interview'); await press(r, 'Just chat'); await r.answer(REVIEW); await press(r, 'Write it from what I said so far');
+  assert.equal((await sent(r)).need, long); assert.match(await doc(r), /Reply to Review/); assert.ok((await log(r)).includes(TRIMMED));
+}));
+
 test('what the person sets or writes themselves stays', withLibrary(own, async (r) => {
   await fresh(r, {}); await r.p.locator('#pl-title').fill('My own title'); await r.answer(writes('Who reads it?', 'Email {{First name}}.', { title: 'Another' })); await say(r).fill('an email'); await press(r, 'Quick interview'); assert.equal(await r.p.locator('#pl-title').inputValue(), 'My own title');
   await r.p.locator('#pl-include').uncheck(); await tell(r, 'Leads', writes('How long?', 'Email {{First name}}, a lead.')); assert.equal(await r.p.locator('#pl-include').isChecked(), false);
