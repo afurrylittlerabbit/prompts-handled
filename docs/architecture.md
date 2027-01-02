@@ -41,8 +41,11 @@ A **desk** is one open prompt: its text, what was typed in its variables (`value
 | `worth(d)` | Should it survive a refresh? |
 | `meetSaved(d)`, `meetNewer(d)` | The saved prompt changed or was deleted elsewhere. What now? |
 | `putIn()` | The checks before a prompt goes into the chat |
+| `noneYet(d)` | Is there an interview but no prompt yet? |
 
-`voiceEdit` is the open profile: its boxes (`data`), the chat beside it (`talk`, `input`), how it is being built (`how`: `chat`, `interview` or `grill`) and its Undo steps. `sayBusiness()` asks Claude, and `fillBoxes()` decides what may go into the profile. What makes the three ways different is only `HOW` in `prompter.js`, which is added to the same instructions.
+A desk has the three ways to chat too (`how`), and `pickWay()` starts one. `asker` is the way that asked the last question, `suggest` its suggested answer, and `finished` says that it is done. `scratch` is on from the start of an interview without a prompt, and then `say()` sends `fresh: true` and the type of prompt. None of these is kept after a refresh. `kindOf()` keeps what the person said before there was a prompt, as the text in the message box. What Claude is told is `ASKING` and `PROMPT_HOW` in `prompter.js`. Just chat uses neither.
+
+`voiceEdit` is the open profile: its boxes (`data`), the chat beside it (`talk`, `input`), how it is being built (`how`: `chat`, `interview` or `grill`) and its Undo steps. `sayBusiness()` asks Claude, and `fillBoxes()` decides what may go into the profile. What makes the three ways different is only `HOW` in `prompter.js`, which is added to the same instructions. The row of ways, the suggested answer and Skip this question are drawn by `waysStrip()`, `suggestion()` and `skipIt()`, for a prompt as well.
 
 ## The bar above the message box
 
