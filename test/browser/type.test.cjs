@@ -32,6 +32,17 @@ test('each type sends its own instructions and no others, and the next new promp
   }
 }));
 
+test('a new prompt has no ready-made ideas to start from, and Change with Claude still has its own', withLibrary(own, async (r) => {
+  await fresh(r); const left = r.p.locator('.left'), right = r.p.locator('.right');
+  assert.equal(await left.getByText('start from one of these').count(), 0); assert.equal(await r.p.locator('.ideas').count(), 0);
+  assert.deepEqual((await left.getByRole('button').allInnerTexts()).map((t) => t.trim().split('\n')[0]), ['Auto', 'Write it for me', (await r.p.locator('#pl-model').innerText()).trim().split('\n')[0]], 'no other buttons');
+  assert.match(await say(r).getAttribute('placeholder'), /^For example: an email to a lead who went quiet/); assert.match(await left.locator('.uses').innerText(), /^Sends what you type, your folder names and/);
+  assert.equal(await right.getByText('Or paste a prompt you already have').count(), 1); assert.equal(await right.getByRole('button', { name: "Use what's in Claude's message box" }).count(), 1);
+  await keys(r, 'Escape'); await r.wait(); await r.button('Change Hello').click(); await r.wait(); await r.p.getByRole('tab', { name: 'Change with Claude' }).click(); await r.wait();
+  const ideas = await r.p.locator('.ideas button').allInnerTexts(); assert.equal(ideas.length, 4); for (const idea of ['Make it better', 'Make it shorter', 'Make it easier to follow']) assert.ok(ideas.includes(idea), idea);
+  await r.button('Make it shorter').click(); await r.wait(600); assert.equal((await r.calls()).length, 1, 'one press still asks Claude');
+}));
+
 test('once there is a prompt, changing it and Make it better are as they always were', withLibrary(own, async (r) => {
   await fresh(r); await pick(r, /^Coding/); await say(r).fill('a formula'); await r.wait(550); await keys(r, 'Enter'); await r.button('Fill in the blanks').waitFor();
   await r.answer({ reply: 'Shorter now.', changed: true, title: '', prompt: 'Flyer about {{Offer}}.' }); await say(r).fill('shorter'); await keys(r, 'Enter'); await r.wait(600);
@@ -43,7 +54,7 @@ test('once there is a prompt, changing it and Make it better are as they always 
 test('[P0] Enter pressed twice or a double click on a type picks it and sends nothing', withLibrary(own, async (r) => {
   await fresh(r); await say(r).fill('half a thou'); await type(r).focus(); await keys(r, 'Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Enter'); await r.wait(200);
   assert.equal(await shown(r), 'Research'); assert.equal(await say(r).inputValue(), 'half a thou'); assert.equal(await on(r), 'pl-say'); assert.equal((await r.calls()).length, 0);
-  await r.p.evaluate(() => { const at = document.querySelector('#prompt-library-host').shadowRoot, idea = at.querySelector('.ideas button'); at.querySelector('#pl-type').click(); at.querySelector('.type .item').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); idea.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); });
+  await r.p.evaluate(() => { const at = document.querySelector('#prompt-library-host').shadowRoot, write = at.querySelector('.go .main'); at.querySelector('#pl-type').click(); at.querySelector('.type .item').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); write.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); });
   await r.wait(); assert.equal(await shown(r), 'Auto'); assert.equal(await say(r).inputValue(), 'half a thou'); assert.equal((await r.calls()).length, 0); assert.equal(await r.sent(), 0);
   await r.wait(500); await keys(r, 'Enter'); await r.button('Fill in the blanks').waitFor(); assert.equal((await r.calls()).length, 1, 'a moment later Enter sends as always');
 }));

@@ -283,7 +283,7 @@
     .tabs .dot{width:8px;height:8px}
     .form{flex:1;padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:15px}.form>*{flex:none}
     .form textarea,.biz textarea{field-sizing:content;min-height:40px;max-height:190px;resize:none;display:block}
-.form textarea.big{min-height:130px;max-height:300px;margin:0}.form .ideas .sub{flex:1 0 100%}
+.form textarea.big{min-height:130px;max-height:300px;margin:0}
     .form .miss{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
     .say{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-end;padding:12px 16px 7px;border-top:1px solid var(--line)}.say textarea{flex:1 1 0;margin:0;field-sizing:content;min-height:42px;max-height:150px;resize:none}.say>button{min-height:42px;flex:none}
     .which{position:relative}.say .which{flex:1 0 100%}.which>button{gap:5px;padding-inline:11px 8px}.price{letter-spacing:.04em}
@@ -1013,15 +1013,14 @@
   const doingText = (x) => { const n = Math.floor((Date.now() - x.since) / 1000); return `${x.text ? 'Claude is writing' : x.step === 'search' ? 'Claude is searching the web' : x.step === 'read' ? 'Claude is reading a web page' : 'Claude is thinking'}${n > 2 ? `, ${n} seconds so far` : ''}`; };
   const showDoing = (x) => { const d = root.querySelector('.doing'); if (d) d.textContent = doingText(x); };
   const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add blanks for what changes each time'], ['Make it easier to follow']];
-  const STARTS = ['A reply to a bad review', 'A follow-up after a sales call', 'A job post that attracts the right people'];
   function drawTalk(d, blank) {
     const needKey = aiReady && !aiReady.ready, input = h('textarea', { id: 'pl-say', rows: blank ? 4 : 1, value: d.input, 'aria-label': 'Your message to Claude', placeholder: blank ? 'For example: an email to a lead who went quiet. It changes with their name, the job and the price.' : 'What should change?', on: { input: () => { d.input = input.value; const i = root.querySelector('.ideas'); if (i) i.hidden = !!d.input.trim(); } } });
-    const idea = ([text, mode]) => btn(text, () => { if (blank) { d.input = text; render(); return; } d.input = text; say(d, mode); }, 'small', { disabled: !!d.run || needKey });
-    const ideas = !d.run && !d.asked && h('div', { className: 'ideas', hidden: !!d.input.trim() }, blank ? [h('span', { className: 'sub' }, 'Or start from one of these:'), ...STARTS.map((x) => idea([x]))] : IDEAS.slice(0, d.talk.length > 2 ? 2 : 4).map(idea));
+    const idea = ([text, mode]) => btn(text, () => { d.input = text; say(d, mode); }, 'small', { disabled: !!d.run || needKey });
+    const ideas = !d.run && !d.asked && h('div', { className: 'ideas', hidden: !!d.input.trim() }, IDEAS.slice(0, d.talk.length > 2 ? 2 : 4).map(idea));
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run)), ideas], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
