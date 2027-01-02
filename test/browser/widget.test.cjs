@@ -157,6 +157,26 @@ test('Replace my message takes its place, and Undo brings it back with its list'
   await r.wait(600); await press(r, 'Optimize'); await write(r).catch(() => {}); await button(r, 'Save and replace my message').waitFor(); await p.keyboard.press('Control+Enter'); await p.getByText('Your message was replaced.').first().waitFor();
   await p.evaluate(() => window.ed.commands.undo()); assert.equal(await html(), was); await button(r, 'Undo').click(); await p.getByText('You changed the message after that, so it was left alone.').first().waitFor(); assert.equal(await html(), was); assert.equal(await r.sent(), 0);
 }));
+for (const [way, page] of [['the editor', () => real.page], ['typing', () => null]]) test(`a prompt that replaced the message gives way to the next one, and the message itself never does (${way})`, withLibrary({ seed: { ...seed, voices: [], voiceId: null }, get page() { return page(); } }, async (r) => {
+  const { p } = r, SPRING = folders[0].prompts[0].body, text = async () => (await message(r)).trim();
+  const use = async () => { await r.wait(600); await r.open(); await p.locator('.row').filter({ hasText: 'Spring offer' }).first().click(); await r.wait(600); };
+  const swap = async (name) => { await button(r, name).click(); await r.wait(500); await p.getByText('Your message was replaced.').first().waitFor(); };
+  const undo = async () => { await button(r, 'Undo').click(); await r.wait(500); await p.getByText('Your own message is back.').first().waitFor(); };
+  const empty = async () => { await p.locator('.box').click(); await p.keyboard.press('Control+A'); await p.keyboard.press('Backspace'); await r.wait(); };
+  await r.claude(BETTER); await type(r, 'hello there'); await press(r, 'Optimize'); await write(r); await swap('Save and replace my message'); assert.equal(await text(), BETTER.prompt);
+  await use(); assert.equal(await text(), SPRING, 'the next prompt takes its place');
+  // That was one of our prompts. Replaced and brought back, it still is.
+  await r.answer({ ...BETTER, title: 'Another', prompt: 'Another prompt.' }); await r.wait(600); await press(r, 'Optimize'); await button(r, 'Write it for me').click(); await swap('Save and replace my message'); assert.equal(await text(), 'Another prompt.');
+  await undo(); assert.equal(await text(), SPRING); await use(); assert.equal(await text(), SPRING, 'not there twice');
+  // The person's own words come back, and stay. Also when the prompt that took their place had the same words.
+  await empty(); await type(r, 'my own words'); await press(r, 'Add to library'); await swap('Save and replace my message'); await undo();
+  await use(); assert.match(await text(), /^my own words\n+Write a spring offer\./);
+  await empty(); await type(r, 'hello again'); await r.answer({ ...BETTER, title: 'Third', prompt: 'A third prompt.' }); await press(r, 'Optimize'); await button(r, 'Write it for me').click(); await swap('Save and replace my message'); await undo();
+  await use(); assert.match(await text(), /^hello again\n+Write a spring offer\./);
+  // Changed by hand after it was replaced: left alone.
+  await empty(); await type(r, 'one more'); await r.answer({ ...BETTER, title: 'Fourth', prompt: 'A fourth prompt.' }); await press(r, 'Optimize'); await button(r, 'Write it for me').click(); await swap('Save and replace my message');
+  await p.keyboard.press('Control+End'); await p.keyboard.type(' Mine.'); await use(); assert.match(await text(), /^A fourth prompt\. Mine\.\n+Write a spring offer\./); assert.equal(await r.sent(), 0);
+}));
 test('a message that changed in the meantime is never replaced', withLibrary(own, async (r) => {
   const { p } = r, put = (text) => p.locator('.box p').first().evaluate((x, t) => { x.textContent = t; }, text); await type(r, 'email dana'); await press(r, 'Add to library');
   await button(r, 'Save and replace my message').waitFor(); await put('something newer'); await button(r, 'Save and replace my message').click(); await p.getByText('The message in the chat had changed').waitFor();

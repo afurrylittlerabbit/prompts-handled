@@ -101,7 +101,14 @@
     const before = read(el);
     const landed = async () => { await pause(60); return el.isConnected && (swap ? read(el) === want : read(el).includes(want)); };
     const whole = before === '' || mine(el);
-    const remember = () => { if (read(el) !== want || !whole) return; if (put?.el !== el) put = { el, texts: new Set() }; put.texts.add(want); };
+    const remember = () => {
+      if (read(el) !== want) return;
+      if (back) { if (put?.el === el && put.theirs) put.texts.delete(want); return; }      // the person's own message again, never ours, even when the prompt had the same words
+      if (!whole && !swap) return;
+      if (put?.el !== el) put = { el, texts: new Set() };
+      put.texts.add(want);
+      if (swap) put.theirs = !whole;      // whose text the swap took the place of
+    };
     try { if ((swap ? swapAll(el, text, back) : viaEditor(el, text)) && await landed()) { remember(); return 'ok'; } } catch (e) { console.warn('[Prompts Handled]', e); }
     // Only try again if the first way changed nothing, so text is never doubled.
     if (read(el) !== before) return 'failed';
