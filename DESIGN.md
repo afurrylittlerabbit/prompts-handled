@@ -105,7 +105,7 @@ Black and off-white do the work. Every color says something about the text it si
 - **Edge**: around everything that can be pressed or typed in. **Line** only divides, and is too faint for a control.
 
 ### Named Rules
-**The Three Marks Rule.** Amber is the person's answer. A stone highlight with a solid underline is what Claude just changed. A dashed outline is still blank. None of them is used for anything else.
+**The Three Marks Rule.** Amber is the person's answer. A stone highlight with a solid underline is what Claude just changed. A dashed outline is a variable that is still empty. None of them is used for anything else.
 
 **The One Red Rule.** The website's red (#ff2d3f) is only the filled-in blank inside the icon. The logo at the bottom right of home contains the icon, so the red is in the code exactly once, in the logo's mark in `library.js`, and nowhere else. Never a button, a link or a selection: pale red already means removed, and brick red means wrong or delete.
 
@@ -142,7 +142,7 @@ The logo is the icon redrawn at 23px, then the name in the system face at 15, se
 ## Do's and Don'ts
 ### Do:
 - **Do** keep filling in, changing and using a prompt on one screen.
-- **Do** say what happens in plain words: blank, profile, put in chat.
+- **Do** say what happens in plain words: variable, profile, put in chat.
 ### Don't:
 - **Don't** show {{codes}} to someone who isn't editing the text.
 - **Don't** let a single letter key run or insert a prompt.

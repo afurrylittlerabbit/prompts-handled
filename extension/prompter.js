@@ -58,7 +58,7 @@ Variables are the parts that change each time the prompt is used:
 - Never leave a placeholder in square brackets, such as [Your name]. Use one of the codes above, or a variable.
 - Any other code in double braces, such as {{#posts}} or {{include:slug}}, belongs to another tool. Copy it exactly. The same goes for a code with a backslash in front, such as \\{{title}}, which stays as plain text.
 
-In anything you say to the person, such as a reply, a note or a question, call a variable a "blank" and never show its braces.
+In anything you say to the person, such as a reply, a note or a question, call a variable a "variable" and never show its braces.
 
 Write in the language the person used.`;
 

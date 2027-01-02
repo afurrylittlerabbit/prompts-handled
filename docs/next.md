@@ -12,7 +12,7 @@ The tests use a stand-in page and a fake Claude, so these need a person in Chrom
 - [ ] Delete the backup file and change a prompt. The note "Backups stopped" should appear. Press Fix.
 - [ ] On a second computer, or in another Chrome profile, use "I already have a backup" with that file. Check that everything came back and that the file still updates.
 - [ ] Keep the file in a Google Drive folder for a day and check that it keeps updating.
-- [ ] In Settings, test the key with Haiku 5.5, the standard choice. Then have Claude write a prompt with blanks, change it by chat twice, fill it in, change it again, and use it.
+- [ ] In Settings, test the key with Haiku 5.5, the standard choice. Then have Claude write a prompt with variables, change it by chat twice, fill it in, change it again, and use it.
 - [ ] Switch to Sonnet 5.6 and Opus 5.6 under the message box and send something with each. Check that it stays on the last one after a refresh.
 - [ ] Turn Dark mode on and off, refresh, then pick Same as Claude in Settings.
 - [ ] New prompt: have Claude write one with Auto and one with each type. Use the result of each, and check that it does better than a plain request.

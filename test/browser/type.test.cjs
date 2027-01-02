@@ -14,7 +14,7 @@ test('a new prompt starts on Auto, shows every type with when to pick it, and Au
   await fresh(r); assert.equal(await shown(r), 'Auto'); assert.equal(await on(r), 'pl-say'); assert.equal(await type(r).getAttribute('aria-label'), 'Type of prompt: Auto');
   await type(r).click(); assert.deepEqual((await menu(r).getByRole('button').allInnerTexts()).map((t) => t.split('\n').map((x) => x.trim()).filter(Boolean)), PROMPT_TYPES.map(([, name, hint]) => [name, hint]));
   assert.match(await menu(r).locator('[aria-current]').innerText(), /^Auto/); await keys(r, 'Escape'); assert.equal(await on(r), 'pl-type');
-  await say(r).fill('a flyer'); await keys(r, 'Enter'); await r.button('Fill in the blanks').waitFor();
+  await say(r).fill('a flyer'); await keys(r, 'Enter'); await r.button('Fill in the variables').waitFor();
   for (const how of Object.values(TYPES)) assert.ok(rules(await asked(r)).includes(how));
   assert.match(rules(await asked(r)), /hasn't picked a type/);
 }));
@@ -24,7 +24,7 @@ test('each type sends its own instructions and no others, and the next new promp
   for (const [id, name, hint] of PROMPT_TYPES.slice(1)) {
     await say(r).fill('something for spring'); await say(r).evaluate((t) => t.setSelectionRange(3, 3)); await pick(r, new RegExp(`^${name}`));
     assert.equal(await shown(r), name); assert.ok((await r.p.locator('.type').innerText()).includes(hint)); assert.deepEqual([await say(r).inputValue(), await say(r).evaluate((t) => t.selectionStart), await on(r)], ['something for spring', 3, 'pl-say'], 'what was typed stays');
-    await r.wait(550); await keys(r, 'Enter'); await r.button('Fill in the blanks').waitFor();
+    await r.wait(550); await keys(r, 'Enter'); await r.button('Fill in the variables').waitFor();
     const text = rules(await asked(r));
     assert.deepEqual(Object.keys(TYPES).filter((k) => text.includes(TYPES[k])), [id]);
     assert.equal(await type(r).count(), 0, 'only before the prompt is written');
@@ -44,7 +44,7 @@ test('a new prompt has no ready-made ideas to start from, and Change with Claude
 }));
 
 test('once there is a prompt, changing it and Make it better are as they always were', withLibrary(own, async (r) => {
-  await fresh(r); await pick(r, /^Coding/); await say(r).fill('a formula'); await r.wait(550); await keys(r, 'Enter'); await r.button('Fill in the blanks').waitFor();
+  await fresh(r); await pick(r, /^Coding/); await say(r).fill('a formula'); await r.wait(550); await keys(r, 'Enter'); await r.button('Fill in the variables').waitFor();
   await r.answer({ reply: 'Shorter now.', changed: true, title: '', prompt: 'Flyer about {{Offer}}.' }); await say(r).fill('shorter'); await keys(r, 'Enter'); await r.wait(600);
   for (const how of Object.values(TYPES)) assert.ok(!rules(await asked(r)).includes(how));
   await r.answer({ ...written, questions: [], kind: 'standard' }); await r.button('Make it better').click(); await r.wait(600); const text = rules(await asked(r));
@@ -56,7 +56,7 @@ test('[P0] Enter pressed twice or a double click on a type picks it and sends no
   assert.equal(await shown(r), 'Research'); assert.equal(await say(r).inputValue(), 'half a thou'); assert.equal(await on(r), 'pl-say'); assert.equal((await r.calls()).length, 0);
   await r.p.evaluate(() => { const at = document.querySelector('#prompt-library-host').shadowRoot, write = at.querySelector('.go .main'); at.querySelector('#pl-type').click(); at.querySelector('.type .item').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); write.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); });
   await r.wait(); assert.equal(await shown(r), 'Auto'); assert.equal(await say(r).inputValue(), 'half a thou'); assert.equal((await r.calls()).length, 0); assert.equal(await r.sent(), 0);
-  await r.wait(500); await keys(r, 'Enter'); await r.button('Fill in the blanks').waitFor(); assert.equal((await r.calls()).length, 1, 'a moment later Enter sends as always');
+  await r.wait(500); await keys(r, 'Enter'); await r.button('Fill in the variables').waitFor(); assert.equal((await r.calls()).length, 1, 'a moment later Enter sends as always');
 }));
 
 test('the open list: another tab saving leaves it open, pressing the button again or going back to the box closes it', withLibrary(own, async (r) => {
@@ -73,7 +73,7 @@ test('the pick is still there after a refresh, a failed answer and Stop', withLi
   assert.deepEqual([await shown(r), await say(r).inputValue()], ['Website or design', 'a flyer']);
   await r.answer({}, { kind: 'offline' }); await say(r).focus(); await keys(r, 'Enter'); await r.wait(600); assert.equal(await shown(r), 'Website or design'); assert.equal(await say(r).inputValue(), 'a flyer');
   await r.answer(written, { delay: 500 }); await say(r).focus(); await keys(r, 'Enter'); await r.wait(); await r.button('Stop').first().click(); await r.wait(); assert.equal(await shown(r), 'Website or design'); assert.equal(await say(r).inputValue(), 'a flyer');
-  await r.answer(written); await say(r).focus(); await keys(r, 'Enter'); await r.button('Fill in the blanks').waitFor(); assert.ok(rules(await asked(r)).includes(TYPES.design));
+  await r.answer(written); await say(r).focus(); await keys(r, 'Enter'); await r.button('Fill in the variables').waitFor(); assert.ok(rules(await asked(r)).includes(TYPES.design));
 }));
 
 test('an unfinished prompt from before there were types, or with one that is gone, opens on Auto', withLibrary(own, async (r) => {

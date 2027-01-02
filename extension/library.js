@@ -791,7 +791,7 @@
     return h('div', { className: 'form', role: 'tabpanel' },
       d.back && h('p', { className: 'sub' }, 'These are your answers from before. ', btn('Start fresh', () => { d.values = Object.create(null); d.back = false; render(); }, 'link')),
       !d.back && d.last && Object.values(d.last).some((x) => x.trim()) && !Object.values(d.values).some(Boolean) && h('p', { className: 'sub' }, btn('Use your last answers', () => { d.values = Object.assign(Object.create(null), d.last); d.back = true; render(); }, 'link'), ` ${listed(Object.values(d.last).filter((x) => x.trim()).map((x) => x.trim().split('\n')[0].slice(0, 24)), 3)}`),
-      fields.length ? fields : d.doc === 'edit' ? [h('h3', {}, 'Does anything change each time?'), h('p', {}, 'Select those words in the text, such as a name or a price, and press Make a blank. You fill them in here whenever you use the prompt.')] : h('p', {}, 'Nothing to fill in. This prompt is ready to use.'),
+      fields.length ? fields : d.doc === 'edit' ? [h('h3', {}, 'Does anything change each time?'), h('p', {}, 'Those parts are variables, such as a name or a price. Select one in the text and press Create a variable. You fill it in here each time.')] : h('p', {}, 'Nothing to fill in. This prompt is ready to use.'),
       auto.length > 0 && h('p', { className: 'sub' }, `${listed(auto.map((v) => v.name))} ${auto.length === 1 ? 'comes' : 'come'} from ${voice.name}.`),
       d.doc !== 'edit' && h('p', { className: 'sub' }, 'Something not right? ', btn('Change it with Claude', () => { d.tab = 'chat'; render(); }, 'link'), ' or ', btn('edit the text', () => { d.doc = 'edit'; paint(); root.getElementById('pl-body').focus(); }, 'link'), '. Your answers stay.'));
   }
@@ -818,7 +818,7 @@
       !editing && (voices.length ? h('div', { className: 'with' }, voice && !places && h('label', { className: 'include' }, include, h('span', {}, 'Include ', h('b', {}, voice.name), !d.business && h('span', { className: 'sub' }, ' (left out of this prompt)'))), also.map((v) => h('span', { className: 'att' }, h('b', {}, v.name), off(v))), attach)
         : h('p', { className: 'nobiz sub' }, btn('Add a profile', () => startVoice(null), 'link'), ' and Claude will know who this is for.'))];
     if (editing) {
-      const body = h('textarea', { id: 'pl-body', className: 'write', value: d.body, 'aria-label': 'Prompt text', placeholder: 'Paste or write it here.\n\nYou can turn the parts that change into blanks afterwards.', on: { input: () => { const was = !d.body.trim(); d.body = body.value; d.before = null; d.warned = null; if (d.naming) { d.naming = null; delete root.querySelector('.blankbar').dataset.sig; } if (was !== !d.body.trim()) { if (d.body.trim() && !d.talk.length) d.tab = 'fill'; keepPlace(render); } else { redrawForm(); drawFoot(); drawBlankbar(d); root.getElementById('pl-title').placeholder = d.body.trim() ? titleOf(d) : 'New prompt'; } }, select: () => drawBlankbar(d), keyup: () => drawBlankbar(d), mouseup: () => setTimeout(() => drawBlankbar(d)) } });
+      const body = h('textarea', { id: 'pl-body', className: 'write', value: d.body, 'aria-label': 'Prompt text', placeholder: 'Paste or write it here.\n\nYou can turn the parts that change into variables afterwards.', on: { input: () => { const was = !d.body.trim(); d.body = body.value; d.before = null; d.warned = null; if (d.naming) { d.naming = null; delete root.querySelector('.blankbar').dataset.sig; } if (was !== !d.body.trim()) { if (d.body.trim() && !d.talk.length) d.tab = 'fill'; keepPlace(render); } else { redrawForm(); drawFoot(); drawBlankbar(d); root.getElementById('pl-title').placeholder = d.body.trim() ? titleOf(d) : 'New prompt'; } }, select: () => drawBlankbar(d), keyup: () => drawBlankbar(d), mouseup: () => setTimeout(() => drawBlankbar(d)) } });
       side.replaceChildren(...[...head, d.body.trim() && h('div', { className: 'blankbar' }), body].flat().filter(Boolean));
       d.naming = null; drawBlankbar(d);
       return;
@@ -876,19 +876,19 @@
     if (bar.dataset.sig === sig) return;
     bar.dataset.sig = sig;
     bar.replaceChildren(...[
-      btn('Make a blank', () => nameBlank(d), 'small', { title: 'Select the words that change each time, then press this', on: { mousedown: (e) => e.preventDefault(), click: () => nameBlank(d) } }),
-      found.length > 0 && btn(`Turn ${listed(found, 2)} into ${found.length === 1 ? 'a blank' : 'blanks'}`, () => { typeIn(body, 0, body.value.length, loose(body.value).map((part, i) => (i % 2 ? part : part.replace(BRACKETS, (m, a, b) => `{{${cleanName(a ?? b).replace(/^./u, (c) => c.toUpperCase())}}}`))).join('')); if (d.tab !== 'fill') { d.tab = 'fill'; keepPlace(render); } }, 'small'),
-      h('span', { className: 'sub' }, picked.trim() ? 'The selected words become the blank.' : 'Select words to turn into a blank, or add an empty one where the cursor is.'),
+      btn('Create a variable', () => nameBlank(d), 'small', { title: 'Select the words that change each time, then press this', on: { mousedown: (e) => e.preventDefault(), click: () => nameBlank(d) } }),
+      found.length > 0 && btn(`Turn ${listed(found, 2)} into ${found.length === 1 ? 'a variable' : 'variables'}`, () => { typeIn(body, 0, body.value.length, loose(body.value).map((part, i) => (i % 2 ? part : part.replace(BRACKETS, (m, a, b) => `{{${cleanName(a ?? b).replace(/^./u, (c) => c.toUpperCase())}}}`))).join('')); if (d.tab !== 'fill') { d.tab = 'fill'; keepPlace(render); } }, 'small'),
+      h('span', { className: 'sub' }, picked.trim() ? 'The selected words become the variable.' : 'Select the words that change, or add an empty one where the cursor is.'),
     ].filter(Boolean));
   }
   function nameBlank(d) {
     const body = root.getElementById('pl-body'), bar = root.querySelector('.blankbar'), text = body.value;
     let from = body.selectionStart, to = body.selectionEnd;
     while (from < to && /\s/.test(text[from])) from++; while (to > from && /\s/.test(text[to - 1])) to--;      // spaces around the words stay
-    if (insideCode(text, from, to)) return toast('Those words are already in a blank.');
+    if (insideCode(text, from, to)) return toast('Those words are already in a variable.');
     const words = text.slice(from, to), whole = new RegExp(`(?<![\\p{L}\\p{N}])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), edge = /^[\p{L}\p{N}]{2}$/u, cut = !words || edge.test((text[from - 1] ?? ' ') + words[0]) || edge.test(words.at(-1) + (text[to] ?? ' '));
     const times = words.length > 1 && !cut ? loose(text).filter((_, i) => !(i % 2)).join('\n').match(whole)?.length ?? 1 : 1;      // whole words only
-    if (words.length > 300) return toast('Select fewer words for a blank. A name, a place or a short phrase works best.');
+    if (words.length > 300) return toast('Select fewer words for a variable. A name, a place or a short phrase works best.');
     d.naming = true;
     const plain = words && !words.includes('\n') && !/[{}|]/.test(words), many = h('input', { type: 'checkbox', checked: true });
     const name = h('input', { id: 'pl-blank-name', value: '', placeholder: 'Customer name', on: { keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } } } });
@@ -897,9 +897,9 @@
     const done = () => {
       const label = cleanName(name.value), list = choices.value.split(/,(?!\d{3}(?!\d))/).map((x) => x.replace(/[{}|]/g, '').trim()).filter(Boolean);
       const code = list.length > 1 ? `{{${label}: ${list.join(' | ')}}}` : `{{${label}}}`;
-      if (!label || !PLVars.list(code).length) { name.classList.add('miss'); name.focus(); return toast('Give the blank a short name, such as City or Customer name.'); }
+      if (!label || !PLVars.list(code).length) { name.classList.add('miss'); name.focus(); return toast('Give the variable a short name, such as City or Customer name.'); }
       const { key } = PLVars.list(code)[0], twin = PLVars.list(text).find((v) => v.key === key);
-      if (key === 'voice' || (twin && (list.length > 1 || (plain && (d.values[key] ?? twin.start ?? '') !== words && (d.values[key] || twin.start || twin.options))))) { name.classList.add('miss'); name.focus(); return toast(`"${label}" is already used for something else here. Give this blank another name.`); }
+      if (key === 'voice' || (twin && (list.length > 1 || (plain && (d.values[key] ?? twin.start ?? '') !== words && (d.values[key] || twin.start || twin.options))))) { name.classList.add('miss'); name.focus(); return toast(`"${label}" is already used for something else here. Give this variable another name.`); }
       if (plain && list.length < 2) d.values[key] = words;      // today's answer, never the next customer's
       d.naming = null; delete bar.dataset.sig;
       if (times > 1 && many.checked) {
@@ -909,8 +909,8 @@
       } else typeIn(body, from, to, code);
       if (d.tab !== 'fill') { d.tab = 'fill'; keepPlace(render); } root.getElementById('pl-body')?.focus();
     };
-    const add = btn('Make the blank', done, 'make');
-    bar.replaceChildren(...[h('label', {}, 'Name of the blank', name), h('label', {}, 'Choices ', h('small', {}, 'if any'), choices), times > 1 && h('label', { className: 'all' }, many, `Use it in all ${times} places that say "${words.slice(0, 30)}"`), h('div', { className: 'acts' }, add, btn('Cancel', stop, 'quiet'))].filter(Boolean));
+    const add = btn('Create the variable', done, 'make');
+    bar.replaceChildren(...[h('label', {}, 'Name of the variable', name), h('label', {}, 'Choices ', h('small', {}, 'if any'), choices), times > 1 && h('label', { className: 'all' }, many, `Use it in all ${times} places that say "${words.slice(0, 30)}"`), h('div', { className: 'acts' }, add, btn('Cancel', stop, 'quiet'))].filter(Boolean));
     name.focus();
   }
 
@@ -920,7 +920,7 @@
     if (!foot || view !== 'desk') return;
     const has = !!d.body.trim(), changed = dirty(d), voice = voiceNow(), named = voices.length > 1 && voice && (PLData.addsBusiness(d) || PLData.usesVoice(d.body)) ? ` for ${voice.name}` : '';
     const toFill = d.tab === 'chat' && has && emptyOf(d).length > 0;
-    const put = btn(toFill ? 'Fill in the blanks' : d.warned ? 'Put it in anyway' : `${changed ? 'Save and put' : 'Put'} in chat${named}`, () => (toFill ? toBlanks() : putIn()), 'main', { disabled: !has || (d.run && d.tab === 'chat'), title: `${MOD}+Enter` });
+    const put = btn(toFill ? 'Fill in the variables' : d.warned ? 'Put it in anyway' : `${changed ? 'Save and put' : 'Put'} in chat${named}`, () => (toFill ? toBlanks() : putIn()), 'main', { disabled: !has || (d.run && d.tab === 'chat'), title: `${MOD}+Enter` });
     const copy = btn('', copyIt, 'quiet icon', { disabled: put.disabled, 'aria-label': 'Copy the prompt', title: 'Copy the prompt' }); copy.append(icon('copy'));
     const onField = d.tab === 'fill' && has && blanksOf(d).length > 0;
     foot.replaceChildren(...[hint('Esc', 'Your prompts', () => toHome()),
@@ -1012,7 +1012,7 @@
   const tooLong = (text) => `That's ${text.length.toLocaleString()} characters. Claude can take up to ${AI_MAX.toLocaleString()} here.`;
   const doingText = (x) => { const n = Math.floor((Date.now() - x.since) / 1000); return `${x.text ? 'Claude is writing' : x.step === 'search' ? 'Claude is searching the web' : x.step === 'read' ? 'Claude is reading a web page' : 'Claude is thinking'}${n > 2 ? `, ${n} seconds so far` : ''}`; };
   const showDoing = (x) => { const d = root.querySelector('.doing'); if (d) d.textContent = doingText(x); };
-  const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add blanks for what changes each time'], ['Make it easier to follow']];
+  const IDEAS = [['Make it better', 'improve'], ['Make it shorter'], ['Add variables for what changes each time'], ['Make it easier to follow']];
   function drawTalk(d, blank) {
     const needKey = aiReady && !aiReady.ready, input = h('textarea', { id: 'pl-say', rows: blank ? 4 : 1, value: d.input, 'aria-label': 'Your message to Claude', placeholder: blank ? 'For example: an email to a lead who went quiet. It changes with their name, the job and the price.' : 'What should change?', on: { input: () => { d.input = input.value; const i = root.querySelector('.ideas'); if (i) i.hidden = !!d.input.trim(); } } });
     const idea = ([text, mode]) => btn(text, () => { d.input = text; say(d, mode); }, 'small', { disabled: !!d.run || needKey });
@@ -1020,7 +1020,7 @@
     const go = btn('', () => say(d), blank ? 'main' : '', { disabled: !!d.run || needKey }); go.append(blank ? 'Write it for me' : 'Send');
     if (blank) {
       input.className = 'big';
-      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds the blanks. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
+      return h('div', { className: 'form' }, h('div', {}, h('h2', {}, 'Tell Claude what you need'), h('p', { className: 'sub' }, 'Claude writes the prompt and adds variables. Then you check it, fill it in and use it.')), trouble(d.error), !needKey && [typeButton(d), input, h('div', { className: 'go' }, go, modelButton(d.run))], h('p', { className: 'sub uses' }, usesDesk(d, 'what you type', 'your folder names')));
     }
     const log = h('div', { className: 'log', role: 'tabpanel' },
       !d.talk.length && h('p', { className: 'sub' }, 'Say what should be different, in your own words. You see the change straight away, and nothing is saved until you say so.'),
@@ -1124,8 +1124,8 @@
           if (match) d.folder = match.id; else if (a.folder) { d.newFolder = a.folder; d.folder = NEW_FOLDER; }
         } else if (job.mode === 'chat' && a.title) d.title = a.title;
         const names = making ? blanksOf(d).map((v) => v.name) : [];
-        d.talk.push({ from: 'claude', text: [making ? `Here it is${names.length ? `, with blanks for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making ? null : 'Done.')].filter(Boolean).join(' ') });
-        if (lost.length) d.talk.push({ from: 'note', text: `These blanks were removed or changed: ${lost.map((x) => x.replace(/^\\?\{\{|\}\}$/g, '').split(/[:=]/)[0].trim()).join(', ')}` });
+        d.talk.push({ from: 'claude', text: [making ? `Here it is${names.length ? `, with variables for ${listed(names, 6)}` : ''}.` : null, a.reply || a.note || (making ? null : 'Done.')].filter(Boolean).join(' ') });
+        if (lost.length) d.talk.push({ from: 'note', text: `These variables were removed or changed: ${lost.map((x) => x.replace(/^\\?\{\{|\}\}$/g, '').split(/[:=]/)[0].trim()).join(', ')}` });
         over('Your prompt is ready.');
       },
     });
@@ -1227,7 +1227,7 @@
   function agreedFirst(again) {
     if (!aiReady?.ready || aiReady.agreed) return true;
     if (aiReady.agreed === undefined) { toast(OLD); return false; }      // the old background script is still running
-    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the blanks and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
+    ask({ title: 'Before you use Claude', look: 'main', yes: 'I agree, send it', no: 'Not now', more: "When you ask Claude for something, this is sent to Anthropic, the company that makes Claude, using your API key:\n\n\u2022 What you type or paste\n\u2022 The prompt you're working on, and your folder names\n\u2022 What is in the profiles that go with the prompt: the one you picked, unless you untick it, and any you attached. Who signs and the writing samples are left out\n\u2022 When you build a profile with Claude, everything in that profile and the chat about it. Claude may also search the web, using things like the business's name, town and website, and read pages it finds. Each search costs 1 cent (checked January 2027)\n\u2022 When you organize with Claude, the title, length, names of the variables and first 400 characters of each prompt\n\nClaude uses it to answer you. Digital Beacon never sees it. Any private details in it, such as a customer's, are sent too.\n\nYou're asked again only if this list changes. Removing your key in Settings takes back your OK." }).then(async (ok) => {
       if (!ok) return;
       const got = await Promise.resolve().then(() => chrome.runtime.sendMessage({ type: 'ai-agree' })).catch(() => null);
       if (!got?.ok) return toast("Chrome couldn't save your answer, so nothing was sent. Refresh this page and try again.");
@@ -1615,7 +1615,7 @@
       c.talk.map((t) => [h('div', { className: `turn ${t.from}` }, t.text), t.found?.length > 0 && h('div', {}, t.found.map(foundRow))]),
       c.offer && drawOffer(c),
       c.run && [h('div', { className: 'turn claude live', hidden: !c.text }, c.text), h('div', { className: 'state', role: 'status' }, h('span', { className: 'dot' }), h('span', { className: 'doing' }, doingText(c)), btn('Stop', stopOrganize, 'small'))],
-      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the blanks and first 400 characters of each prompt', NOT_BUSINESS)));
+      trouble(c.error), h('p', { className: 'sub uses' }, usesText('this chat, your folder names, and the title, length, names of the variables and first 400 characters of each prompt', NOT_BUSINESS)));
     setTimeout(toEnd, 0);
     return [h('div', { className: 'top' }, back, h('h2', { className: 'grow' }, 'Organize with Claude')),
       h('div', { className: 'talk area' }, log, c.offer && offerButtons(c), h('div', { className: 'say' }, input, btn('Send', sayOrganize, c.offer ? '' : 'main', { disabled: !!c.run }), modelButton(c.run))),
