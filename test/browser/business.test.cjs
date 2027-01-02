@@ -67,6 +67,53 @@ test('a different business with a similar job is not filled in by itself', withL
   assert.equal(await field(r, 'facts').inputValue(), 'Open Sundays');
 }));
 
+// A price list of exactly this many characters, with its last price at the end.
+const prices = (length) => `${Array.from({ length: Math.ceil(length / 16) }, (_, i) => `Part ${String(i).padStart(4, '0')}: $${100 + i}`).join('\n').slice(0, length - 16)}\nLast price: $95`;
+async function openRivera(r, more = {}) { await r.open(); await r.claude(found([])); await r.p.keyboard.press('Alt+KeyV'); await r.button('Edit Rivera Plumbing').click(); await r.wait(); await r.answer(found([], more)); }
+const notes = (r) => r.p.locator('.turn.note').allInnerTexts(), rivera = (more) => ({ seed: { voices: [{ ...BUSINESS, ...more }], voiceId: 'v1' } });
+
+test('a long price list keeps its end when Claude adds to it', withLibrary(rivera({ facts: prices(5169) }), async (r) => {
+  await openRivera(r);
+  const more = `${prices(5169)}\nOpen Sundays, 9 to noon`;
+  await r.answer(found([box('facts', more, { replace: true })])); await tell(r, 'we are open Sundays 9 to noon', true);
+  assert.equal(await field(r, 'facts').inputValue(), more);
+  assert.deepEqual(await notes(r), ['Filled in: Facts to get right.']);
+  await r.button('Save').click(); await r.wait(); assert.equal((await r.store()).voices[0].facts, more);
+}));
+
+test('a box Claude made too long stays as it was and is named, the others go in, and Undo takes back only those', withLibrary(rivera({ facts: prices(5990), tone: '', more: [{ id: 'm1', title: 'Services', text: 'Drains' }] }), async (r) => {
+  await openRivera(r);
+  await r.answer(found([box('facts', `${prices(5990)}\nOpen Sundays, 9 to noon`, { replace: true }), box('tone', 'Plain'), box('other', 'x'.repeat(6001), { title: 'Services', replace: true }), box('other', 'x'.repeat(6001), { title: 'Warranty' })])); await tell(r, 'add all of this', true);
+  const kept = async () => { assert.equal(await field(r, 'facts').inputValue(), prices(5990)); assert.equal(await r.p.locator('#pl-more-m1').inputValue(), 'Drains'); assert.equal(await r.p.locator('[id^="pl-more-title-"]').count(), 1, 'no empty section was made'); };
+  await kept(); assert.equal(await field(r, 'tone').inputValue(), 'Plain');
+  assert.deepEqual(await notes(r), ["Filled in: How it sounds. Claude's version was too long, so nothing was changed in: Facts to get right (limit 6,000 characters), Services (limit 6,000 characters), Warranty (limit 6,000 characters). Ask for a shorter one, or type it in yourself."]);
+  await r.button('Undo').click(); await r.wait(150); await kept(); assert.equal(await field(r, 'tone').inputValue(), '');
+  assert.equal((await notes(r)).at(-1), 'You undid: How it sounds.'); assert.equal(await r.button('Undo').count(), 0);
+}));
+
+test('when the only box is too long the note still says so, and a long text typed by hand is saved', withLibrary(rivera({ facts: '' }), async (r) => {
+  await openRivera(r);
+  await r.answer(found([box('facts', prices(6001))])); await tell(r, 'here are our prices', true);
+  assert.equal(await field(r, 'facts').inputValue(), '');
+  const note = "Claude's version was too long, so nothing was changed in: Facts to get right (limit 6,000 characters). Ask for a shorter one, or type it in yourself.";
+  assert.deepEqual(await notes(r), [note]); assert.equal(await r.button('Undo').count(), 0);
+  await field(r, 'facts').fill(prices(9000)); await r.answer(found([])); await tell(r, 'thanks');
+  const sent = JSON.parse((await last(r)).messages[0].content); assert.equal(sent.form.facts, prices(9000)); assert.ok(sent.talk.some((t) => t.from === 'app' && t.text === note), 'Claude hears that it did not go in');
+  await r.button('Save').click(); await r.wait(); assert.equal((await r.store()).voices[0].facts, prices(9000));
+}));
+
+test('Fill in anyway names what was too long as well, and Undo takes back only what went in', withLibrary(rivera({ facts: 'Open Saturdays', tone: '' }), async (r) => {
+  await openRivera(r);
+  await r.answer(found([box('facts', prices(6001), { replace: true }), box('tone', 'Plain')], { business_name: 'Kestrel Law', business_site: 'kestrellaw.com' })); await tell(r, 'look us up', true);
+  assert.deepEqual(await notes(r), []); await r.button('Fill in anyway').click(); await r.wait(150);
+  assert.deepEqual([await field(r, 'facts').inputValue(), await field(r, 'tone').inputValue()], ['Open Saturdays', 'Plain']);
+  assert.match((await notes(r)).at(-1), /^Filled in: How it sounds\. Claude's version was too long, so nothing was changed in: Facts to get right \(limit 6,000 characters\)\./);
+  await r.button('Undo').click(); await r.wait(150); assert.deepEqual([await field(r, 'facts').inputValue(), await field(r, 'tone').inputValue()], ['Open Saturdays', '']);
+  // When nothing would go in, there is nothing to ask about either.
+  await r.answer(found([box('facts', prices(6001), { replace: true })], { business_name: 'Kestrel Law', business_site: 'kestrellaw.com' })); await tell(r, 'and their prices');
+  assert.equal(await r.p.locator('.notice.wrong').count(), 0); assert.match((await notes(r)).at(-1), /^Claude's version was too long/); assert.equal(await field(r, 'facts').inputValue(), 'Open Saturdays');
+}));
+
 test('a long search that comes back in parts is carried on, with everything given back as it was', withLibrary({}, async (r) => {
   await form(r, found([box('does', 'Drains', { from: SITE })]), { pages: [SITE], pause: true });
   await tell(r, 'look us up', true);

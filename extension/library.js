@@ -1515,7 +1515,7 @@
         if (a.best.length) c.best = a.best;
         // Another business's details are never put in by themselves. Changing the name or website because the person asked is fine.
         const renamed = a.boxes.some((x) => x.replace && ['name', 'site'].includes(x.box));
-        if (a.boxes.length && !renamed && c.data.kinds.join() !== 'persona' && PLData.compareBusiness(c.data.name, c.data.site, a.name, a.site) === 'other') c.other = { a, sent }; else fillBoxes(c, a, sent);
+        if (a.boxes.some((x) => !x.long) && !renamed && c.data.kinds.join() !== 'persona' && PLData.compareBusiness(c.data.name, c.data.site, a.name, a.site) === 'other') c.other = { a, sent }; else fillBoxes(c, a, sent);
         if (seen()) { keepPlace(render); root.querySelector('.biz .fresh')?.scrollIntoView({ block: 'nearest' }); }
       },
     });
@@ -1525,13 +1525,14 @@
   // Fills in empty boxes, and changes a full one only when the person's message did. What was typed while Claude worked always stays.
   // Each step remembers what it changed, by box, as [before, after], so Undo takes back exactly that.
   function fillBoxes(c, a, sent) {
-    const was = {}, links = new Map(), put = [], out = [], left = [], { data } = c, same = (x, y) => x.trim().toLowerCase() === y.trim().toLowerCase();
+    const was = {}, links = new Map(), put = [], out = [], left = [], long = [], { data } = c, same = (x, y) => x.trim().toLowerCase() === y.trim().toLowerCase();
     const kinds = a.kinds.length && a.kinds.join() !== data.kinds.join() && sent.kinds.join() === data.kinds.join(), custom = PLData.isCustom(kinds ? a : data);
     // A custom profile has sections instead of boxes. Who signs and the writing samples keep their box even there, because a section is sent when Claude works on a prompt, and those two never are.
     const boxed = (k) => !custom || ['name', 'signer', 'samples'].includes(k) || data[k].trim(), known = (title) => PLData.VOICE_FIELDS.find(([k, label]) => same(label, title) && boxed(k))?.[0];
     for (let x of a.boxes) {
       if (x.box === 'other' && known(x.title) && !data.more.some((s) => same(s.title, x.title))) x = { ...x, box: known(x.title) }; else if (x.box !== 'other' && !boxed(x.box)) x = { ...x, box: 'other', title: labelOf(x.box) };
       const own = x.box === 'other' ? data.more.find((s) => same(s.title, x.title)) ?? data.more.find((s) => s.id === sent.more.find((y) => same(y.title, x.title))?.id) : null, name = x.box === 'other' ? own?.title ?? x.title : labelOf(x.box);
+      if (x.long) { long.push(`${name} (limit ${x.long.toLocaleString()} characters)`); continue; }
       const old = x.box === 'other' ? own?.text ?? '' : data[x.box], then = x.box === 'other' ? (own && sent.more.find((s) => s.id === own.id)?.text) ?? '' : sent[x.box];
       if (old === x.text && (x.text || !own)) continue;
       if (old.trim() && (!x.replace || old !== then)) { left.push(name); continue; }
@@ -1546,7 +1547,7 @@
     const names = [...put, ...out, ...(kinds ? ['What it is'] : [])], maybe = PLData.compareBusiness(data.name, data.site, a.name, a.site) === 'maybe' ? a.name : '';
     c.talk.at(-1).links = [...links];
     if (names.length) c.undo.push({ was, names });
-    const note = [kinds && `This is now: ${PLData.kindName(data)}.`, put.length && `Filled in: ${put.join(', ')}.`, out.length && `Taken out: ${out.join(', ')}.`, left.length && `Left as you wrote it: ${left.join(', ')}.`, maybe && put.length && `Check the name: what Claude used calls it "${maybe}".`].filter(Boolean).join(' ');
+    const note = [kinds && `This is now: ${PLData.kindName(data)}.`, put.length && `Filled in: ${put.join(', ')}.`, out.length && `Taken out: ${out.join(', ')}.`, left.length && `Left as you wrote it: ${left.join(', ')}.`, long.length && `Claude's version was too long, so nothing was changed in: ${long.join(', ')}. Ask for a shorter one, or type it in yourself.`, maybe && put.length && `Check the name: what Claude used calls it "${maybe}".`].filter(Boolean).join(' ');
     if (note) c.talk.push({ from: 'note', text: note });
   }
   function undoBoxes() {

@@ -26,7 +26,7 @@ const Prompter = (() => {
     automation: `Runs by itself, again and again, with nobody there to answer questions. Everything needed must be in the prompt. Its variables are filled in once, when it is set up. When it covers several businesses, use one variable for the whole list, not {{Website}}, and set "business" to false. In the note, say that the schedule has to be set up separately. Say what comes in on each run and exactly what must come out, in the same shape every time, with one example of it. Say what to do when the input is missing, odd or empty, and when there is nothing to do. Set limits on what it may touch and when it must stop. Say who gets told when something goes wrong.`,
   };
   // `person` messages are requests, `app` notes only report what was clicked.
-  const LIMITS = { text: 60000, wish: 4000, answer: 4000, say: 4000, talk: 12, told: 20000, box: 4000, catalog: 200000, actions: 100, turns: 200, chat: 120000, profiles: 10, more: 30 };      // turns and chat: how much of a long interview goes along, so nothing is asked twice
+  const LIMITS = { text: 60000, wish: 4000, answer: 4000, say: 4000, talk: 12, told: 20000, box: 6000, catalog: 200000, actions: 100, turns: 200, chat: 120000, profiles: 10, more: 30 };      // turns and chat: how much of a long interview goes along, so nothing is asked twice
   const MODES = ['create', 'improve', 'chat', 'library', 'business'];
   const BOXES = ['name', 'site', 'signer', 'does', 'sells', 'why', 'facts', 'who', 'wants', 'worries', 'talks', 'role', 'tone', 'use', 'avoid', 'samples'];      // the boxes of a profile, as in data.js
   const PROFILE_KINDS = ['business', 'persona', 'voice', 'custom'];
@@ -355,9 +355,10 @@ Any questions have already been asked. "answers" holds what the person said. Whe
       for (const x of Array.isArray(a.boxes) ? a.boxes : []) {
         const title = x?.box === 'other' ? line(x.title, 60).replace(/^#+\s*/, '') : '', at = title ? `other:${title.toLowerCase()}` : x?.box;
         if (!(BOXES.includes(x?.box) || title) || boxes.has(at)) continue;
-        const put = ['name', 'site', 'signer'].includes(x.box) ? line(x.text, 200) : words(x.text, x.box === 'samples' ? LIMITS.told : 4000);
+        // Text that is too long is left out whole. Cut text would take the place of everything the person has in that box. `long` is the limit, for the note about it.
+        const max = x.box === 'samples' ? LIMITS.told : LIMITS.box, put = ['name', 'site', 'signer'].includes(x.box) ? line(x.text, 200) : words(x.text, Infinity), long = put.length > max;
         if ((!put && x.replace !== true) || (x.box === 'samples' && put && !given(put))) continue;
-        boxes.set(at, { box: x.box, title, text: put, replace: x.replace === true, from: real.get(page(line(x.from, 2000))) ?? '' });
+        boxes.set(at, { box: x.box, title, text: long ? '' : put, replace: x.replace === true, from: real.get(page(line(x.from, 2000))) ?? '', ...(long && { long: max }) });
       }
       const best = (Array.isArray(a.best) ? a.best : []).map((b) => words(b, 2000)).filter((b) => b.length >= 120 && samples.includes(flat(b))).slice(0, 3), reply = words(a.reply, 2000);
       // The name of a custom profile isn't the name of a business, so there is nothing to compare it with.
