@@ -20,6 +20,10 @@ Read this before removing something that looks unnecessary. Most of it was learn
 - **Leaving never asks.** Unfinished prompts wait on the first screen. Only a half-filled profile asks, because it isn't kept.
 - **Empty blanks stop it once.** A second press puts the prompt in with `[Name]` showing, so the gap is visible.
 - **Selected words become today's answer, not the default.** If "Dana" became the starting value, the next customer's email could go out with her name in it. Answers are cleared after use for the same reason, with "Use your last answers" to bring them back.
+- **The bar above the message box has two buttons, and no more.** The owner asked for adding and optimizing right there next to the chat. Everything else is one shortcut away in the library.
+- **Optimize is Make it better for a message that goes out once.** The chat holds the person's real details and nothing is filled in afterwards, so Claude may not add variables or ask questions. A variable that slips in becomes its starting value or a visible `[Name]`. What Make it better itself sends is unchanged.
+- **Optimize sends the message and nothing else.** Profiles and folder names stay here. A profile already in the message is taken out first and put back in front afterwards.
+- **Claude's version never replaces the message by itself.** When something was typed in the meantime, the button says so first.
 - **Enter on "Ask Claude to write this prompt" only fills the box.** A typing mistake plus Enter used to pay for a request.
 
 - **One backup file that updates itself, with older copies inside it.** The owner didn't want Documents to fill up. The copies are there so that deleting something by accident can't overwrite the only good one.
@@ -31,6 +35,11 @@ Read this before removing something that looks unnecessary. Most of it was learn
 
 - **Enter is swallowed for half a second after a prompt goes in** (`closedBy`, `closedAt`). Otherwise a double press sends the message. It counts from when the text landed, because long prompts take time.
 - **Enter does nothing for half a second after Enter in a menu** (`chosenAt`). Picking a model puts the cursor back in the message box, so a double press would send a half-written message and cost money.
+- **Keys pressed in the bar or its card stop there, and Enter pressed there is swallowed for half a second afterwards.** Its buttons give the cursor back to Claude's box, where a second or held Enter would send.
+- **`insert.js` decides which box the bar belongs to.** Two ways of finding it would sooner or later disagree, and then the bar would read one box and fill another.
+- **The bar hangs on the border around Claude's editor,** not on the editor, or it would cover the top of the box. Its place is counted from the message box, from its top or bottom, whichever was closer, because the box moves and grows.
+- **Undo after Optimize puts back the editor's own document,** not its text, so a list comes back as a list.
+- **The bar waits a moment before it goes away when there is no box.** Claude swaps its box for a new one now and then, and it would blink.
 - **Warnings ignore a second press for 600 ms** (`warnedAt`), so a double click can't skip them.
 - **`insert.js` uses the editor first, typing second.** The second way runs only if the first changed nothing, so text is never doubled. Deleting text with a divider in the box could count as Enter and send, so in that case it adds below instead.
 - **The next prompt replaces the last only while that is all there is in the box.** It remembers the exact text it put in, not the box.

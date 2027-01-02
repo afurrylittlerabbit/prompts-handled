@@ -46,6 +46,7 @@
       "js": [
         "variables.js",
         "data.js",
+        "widget.js",
         "library.js"
       ],
       "run_at": "document_start"
